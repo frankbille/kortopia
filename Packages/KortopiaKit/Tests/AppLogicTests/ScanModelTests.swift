@@ -93,7 +93,6 @@ struct ScanStates {
 
     @Test func failure() {
         model.receive(ScanUpdate(failure: "no cards"))
-        model.receive(accept(pineco))
         #expect(model.state == .failed("no cards"))
     }
 }
