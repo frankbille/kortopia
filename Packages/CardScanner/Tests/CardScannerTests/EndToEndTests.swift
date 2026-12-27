@@ -36,7 +36,8 @@ private func drawCard(_ seed: Int, number: String, onRight: Bool = false) -> CGI
 
 private let featurePrintAvailable = (try? CardRecognizer().fingerprints(drawCard(0, number: "001/099"))) != nil
 
-struct EndToEnd {
+/// One at a time: as many Vision requests at once as the Mac has cores wait for each other forever.
+@Suite(.serialized) struct EndToEnd {
     /// The number in either corner, and the corner that is read first being the right or the wrong one.
     @Test(.enabled(if: featurePrintAvailable, "Vision's feature print is unavailable on this machine"),
           arguments: [(false, false), (true, true), (true, false), (false, true)])
