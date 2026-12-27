@@ -43,8 +43,12 @@ struct FoundPanel: View {
         if result.numberOnly {
             Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
                 .font(.caption).foregroundStyle(.orange).lineLimit(2).minimumScaleFactor(0.8)
-        } else if result.ownedCount > 0 {
-            Text("You have \(result.ownedCount)").font(.footnote.weight(.semibold))
+        } else {
+            if result.ownedCount > 0 { Text("You have \(result.ownedCount)").font(.footnote.weight(.semibold)) }
+            if let both = PriceText.uncertain(result.prices?.prices.first { $0.version == result.version }) {
+                Text("Uncertain price: \(both.euro) or \(both.dollars)")
+                    .font(.caption).foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.7)
+            }
         }
     }
 

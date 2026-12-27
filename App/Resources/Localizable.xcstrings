@@ -630,6 +630,32 @@
           }
         }
       }
+    },
+    "Uncertain price: %@ or %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Uncertain price: %1$@ or %2$@"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usikker pris: %1$@ eller %2$@"
+          }
+        }
+      }
+    },
+    "Uncertain: %@ at TCGplayer" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usikker: %@ på TCGplayer"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

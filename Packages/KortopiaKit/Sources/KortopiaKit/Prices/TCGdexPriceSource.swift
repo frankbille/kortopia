@@ -27,59 +27,100 @@ public struct TCGdexPriceSource: PriceSource {
         return url
     }
 
-    // The rules below are those of `variant_prices` and `unswap_balls` in the scanner prototype's tcgdex.py.
+    // Scarlet & Violet and Mega Evolution follow the rules of `variant_prices` and `unswap_balls` in the scanner
+    // prototype's tcgdex.py. Older cards have editions and share products, see `decodeOlder`.
     // The JSON is read field by field, so that one bad field doesn't lose the rest.
 
     static func decode(_ data: Data) throws -> [VersionPrice] {
-        guard let card = try JSONSerialization.jsonObject(with: data) as? [String: Any], card["id"] is String
+        guard let card = try JSONSerialization.jsonObject(with: data) as? [String: Any], let id = card["id"] as? String
         else { throw URLError(.cannotParseResponse) }
 
-        var rows: [VersionPrice] = []
         let variants = (card["variants_detailed"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+            .filter { ($0["size"] as? String ?? "standard") == "standard" }
+            .map(Variant.init)
+        return isModern(id) ? unswapBalls(decodeModern(card, variants)) : decodeOlder(card, variants)
+    }
+
+    /// The sets the app had before the older ones: their prices are worked out as they always were.
+    private static func isModern(_ id: String) -> Bool {
+        ["sv", "me", "mfb-", "30th-"].contains { id.hasPrefix($0) }
+    }
+
+    /// One printing of a card, as TCGdex lists it in `variants_detailed`.
+    struct Variant {
+        let kind: String
+        let foil: String?
+        /// Nil for the ordinary printing: "unlimited" and "blue-border" say nothing.
+        let subtype: String?
+        /// Without "30th-anniversary", which every card of that year carries.
+        let stamps: [String]
+        let pricing: [String: Any]?
+
+        init(_ json: [String: Any]) {
+            kind = (json["type"] as? String)?.lowercased() ?? "normal"
+            foil = (json["foil"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            subtype = (json["subtype"] as? String).flatMap { ["", "unlimited", "blue-border"].contains($0) ? nil : $0 }
+            stamps = (json["stamp"] as? [Any] ?? []).compactMap { $0 as? String }.filter { $0 != "30th-anniversary" }
+            pricing = json["pricing"] as? [String: Any]
+        }
+
+        /// The same key as the scanner's card list has.
+        var key: String {
+            ([kind] + [foil, subtype].compactMap { $0 } + stamps)
+                .joined(separator: "-").replacingOccurrences(of: " ", with: "-")
+        }
+    }
+
+    private static func decodeModern(_ card: [String: Any], _ variants: [Variant]) -> [VersionPrice] {
+        var rows: [VersionPrice] = []
         // The first Scarlet & Violet set only has prices for the card as a whole: one product, with its reverse version.
         // They count for those two; other patterns and stamps are products of their own, whose price is not known here.
-        var whole = variants.contains { $0["pricing"] is [String: Any] } ? nil : card["pricing"] as? [String: Any]
+        var whole = variants.contains { $0.pricing != nil } ? nil : card["pricing"] as? [String: Any]
         let wholeReverse = whole
         for variant in variants {
-            if let size = variant["size"] as? String, size != "standard" { continue }
-            let kind = (variant["type"] as? String)?.lowercased() ?? "normal"
-            let foil = (variant["foil"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-            let stamps = (variant["stamp"] as? [Any] ?? []).compactMap { $0 as? String }
-            var pricing = variant["pricing"] as? [String: Any]
-            if foil == nil, stamps.isEmpty {
+            let kind = variant.kind
+            var pricing = variant.pricing
+            if variant.foil == nil, variant.stamps.isEmpty {
                 if kind == "reverse" { pricing = pricing ?? wholeReverse } else if whole != nil { pricing = whole; whole = nil }
             }
-            let cardmarket = pricing?["cardmarket"] as? [String: Any] ?? [:]
             let tcgplayer = pricing?["tcgplayer"] as? [String: Any] ?? [:]
-
-            // Cardmarket keeps the reverse version of a product in the "-holo" fields.
-            let suffixes = kind != "reverse" ? [""] : foil != nil ? ["-holo", ""] : ["-holo"]
-            var eur: Double?, low: Double?
-            for suffix in suffixes {
-                eur = ["trend", "avg30", "avg"].lazy.compactMap { price(cardmarket[$0 + suffix]) }.first
-                low = price(cardmarket["low" + suffix])
-                if eur != nil { break }
-            }
-
-            let keys = switch kind {
-            case "normal": ["normal"]
-            case "holo": ["holofoil"]
-            case "reverse": foil != nil ? ["reverse-holofoil", "holofoil"] : ["reverse-holofoil"]
-            default: [kind]
-            }
-            let usd = keys.lazy.compactMap { price((tcgplayer[$0] as? [String: Any])?["marketPrice"]) }.first
-
-            let version = ([kind] + [foil].compactMap { $0 } + stamps.filter { $0 != "30th-anniversary" })
-                .joined(separator: "-").replacingOccurrences(of: " ", with: "-")
-            if eur != nil || low != nil || usd != nil, !rows.contains(where: { $0.version == version }) {
-                rows.append(VersionPrice(version: version, eur: eur, eurLow: low, usd: usd))
+            let euro = euro(pricing, reverse: kind == "reverse", foiled: variant.foil != nil)
+            let usd = dollarKeys(kind, foiled: variant.foil != nil).lazy
+                .compactMap { price((tcgplayer[$0] as? [String: Any])?["marketPrice"]) }.first
+            let version = variant.key
+            if euro.trend != nil || euro.low != nil || usd != nil, !rows.contains(where: { $0.version == version }) {
+                rows.append(VersionPrice(version: version, eur: euro.trend, eurLow: euro.low, usd: usd))
             }
         }
-        return unswapBalls(rows)
+        return rows
+    }
+
+    /// Cardmarket keeps the reverse version of a product in the "-holo" fields. `column` is the suffix that was used.
+    static func euro(_ pricing: [String: Any]?, reverse: Bool, foiled: Bool) -> (trend: Double?, low: Double?, column: String) {
+        let cardmarket = pricing?["cardmarket"] as? [String: Any] ?? [:]
+        let suffixes = !reverse ? [""] : foiled ? ["-holo", ""] : ["-holo"]
+        var trend: Double?, low: Double?, column = suffixes[0]
+        for suffix in suffixes {
+            column = suffix
+            trend = ["trend", "avg30", "avg"].lazy.compactMap { price(cardmarket[$0 + suffix]) }.first
+            low = price(cardmarket["low" + suffix])
+            if trend != nil { break }
+        }
+        return (trend, low, column)
+    }
+
+    /// TCGplayer's names for a finish.
+    static func dollarKeys(_ kind: String, foiled: Bool) -> [String] {
+        switch kind {
+        case "normal": ["normal"]
+        case "holo": ["holofoil"]
+        case "reverse": foiled ? ["reverse-holofoil", "holofoil"] : ["reverse-holofoil"]
+        default: [kind]
+        }
     }
 
     /// 0 and null mean no price.
-    private static func price(_ value: Any?) -> Double? {
+    static func price(_ value: Any?) -> Double? {
         guard let number = value as? NSNumber, number.doubleValue != 0 else { return nil }
         return number.doubleValue
     }
