@@ -1,0 +1,82 @@
+# Kortopia: notes for Claude
+
+Native SwiftUI app (iPhone and iPad, iOS 26.1+) for collectors of physical Pokémon cards: scan a card with the camera, see what it is and
+what it is worth, and keep a portfolio. First of all for the owner's child, a keen collector in Denmark who trades face to face.
+Installed from Xcode; it is not going to the App Store.
+
+Read `docs/ARCHITECTURE.md` before changing code: structure, principles, decisions, card data, tests and known pitfalls.
+Keep that file and this one up to date in the same commit when something they describe changes.
+
+## What matters to the owner
+
+- **Scanning is super fast.** It is used while trading with someone, so the app opens on the scanner, ready to scan. Never trade this away.
+- **A wrong card is worse than no card.** Its price would be wrong too, in the middle of a trade.
+- **Never lose the portfolio.** The device has the only copy.
+- Everything works offline. Only prices, and images that aren't on the device yet, need a connection.
+- **The scanner is a library of its own**, so that new cards or a better scanner don't mean running every test, and the other way round.
+- A modern, native look. Danish matters as much as English.
+- Japanese and Chinese cards will be added later, perhaps from another source than TCGdex. Don't build anything that assumes English cards.
+
+The name is Kortopia: one word, capital K, `kortopia` in identifiers. It is decided. Never put "Pokémon" or a Pokémon's name in the app's
+name, and no official logos or characters in the icon or branding.
+
+## How to work
+
+- **Work independently, all the way to a pull request.** Don't ask; make the implementation and design decisions yourself, they
+  can be refactored later. The exception is something only the owner can give, such as access: ask for that at the start.
+- **Delegate to cheaper subagents.** The owner asks for this explicitly, to save tokens: give the coding, testing and broad
+  searching to Sonnet or Haiku agents, and keep planning, review of the diff and screenshots, and the pull request in the main session.
+  For a change of a few lines, write the code directly, but still delegate the test runs and screenshots. If you don't delegate,
+  say why in the report. Give each agent exact behaviour, files, checks and its own simulator, and ask for a short report.
+  Agents working at the same time need separate git worktrees (`.claude/worktrees/`, ignored by git).
+- **Verify in the running app**, not only by building: tests plus a look at the screenshots, on iPhone and iPad, in both
+  languages when text changed. See "Testing" below.
+- **Find the cause of a failing test.** Don't call it flaky without evidence.
+- **Only touch the checkout you were started in**, and only stop programs and simulators you started. Clean them up afterwards.
+  Other sessions may be working in other worktrees at the same time, so create your own simulators.
+- **Use simulators.** The owner's iPhone is their personal phone: install on it only if they offer it in that session.
+- **Report briefly and plainly**: what changed as seen in the app, what was tested, and what was not. A simulator has no camera, so
+  always say when something has not been tried with real cards on a real phone.
+
+## Pull requests
+
+The result of every piece of work is a pull request to `main`, tested and ready to review. The owner decides about merging.
+
+- **Describe the change itself**: what is different in the app, and what was and wasn't tested. Don't justify or defend
+  decisions; the owner takes that up in the session if they disagree.
+- **Show before and after screenshots** in the description, side by side, of every screen that looks different, so the change can
+  be judged without running the app. Take the "before" ones from `main`. `gh pr create --attach` uploads images. Use the built-in
+  sample data, never the owner's own portfolio or photos. Leave screenshots out when nothing visible changed.
+
+## Git
+
+- Every commit must use the email `github@frankbille.dk`. The computer's global git email is a different one that must not end
+  up here, and a new clone falls back to it. Check with `git config user.email` before the first commit; if it is wrong:
+  `git config --local user.email github@frankbille.dk`.
+- Commit along the way, in sensible steps. Never commit or push to `main` directly.
+- Never use `git push --mirror` or `--all`: local tool checkpoints (`refs/orca/`) hold the other email.
+- The GitHub repo is public. Never commit card images, scan photos, passwords, tokens or personal data.
+
+## Testing
+
+Test in the packages (`swift test`, seconds) rather than in a simulator (minutes): put what the app decides in `App/Logic`, with
+its tests in `Packages/KortopiaKit/Tests/AppLogicTests`. There are no UI tests, on purpose: GitHub should be done within 10 minutes.
+On every pull request, also drafts, it tests the parts that changed. **Nothing on GitHub starts the app**, so
+run `scripts/smoke.sh` on iPhone and iPad before finishing, and tap through what you changed. Write the result in the pull request.
+
+1. While working: `scripts/test_changed.sh <udid>` runs what covers the changes, and only that. One simulator is enough. Look at the
+   screens you changed in the simulator too, on iPhone and iPad; launch arguments open them directly (see `docs/ARCHITECTURE.md`), and
+   `xcrun simctl io <udid> screenshot <file>` takes the picture. What no automatic test covers is listed at the end of that file.
+2. When the scanner or the card data changed: also replay the real photos (see "Checking the scanner" in `docs/ARCHITECTURE.md`).
+   Any wrong answer is a regression.
+3. Push early and open the pull request as a **draft** (`gh pr create --draft`), then follow it with `gh pr checks --watch`.
+   A new push cancels the run in progress, so collect fixes instead of pushing each one.
+4. A job that found no free Mac is cancelled: `gh run rerun <run> --failed`.
+5. When all checks pass and the screenshots look right, finish the description and mark it ready: `gh pr ready`.
+
+## Text
+
+- English is the source language; every string needs Danish in the same change. Danish is informal ("du"), short and natural,
+  not word for word. Reuse the words already in the catalogs. Collectors' own terms stay as they are used in Denmark ("holo", "reverse").
+- Danish is often longer: check buttons, titles and the scan result in screenshots.
+- Card and set names come from the card data and are never translated.

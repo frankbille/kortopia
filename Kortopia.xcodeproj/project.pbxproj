@@ -1,0 +1,477 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		08696178E7311860D18C7784 /* KortopiaKit in Frameworks */ = {isa = PBXBuildFile; productRef = 42F0B20AB4A78C76A49FF511 /* KortopiaKit */; };
+		0B4A142A02926CC09472C872 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE560A75ADAF8D6D8F69F613 /* RootView.swift */; };
+		11A2964C660B9210747D18FC /* DebugLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4286C3CBAFB7E39D6C21495C /* DebugLaunch.swift */; };
+		143DD24C10162D6DB8BE059A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1B75F1078139DD508FA5BFB /* InfoPlist.xcstrings */; };
+		5483086986B97BF692ED0D74 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AD313D153A14B5F44A37C59A /* Assets.xcassets */; };
+		94E5E7910029F4EB6AB05065 /* PortfolioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7F5285908C668B43F374819 /* PortfolioView.swift */; };
+		9FB0B9B05C39FB47B627B75C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 01A24C876A6759C9404634FE /* Localizable.xcstrings */; };
+		A4B1EA688C649A4BE49ACBDD /* ReturnToScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */; };
+		E6CAD93CDC64F8D1DC1FB589 /* ScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B4FE7FBC6CEA672604EBEB3 /* ScanView.swift */; };
+		EBD1A3E89A2DFCE3E95C44A8 /* CardScanner in Frameworks */ = {isa = PBXBuildFile; productRef = 483FE7EED4F1F722FB869328 /* CardScanner */; };
+		F7A2004B87972A04795351B0 /* KortopiaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E09ED707A0E4246199082F35 /* KortopiaApp.swift */; };
+		FD71328F7BF160067220296C /* CardData in Resources */ = {isa = PBXBuildFile; fileRef = 79F3C29FE8496CF8DFAAB42F /* CardData */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		01A24C876A6759C9404634FE /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		3B4FE7FBC6CEA672604EBEB3 /* ScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanView.swift; sourceTree = "<group>"; };
+		4286C3CBAFB7E39D6C21495C /* DebugLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugLaunch.swift; sourceTree = "<group>"; };
+		61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnToScanner.swift; sourceTree = "<group>"; };
+		79F3C29FE8496CF8DFAAB42F /* CardData */ = {isa = PBXFileReference; lastKnownFileType = folder; path = CardData; sourceTree = SOURCE_ROOT; };
+		9D3450508062B02A3EA392E9 /* CardScanner */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CardScanner; path = Packages/CardScanner; sourceTree = SOURCE_ROOT; };
+		A22D0729FB84D4D674C3B6BC /* KortopiaKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = KortopiaKit; path = Packages/KortopiaKit; sourceTree = SOURCE_ROOT; };
+		AD313D153A14B5F44A37C59A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B1B75F1078139DD508FA5BFB /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		BE560A75ADAF8D6D8F69F613 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		E09ED707A0E4246199082F35 /* KortopiaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KortopiaApp.swift; sourceTree = "<group>"; };
+		E7F5285908C668B43F374819 /* PortfolioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioView.swift; sourceTree = "<group>"; };
+		F56AA3AD56109DD8AB7E1483 /* Kortopia.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Kortopia.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C23CCD156F7C5EA3D110BFA4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EBD1A3E89A2DFCE3E95C44A8 /* CardScanner in Frameworks */,
+				08696178E7311860D18C7784 /* KortopiaKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		02476D7AC7DCAC7881B43AED = {
+			isa = PBXGroup;
+			children = (
+				79F3C29FE8496CF8DFAAB42F /* CardData */,
+				413E3B595150CD02E3415ADA /* App */,
+				1596A69DC6FD1A8D3028FF16 /* Packages */,
+				3F84542872BBDB3872CC0A98 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1596A69DC6FD1A8D3028FF16 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				9D3450508062B02A3EA392E9 /* CardScanner */,
+				A22D0729FB84D4D674C3B6BC /* KortopiaKit */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		27E55E09C101AE2593B6CA85 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				4286C3CBAFB7E39D6C21495C /* DebugLaunch.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		2D9692BC03CE4147973A3CAD /* Portfolio */ = {
+			isa = PBXGroup;
+			children = (
+				E7F5285908C668B43F374819 /* PortfolioView.swift */,
+			);
+			path = Portfolio;
+			sourceTree = "<group>";
+		};
+		3F84542872BBDB3872CC0A98 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F56AA3AD56109DD8AB7E1483 /* Kortopia.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		413E3B595150CD02E3415ADA /* App */ = {
+			isa = PBXGroup;
+			children = (
+				CE11B455E83C06095924721B /* Logic */,
+				95160ECC27FAB39DB38529E9 /* Resources */,
+				9B5623C89CC08C3B8C9AADDC /* Sources */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		95160ECC27FAB39DB38529E9 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AD313D153A14B5F44A37C59A /* Assets.xcassets */,
+				B1B75F1078139DD508FA5BFB /* InfoPlist.xcstrings */,
+				01A24C876A6759C9404634FE /* Localizable.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		9B5623C89CC08C3B8C9AADDC /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				E09ED707A0E4246199082F35 /* KortopiaApp.swift */,
+				BE560A75ADAF8D6D8F69F613 /* RootView.swift */,
+				2D9692BC03CE4147973A3CAD /* Portfolio */,
+				D04BC5221B70F99AA6F340BB /* Scan */,
+				27E55E09C101AE2593B6CA85 /* Shared */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		CE11B455E83C06095924721B /* Logic */ = {
+			isa = PBXGroup;
+			children = (
+				61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */,
+			);
+			path = Logic;
+			sourceTree = "<group>";
+		};
+		D04BC5221B70F99AA6F340BB /* Scan */ = {
+			isa = PBXGroup;
+			children = (
+				3B4FE7FBC6CEA672604EBEB3 /* ScanView.swift */,
+			);
+			path = Scan;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AFACDA56732550321C9770C8 /* Kortopia */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F4DC1C0FAAE5067CB91A41A /* Build configuration list for PBXNativeTarget "Kortopia" */;
+			buildPhases = (
+				C9CC2CA3CADC7FBB6F4C130F /* Sources */,
+				22E9312C19CADA6C4544ADF5 /* Resources */,
+				C23CCD156F7C5EA3D110BFA4 /* Frameworks */,
+				E8212FBE0ACD46427F9A150A /* Copy card images */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Kortopia;
+			packageProductDependencies = (
+				483FE7EED4F1F722FB869328 /* CardScanner */,
+				42F0B20AB4A78C76A49FF511 /* KortopiaKit */,
+			);
+			productName = Kortopia;
+			productReference = F56AA3AD56109DD8AB7E1483 /* Kortopia.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		543D572F63D6AD052BE1DF7F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					AFACDA56732550321C9770C8 = {
+						DevelopmentTeam = R73TT8S79V;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 7C93BE1E0F4787D344832241 /* Build configuration list for PBXProject "Kortopia" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				da,
+				en,
+			);
+			mainGroup = 02476D7AC7DCAC7881B43AED;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BC0CD61896C010FFAEF518CA /* XCLocalSwiftPackageReference "Packages/CardScanner" */,
+				9291BA4E7A4483F6EFAC46AA /* XCLocalSwiftPackageReference "Packages/KortopiaKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 3F84542872BBDB3872CC0A98 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AFACDA56732550321C9770C8 /* Kortopia */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		22E9312C19CADA6C4544ADF5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5483086986B97BF692ED0D74 /* Assets.xcassets in Resources */,
+				FD71328F7BF160067220296C /* CardData in Resources */,
+				143DD24C10162D6DB8BE059A /* InfoPlist.xcstrings in Resources */,
+				9FB0B9B05C39FB47B627B75C /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		E8212FBE0ACD46427F9A150A /* Copy card images */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy card images";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/copy_card_images.sh\"";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C9CC2CA3CADC7FBB6F4C130F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11A2964C660B9210747D18FC /* DebugLaunch.swift in Sources */,
+				F7A2004B87972A04795351B0 /* KortopiaApp.swift in Sources */,
+				94E5E7910029F4EB6AB05065 /* PortfolioView.swift in Sources */,
+				A4B1EA688C649A4BE49ACBDD /* ReturnToScanner.swift in Sources */,
+				0B4A142A02926CC09472C872 /* RootView.swift in Sources */,
+				E6CAD93CDC64F8D1DC1FB589 /* ScanView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		821059B66C678B0E8B1E7AAD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dk.frankbille.kortopia;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		862527B0C96061AFB0CA6BA9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dk.frankbille.kortopia;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BB1F20C4E6256BC6B3B9E6CC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = R73TT8S79V;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		CE6B39DC6450AD146A2B2C0F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = R73TT8S79V;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5F4DC1C0FAAE5067CB91A41A /* Build configuration list for PBXNativeTarget "Kortopia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				821059B66C678B0E8B1E7AAD /* Debug */,
+				862527B0C96061AFB0CA6BA9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7C93BE1E0F4787D344832241 /* Build configuration list for PBXProject "Kortopia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CE6B39DC6450AD146A2B2C0F /* Debug */,
+				BB1F20C4E6256BC6B3B9E6CC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		9291BA4E7A4483F6EFAC46AA /* XCLocalSwiftPackageReference "Packages/KortopiaKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/KortopiaKit;
+		};
+		BC0CD61896C010FFAEF518CA /* XCLocalSwiftPackageReference "Packages/CardScanner" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CardScanner;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		42F0B20AB4A78C76A49FF511 /* KortopiaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KortopiaKit;
+		};
+		483FE7EED4F1F722FB869328 /* CardScanner */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CardScanner;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 543D572F63D6AD052BE1DF7F /* Project object */;
+}

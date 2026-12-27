@@ -1,0 +1,58 @@
+name: Kortopia
+options:
+  bundleIdPrefix: dk.frankbille
+  deploymentTarget: {iOS: "26.1"}
+  createIntermediateGroups: true
+  developmentLanguage: en
+packages:
+  CardScanner: {path: Packages/CardScanner}
+  KortopiaKit: {path: Packages/KortopiaKit}
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: R73TT8S79V
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+targets:
+  Kortopia:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - App/Logic
+      - App/Resources
+      - {path: CardData, type: folder, buildPhase: resources}
+    dependencies: [{package: CardScanner}, {package: KortopiaKit}]
+    postBuildScripts:
+      - name: Copy card images
+        script: '"$SRCROOT/scripts/copy_card_images.sh"'
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Kortopia
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: {UIApplicationSupportsMultipleScenes: false}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: Kortopia uses the camera to recognise your cards. Pictures stay on this device.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.frankbille.kortopia
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # The script that copies the card images reads a folder outside the project.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+schemes:
+  Kortopia:
+    build: {targets: {Kortopia: all}}
+    # Installed from Xcode for daily use, so Run gives the optimised build. scripts/build.sh makes a Debug build.
+    run: {config: Release}

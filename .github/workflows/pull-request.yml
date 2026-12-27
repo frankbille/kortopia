@@ -1,0 +1,72 @@
+name: Pull request
+
+# Drafts are tested too, so a pull request can be opened early to run everything. main only changes through pull requests.
+# Only what the pull request changes is tested, as scripts/changed_areas.sh decides. A run started by hand does everything.
+# On Intel Macs, because those are free at once; for the others a job often waits longer than it runs. They have no Xcode 27, and are too
+# slow for simulators: scripts/smoke.sh shows on your own Mac that the app starts.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app
+  BASE: ${{ github.event.pull_request.base.sha }} # empty for a run started by hand
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # to compare with the base
+      - name: Rules for what to test
+        run: scripts/changed_areas_test.sh
+      - name: Tests
+        run: |
+          areas=$(scripts/changed_areas.sh "${BASE:---all}")
+          echo "Changed:" $areas
+          scripts/test_areas.sh $areas
+
+  release:
+    name: Release build and translations
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The job itself always runs, so that it can be a required check.
+      - name: See whether the app changed
+        id: changed
+        run: |
+          areas=$(scripts/changed_areas.sh "${BASE:---all}")
+          echo "Changed:" $areas
+          if echo "$areas" | grep -qxE 'app|strings'; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+      # Homebrew has no ready-made one for Intel and takes ten minutes to compile it. The download gives up and tries again,
+      # so that a stalled one can't hold up the job.
+      - name: Install XcodeGen
+        if: steps.changed.outputs.build == 'true'
+        env:
+          VERSION: 2.49.1
+          SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --connect-timeout 10 --max-time 60 --retry 3 --retry-all-errors -o xcodegen.zip \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$VERSION/xcodegen.zip"
+          echo "$SHA256  xcodegen.zip" | shasum -a 256 -c
+          unzip -q xcodegen.zip
+          echo "$PWD/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Release build and Danish translations
+        if: steps.changed.outputs.build == 'true'
+        run: scripts/check_strings.sh
