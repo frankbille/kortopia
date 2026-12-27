@@ -183,7 +183,11 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - `App/Sources`: `AppModel` puts it together; `Scan/Scanner` decides when the camera and the recogniser run.
 - **The guide is where nothing covers the preview** (`CardGeometry.guide(in:view:clear:)`), and the panel has a fixed height, so the guide
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
-- **A found card stays** after it has left the view, and goes when another card has been in view for two updates.
+- **A found card stays** after it has left the view, and goes when another card has been in view for two updates, or when the user
+  discards it. Discarding is not "Wrong card": the log hears nothing, and what was added stays, as does the card in the scanned cards.
+- **The X in the corner of the panel** (`KeepScanningButton`) discards a found card and leaves the choices, in the same place. The recogniser isn't
+  told: it reports a card once until it is gone, so the one just discarded doesn't come back while it stays in view. The
+  panel says "Point the camera at a card" meanwhile, not "Looking…".
 - **Choices stay** until the user adds one from its preview or leaves them; nothing the camera sees changes them. The pipeline pauses
   itself meanwhile, because a card recognised then would count as reported and never be reported again. Looking at a card in the preview
   chooses nothing: the recogniser, the log and the recent scans only hear of it when it is added. The choices are also left when the app

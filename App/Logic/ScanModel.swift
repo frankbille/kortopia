@@ -66,6 +66,9 @@ final class ScanModel {
 
     @ObservationIgnored private var others = 0
     @ObservationIgnored private var absences = 0
+    /// The user put the last result or the choices aside. The card may still be in view, and the recogniser doesn't report it again
+    /// until it has been away: it is nothing to look at.
+    @ObservationIgnored private var discarded = false
     @ObservationIgnored private var chooseStamp: String?
     let portfolio: Portfolio
     @ObservationIgnored private let log: ScanLog?
@@ -109,11 +112,13 @@ final class ScanModel {
             foundCount += 1
         case .choose(let cards):
             others = 0
+            discarded = false
             chooseStamp = update.stamp
             phase = .choose(cards)
         case .none, .abandoned:
             others = update.other ? others + 1 : 0
-            absences = update.present ? 0 : absences + 1
+            let seen = update.present && (update.other || !discarded)
+            absences = seen ? 0 : absences + 1
             let seeing = update.unknownNumber.map(Phase.unknownSet) ?? .looking
             switch phase {
             // A result stays when its card is gone, but not while another card is being held up:
@@ -121,7 +126,7 @@ final class ScanModel {
             case .found:
                 if others >= Self.otherUpdates { phase = seeing }
             default:
-                if update.present { phase = seeing } else if absences >= Self.goneUpdates { phase = .idle }
+                if seen { phase = seeing } else if absences >= Self.goneUpdates { phase = .idle }
             }
         }
     }
@@ -129,13 +134,18 @@ final class ScanModel {
     private func found(_ card: Card, numberOnly: Bool, stamp: String?) {
         others = 0
         absences = 0
+        discarded = false
         // The same card again right after keeps what was chosen and added.
         if current?.card.id == card.id {
             current?.stamp = stamp
         } else {
             current = Current(card: card, numberOnly: numberOnly, version: card.versions.first ?? "", stamp: stamp)
         }
-        if recent.first?.card.id != card.id { recent.insert(RecentScan(card: card, version: current!.version), at: 0) }
+        if recent.first?.card.id != card.id {
+            recent.insert(RecentScan(card: card, version: current!.version), at: 0)
+        } else {
+            recent[0].version = current!.version
+        }
         phase = .found
         showPrices(card)
     }
@@ -173,10 +183,23 @@ final class ScanModel {
     func leaveChoices() {
         guard case .choose = phase else { return }
         previewed = nil
+        becomeReady()
+        answered(nil)
+    }
+
+    /// Back to scanning from a found card. That says nothing about whether it was the right one: what was added stays in the
+    /// portfolio, and the card in the scanned cards.
+    func discard() {
+        guard phase == .found else { return }
+        current = nil
+        becomeReady()
+    }
+
+    private func becomeReady() {
         others = 0
         absences = 0
+        discarded = true
         phase = .idle
-        answered(nil)
     }
 
     /// The user says it is the wrong card. Copies already added from it are taken away again.
@@ -192,8 +215,9 @@ final class ScanModel {
     }
 
     func select(version: String) {
-        current?.version = version
-        if recent.first?.card.id == current?.card.id { recent[0].version = version }
+        guard let current else { return }
+        self.current?.version = version
+        if recent.first?.card.id == current.card.id { recent[0].version = version }
     }
 
     /// False if the card was not saved.

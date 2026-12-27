@@ -195,6 +195,8 @@ struct ScanChoosing {
         #expect(owned.entries.isEmpty)
         model.leaveChoices()
         #expect(answers.all.count == 1)
+        model.receive(same, times: 30)
+        #expect(model.state == .idle)
         model.receive(accept(pineco))
         #expect(model.result?.card == pineco)
     }
@@ -207,6 +209,106 @@ struct ScanChoosing {
         model.preview(eevee)
         for _ in 0..<100 where owned.prices[eevee.id] == nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(owned.prices[eevee.id]?.prices == [price])
+    }
+}
+
+struct ScanDiscarding {
+    /// What the recogniser was told.
+    private final class Answers { var all: [Card?] = [] }
+
+    private let owned = portfolio()
+    private let log = ScanLog(directory: .temporaryDirectory.appending(path: UUID().uuidString))
+    private let answers = Answers()
+    private let model: ScanModel
+
+    init() {
+        model = ScanModel(portfolio: owned, log: log) { [answers] in answers.all.append($0) }
+        model.receive(accept(pineco))
+    }
+
+    @Test func leavesWhatWasAddedAndScanned() {
+        model.add()
+        model.discard()
+        #expect(model.state == .idle)
+        #expect(owned.owned(pineco.id) == ["normal": 1])
+        #expect(model.recent.map(\.card) == [pineco])
+        #expect(answers.all.isEmpty)
+        log.flush()
+        #expect(!FileManager.default.fileExists(atPath: log.directory.path))
+    }
+
+    @Test func nothingCanBeAddedOrUndoneAfterwards() {
+        model.add()
+        model.discard()
+        #expect(!model.add())
+        model.undo()
+        model.select(version: "reverse")
+        model.reject()
+        model.discard()
+        #expect(model.state == .idle)
+        #expect(owned.owned(pineco.id) == ["normal": 1])
+        #expect(model.recent.map(\.version) == ["normal"])
+    }
+
+    @Test func theCardStillInViewIsNotLookedAt() {
+        model.discard()
+        model.receive(same, times: 30)
+        #expect(model.state == .idle)
+        // One frame that looks like something else, and the card again.
+        model.receive(another)
+        model.receive(same, times: 5)
+        #expect(model.state == .idle)
+        #expect(model.foundCount == 1)
+    }
+
+    @Test func theSameCardLaterIsANewResult() {
+        model.select(version: "reverse")
+        model.add()
+        model.discard()
+        model.receive(nothing, times: 5)
+        model.receive(another)
+        #expect(model.state == .looking)
+        model.receive(accept(pineco))
+        #expect(model.result?.card == pineco)
+        #expect(model.result?.addedCount == 0)
+        #expect(model.result?.ownedCount == 1)
+        #expect(model.result?.version == "normal")
+        #expect(model.recent.map(\.version) == ["normal"])
+        #expect(model.foundCount == 2)
+        model.undo()
+        #expect(owned.owned(pineco.id) == ["reverse": 1])
+    }
+
+    @Test func anotherCardIsFoundAtOnce() {
+        model.discard()
+        model.receive(accept(eevee))
+        #expect(model.result?.card == eevee)
+        #expect(model.recent.map(\.card) == [eevee, pineco])
+        model.discard()
+        model.receive(another)
+        #expect(model.state == .looking)
+        model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))
+        #expect(model.state == .unknownSet("12/86"))
+        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
+        #expect(model.state == .choose([pineco, eevee]))
+    }
+
+    @Test func alsoAfterChoosing() {
+        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
+        model.preview(eevee)
+        model.addPreviewed(version: "normal")
+        model.discard()
+        model.receive(same, times: 3)
+        #expect(model.state == .idle)
+        #expect(owned.owned(eevee.id) == ["normal": 1])
+        #expect(answers.all == [eevee])
+    }
+
+    @Test func onlyAFoundCard() {
+        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
+        model.discard()
+        #expect(model.state == .choose([pineco, eevee]))
+        #expect(answers.all.isEmpty)
     }
 }
 
