@@ -8,6 +8,7 @@ struct PortfolioView: View {
     @AppStorage("portfolioSort") private var sort = Portfolio.Sort.newest
     @State private var search = ""
     @State private var open: PortfolioEntry?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -56,7 +57,9 @@ struct PortfolioView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 summary
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14, alignment: .top)], spacing: 20) {
+                // Wider cards with the largest text sizes, so that names and prices have room.
+                let width: (min: CGFloat, max: CGFloat) = typeSize.isAccessibilitySize ? (260, 340) : (150, 220)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: width.min, maximum: width.max), spacing: 14, alignment: .top)], spacing: 20) {
                     ForEach(entries) { entry in
                         Button { open = entry } label: { CardCell(portfolio: portfolio, entry: entry) }
                             .buttonStyle(.plain)

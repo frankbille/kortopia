@@ -20,7 +20,8 @@ struct CardCell: View {
                 .padding(.bottom, 4)
             Text(entry.card.name).font(.subheadline.weight(.semibold)).lineLimit(1)
             Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Text(verbatim: value).font(.subheadline.bold()).monospacedDigit()
+            // A price broken over two lines reads as another price.
+            Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
         }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
