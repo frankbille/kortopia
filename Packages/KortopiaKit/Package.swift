@@ -16,7 +16,8 @@ let package = Package(
         .target(name: "AppLogic", dependencies: ["KortopiaKit", .product(name: "CardScanner", package: "CardScanner")],
                 swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "KortopiaKitTests", dependencies: ["KortopiaKit"], resources: [.copy("Fixtures")]),
-        .testTarget(name: "AppLogicTests", dependencies: ["AppLogic", "KortopiaKit", .product(name: "CardScanner", package: "CardScanner")],
+        .testTarget(name: "AppLogicTests", dependencies: ["AppLogic", "KortopiaKit", .product(name: "CardScanner", package: "CardScanner"),
+                                                          .product(name: "GRDB", package: "GRDB.swift")],
                     swiftSettings: [.defaultIsolation(MainActor.self)]),
     ]
 )
