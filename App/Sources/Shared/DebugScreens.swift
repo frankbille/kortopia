@@ -29,8 +29,10 @@ enum DebugScreens {
             found("Pikachu")
             found("Umbreon ex")
             found("Eevee")
-        default:
-            if DebugLaunch.preview { found("Eevee") }
+        case nil, "scan":
+            found("Eevee")
+            if DebugLaunch.add { model.add() }
+        default: break
         }
     }
 

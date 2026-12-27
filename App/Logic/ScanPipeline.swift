@@ -66,7 +66,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
                 self.recognizer = recognizer
                 done()
             } catch {
-                send(ScanUpdate(failure: "\(error)"))
+                send(ScanUpdate(failure: error.localizedDescription))
             }
         }
     }
@@ -83,7 +83,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
             errors = 0
         } catch {
             errors += 1
-            if errors == 10 { send(ScanUpdate(failure: "\(error)")) }
+            if errors == 10 { send(ScanUpdate(failure: error.localizedDescription)) }
             return
         }
         let event = tracker.feed(result, numberOnly: index.numberOnly, now: CardRecognizer.now())
