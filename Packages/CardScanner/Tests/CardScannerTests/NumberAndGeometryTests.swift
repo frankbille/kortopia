@@ -42,23 +42,30 @@ struct Geometry {
         #expect(near(CardGeometry.guide(in: portrait), CGRect(x: (1080 - w) / 2, y: (1920 - h) / 2 + 1920 * 0.06, width: w, height: h)))
     }
 
-    @Test(arguments: [CGSize(width: 393, height: 852), CGSize(width: 440, height: 956), CGSize(width: 393, height: 750)])
-    func phoneScreensKeepIt(view: CGSize) {
-        let visible = CardGeometry.visibleRect(frame: portrait, view: view)
-        #expect(CardGeometry.guide(in: portrait, visible: visible) == CardGeometry.guide(in: portrait))
+    /// View size and the part of it that nothing covers: phones with the panel below, iPads with it below or beside.
+    @Test(arguments: [
+        (CGSize(width: 402, height: 874), CGRect(x: 0, y: 120, width: 402, height: 447)),
+        (CGSize(width: 375, height: 667), CGRect(x: 0, y: 78, width: 375, height: 290)),
+        (CGSize(width: 1032, height: 1376), CGRect(x: 0, y: 130, width: 1032, height: 940)),
+        (CGSize(width: 1376, height: 1032), CGRect(x: 0, y: 130, width: 976, height: 880)),
+    ])
+    func guideFillsTheClearPart(view: CGSize, clear: CGRect) {
+        let frame = view.width > view.height ? landscape : portrait
+        let guide = CardGeometry.guide(in: frame, view: view, clear: clear)
+        #expect(CGRect(origin: .zero, size: frame).contains(guide))
+        let shown = CardGeometry.viewRect(for: guide, frame: frame, view: view)
+        #expect(clear.insetBy(dx: -0.01, dy: -0.01).contains(shown))
+        #expect(abs(shown.midX - clear.midX) < 0.01 && abs(shown.midY - clear.midY) < 0.01)
+        #expect(abs(guide.width / guide.height - CardGeometry.aspect) < 0.001)
+        // As large as it can be: it reaches the margins, or the widest a portrait frame allows.
+        let filled = max(shown.width / clear.width, shown.height / clear.height)
+        #expect(filled > 0.955 || (frame == portrait && abs(guide.width - 0.72 * frame.width) < 0.01))
     }
 
-    @Test(arguments: [
-        (CGSize(width: 1080, height: 1920), CGSize(width: 820, height: 1180 / 2)),  // half-height split view
-        (CGSize(width: 1920, height: 1080), CGSize(width: 1180, height: 820)),      // iPad landscape
-        (CGSize(width: 1920, height: 1080), CGSize(width: 375, height: 820)),       // narrow split view
-    ])
-    func elsewhereTheLargestCentredCard(frame: CGSize, view: CGSize) {
-        let visible = CardGeometry.visibleRect(frame: frame, view: view), g = CardGeometry.guide(in: frame, visible: visible)
-        #expect(visible.contains(g))
-        #expect(abs(g.midX - visible.midX) < 0.01 && abs(g.midY - visible.midY) < 0.01)
-        #expect(abs(g.width / g.height - CardGeometry.aspect) < 0.001)
-        #expect(abs(max(g.width / visible.width, g.height / visible.height) - 0.88) < 0.001)
+    @Test func aPortraitGuideIsNeverWiderThanTheDefault() {
+        let view = CGSize(width: 1080, height: 1920)
+        let guide = CardGeometry.guide(in: portrait, view: view, clear: CGRect(origin: .zero, size: view))
+        #expect(abs(guide.width - CardGeometry.guide(in: portrait).width) < 0.01)
     }
 
     @Test func landscapeDefaultFitsTheFrame() {

@@ -52,6 +52,8 @@ public final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         sessionQueue.async { [self] in
             wanted = true
             pendingStop += 1
+            // Before asking for permission: without a camera there is nothing to allow.
+            guard Self.camera() != nil else { return onState(.unavailable) }
             switch AVCaptureDevice.authorizationStatus(for: .video) {
             case .authorized: run()
             case .notDetermined:

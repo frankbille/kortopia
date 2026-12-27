@@ -21,14 +21,19 @@ public enum CardGeometry {
         return CGRect(x: (frame.width - w) / 2, y: (frame.height - h) / 2 + frame.height * 0.06, width: w, height: h)
     }
 
-    /// The guide when only `visible` of the frame is on screen.
-    public static func guide(in frame: CGSize, visible: CGRect) -> CGRect {
-        let usual = guide(in: frame)
-        // A tall phone screen shows the whole height of a portrait frame and cuts off the sides.
-        if frame.height > frame.width, visible.height > frame.height - 1, visible.insetBy(dx: -1, dy: -1).contains(usual) {
-            return usual
-        }
-        return largest(in: visible.intersection(CGRect(origin: .zero, size: frame)))
+    /// The guide on screen: the largest card in `clear`, the part of a preview of size `view` that nothing covers
+    /// (points, origin top-left). In a portrait frame it is never wider than that of `guide(in:)`.
+    public static func guide(in frame: CGSize, view: CGSize, clear: CGRect) -> CGRect {
+        let visible = visibleRect(frame: frame, view: view)
+        guard view.width > 0, view.height > 0 else { return guide(in: frame) }
+        let scale = view.width / visible.width
+        let area = CGRect(x: visible.minX + clear.minX / scale, y: visible.maxY - clear.maxY / scale,
+                          width: clear.width / scale, height: clear.height / scale)
+            .intersection(CGRect(origin: .zero, size: frame))
+        var width = min(area.width, area.height * aspect) * 0.96
+        if frame.height > frame.width { width = min(width, frame.width * 0.72) }
+        let height = width / aspect
+        return CGRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height)
     }
 
     private static func largest(in area: CGRect) -> CGRect {

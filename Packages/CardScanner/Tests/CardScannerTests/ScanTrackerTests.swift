@@ -176,3 +176,20 @@ struct UnknownNumber {
         #expect(run.tracker.unknownNumber(setSizes: [77, 198]) == nil)
     }
 }
+
+struct ShowsOther {
+    @Test func notForTheCardAlreadyReported() {
+        var run = Run()
+        _ = run.events(frame([(a, 0.75), (b, 0.60)], read: ["1/198"]))
+        #expect(!run.tracker.showsOther)
+        _ = run.events(frame([(a, 0.75), (b, 0.60)]))
+        #expect(!run.tracker.showsOther)
+    }
+
+    @Test func forAnotherCardSwappedInAtOnce() {
+        var run = Run()
+        _ = run.events(frame([(a, 0.75), (b, 0.60)], read: ["1/198"]))
+        _ = run.events(frame([(c, 0.80), (b, 0.60)]))
+        #expect(run.tracker.showsOther)
+    }
+}

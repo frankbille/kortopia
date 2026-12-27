@@ -29,6 +29,8 @@ public struct ScanTracker: Sendable {
     public private(set) var present = false
     /// Nothing decided yet about the card in view.
     public var undecided: Bool { settled.isEmpty }
+    /// The latest frame clearly showed a card other than those already reported.
+    public private(set) var showsOther = false
 
     private var streak = 0, tieStreak = 0
     private var streakCard: String?
@@ -49,6 +51,7 @@ public struct ScanTracker: Sendable {
     ///   - numberOnly: `CardIndex.numberOnly`.
     ///   - now: milliseconds, e.g. `CardRecognizer.now()`.
     public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], now: Double) -> Event {
+        showsOther = false
         guard let top = r.candidates.first else { return .none }
         present = top.similarity >= Self.presentSimilarity || r.confirmed != nil
         guard present else {
@@ -84,6 +87,7 @@ public struct ScanTracker: Sendable {
         if attemptStart == nil { attemptStart = now }
         attemptFrames += 1
         let strong = top.similarity >= Self.minSimilarity
+        showsOther = strong && settled.isDisjoint(with: ties.map(\.id))
         if strong && top.card.id != streakCard && !ties.contains(where: { $0.id == streakCard }) {
             streak = 0; tieStreak = 0; numbersSeen = [:]  // a different card: drop the previous one's numbers
         }
