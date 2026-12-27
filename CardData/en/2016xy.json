@@ -1,0 +1,23 @@
+{
+"id": "2016xy",
+"name": "McDonald's Collection 2016",
+"releaseDate": "2016-08-20",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"2016xy-1","illustrator":"kirisAki","name":"Vulpix","number":"1","printed":"1/12","refs":["2016xy-1"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-2","illustrator":"sui","name":"Torchic","number":"2","printed":"2/12","refs":["2016xy-2"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-3","illustrator":"5ban Graphics","name":"Fennekin","number":"3","printed":"3/12","refs":["2016xy-3"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-4","illustrator":"Akira Komayama","name":"Magikarp","number":"4","printed":"4/12","refs":["2016xy-4"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-5","illustrator":"Kagemaru Himeno","name":"Totodile","number":"5","printed":"5/12","refs":["2016xy-5"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-6","illustrator":"Naoki Saito","name":"Pikachu","number":"6","printed":"6/12","refs":["2016xy-6"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-7","illustrator":"Tomokazu Komiya","name":"Scraggy","number":"7","printed":"7/12","refs":["2016xy-7"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-8","illustrator":"Kanako Eo","name":"Jigglypuff","number":"8","printed":"8/12","refs":["2016xy-8"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-9","illustrator":"HiRON","name":"Togepi","number":"9","printed":"9/12","refs":["2016xy-9"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-10","illustrator":"5ban Graphics","name":"Dedenne","number":"10","printed":"10/12","refs":["2016xy-10"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-11","illustrator":"Kanako Eo","name":"Meowth","number":"11","printed":"11/12","refs":["2016xy-11"],"reprinted":true,"versions":["holo"]},
+{"id":"2016xy-12","illustrator":"Kouki Saitou","name":"Eevee","number":"12","printed":"12/12","refs":["2016xy-12"],"reprinted":true,"versions":["holo"]}
+]
+}

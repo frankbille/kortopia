@@ -10,7 +10,9 @@ enum VersionName {
         if rest.hasPrefix("cosmos-") { return "Cosmos " + stamp(String(rest.dropFirst(7))) }
         if rest.hasPrefix("pokeball-") { return "Poké Ball " + stamp(String(rest.dropFirst(9))) }
         if rest.hasPrefix("galaxy-") { return "Galaxy " + stamp(String(rest.dropFirst(7))) }
-        return kind == "normal" ? stamp(rest) : "\(word(kind)) \(stamp(rest))"
+        // An edition or printing says enough without "Holo".
+        if kind == "normal" || kind == "holo" && printings.contains(where: rest.hasPrefix) { return stamp(rest) }
+        return "\(word(kind)) \(stamp(rest))"
     }
 
     /// The names of the versions of one card, told apart by their finish where they would otherwise be the same.
@@ -28,7 +30,14 @@ enum VersionName {
         "team-rocket": "Team Rocket", "cracked-ice": "Cracked Ice", "tinsel": "Tinsel",
     ]
 
+    private static let printings = ["1st-edition", "shadowless", "1999-", "missing-expansion-symbol", "no-holo-error"]
+
     private static let phrases = [
+        ("shadowless-red-cheek", "red-cheeks"), ("1999-2000-copyright", "1999–2000"), ("1999-copyright", "1999"),
+        ("missing-expansion-symbol", "no-set-symbol"), ("missing-retreat-cost", "no-retreat-cost"),
+        ("no-holo-error", "no-holo"), ("missing-hp", "missing-HP"), ("e-reader", "E\u{2011}Reader"), ("wotc", "WotC"),
+        ("poketour", "PokéTour"), ("poke-ball", "Poké-Ball"), ("-pokeball", "-Poké-Ball"), ("4-ever", "4Ever"),
+        ("center-ny", "center-NY"), ("jr-stamp", "JR-stamp"), ("inquest", "InQuest"), ("pop-tournament", "POP-tournament"), ("mcdonalds", "McDonald's"),
         ("pokemon", "Pokémon"), ("pokeday", "Pokéday"), ("top-thirty-two", "Top 32"), ("top-sixteen", "Top 16"),
         ("top-eight", "Top 8"), ("semi-finalist", "Semifinalist"), ("player-rewards-program", "Player Rewards"),
         ("international-championship-europe", "europe-internationals"),

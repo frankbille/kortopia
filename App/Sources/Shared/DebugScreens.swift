@@ -14,13 +14,17 @@ enum DebugScreens {
         guard DebugLaunch.preview || DebugLaunch.screen != nil else { return }
         let cards = sampleCards()
         let model = scanner.model
+        /// By name, or by the id after the language.
         func found(_ name: String) {
-            guard let card = cards.first(where: { $0.name == name }) else { return }
+            guard let card = cards.first(where: { $0.name == name || $0.id == "en/\(name)" }) else { return }
             model.receive(ScanUpdate(event: .accept(card, how: .number), present: true))
         }
         switch DebugLaunch.screen {
         case "choose":
             model.receive(ScanUpdate(event: .choose(cards.filter { ["Charizard ex", "Pikachu"].contains($0.name) }), present: true))
+        case "choose-many":
+            var seen = Set<String>()
+            model.receive(ScanUpdate(event: .choose(Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))), present: true))
         case "looking": model.receive(ScanUpdate(present: true))
         case "unknown-set": model.receive(ScanUpdate(present: true, unknownNumber: "12/86"))
         case "denied": scanner.camera = .denied
@@ -30,7 +34,7 @@ enum DebugScreens {
             found("Umbreon ex")
             found("Eevee")
         case nil, "scan":
-            found("Eevee")
+            found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
         default: break
         }

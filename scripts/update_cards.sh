@@ -19,7 +19,7 @@ python3 -I "$ROOT/Packages/CardScanner/Tools/tcgdex.py" $REFRESH
 mkdir -p "$SHARED/thumbs" "$ROOT/CardData"
 (cd "$SHARED/images" && ls | sed -n 's/\.high\.webp$//p') | while read -r ref; do
   [ -s "$SHARED/thumbs/$ref.webp" ] || echo "$ref"
-done | S="$SHARED" xargs -P 8 -I{} sh -c 'magick "$S/images/$1.high.webp" -resize 245x -quality 60 "$S/thumbs/$1.webp"' sh {}
+done | S="$SHARED" xargs -P 8 -I{} sh -c 'magick "$S/images/$1.high.webp" -resize 220x -quality 30 -define webp:method=6 "$S/thumbs/$1.webp"' sh {}
 
 swift build -c release --package-path "$ROOT/Packages/CardScanner" --product cardtool
 KORTOPIA_CARDDATA="$ROOT/CardData" "$ROOT/Packages/CardScanner/.build/release/cardtool" index $FLAGS

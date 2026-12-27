@@ -43,6 +43,13 @@ struct AcceptByNumber {
         #expect(run.events(frame([(a, 0.80), (b, 0.61)], read: ["2/198"])) == [.accept(b, how: .number)])
     }
 
+    @Test func aNumberThatLostItsFirstDigitConfirmsNothing() {
+        let long = card("long", printed: "114/130"), short = card("short", printed: "14/130")
+        #expect(frame([(long, 0.8), (short, 0.75)], read: ["14/130"]).confirmed == nil)
+        #expect(frame([(long, 0.8), (short, 0.75)], read: ["14/130", "114/130"]).confirmed == long)
+        #expect(frame([(short, 0.8), (long, 0.75)], read: ["14/130"]).confirmed == short)
+    }
+
     @Test func cardMustBeWithin20OfTheBest() {
         #expect(frame([(a, 0.81), (b, 0.60)], read: ["2/198"]).confirmed == nil)
         #expect(frame([(a, 0.79), (b, 0.60)], read: ["2/198"]).confirmed == b)
@@ -191,5 +198,105 @@ struct ShowsOther {
         _ = run.events(frame([(a, 0.75), (b, 0.60)], read: ["1/198"]))
         _ = run.events(frame([(c, 0.80), (b, 0.60)]))
         #expect(run.tracker.showsOther)
+    }
+}
+
+struct CardsWithTheSameArtwork {
+    private let reprint = card("r", printed: "1/130")
+
+    private func shared(read: [String] = []) -> FrameResult {
+        var r = frame([(a, 0.9), (b, 0.6)], read: read)
+        r.sharing = [reprint]
+        r.confirmed = CardRecognizer.confirm(r)
+        return r
+    }
+
+    @Test func artworkAloneAsksWhich() {
+        var run = Run()
+        let events = run.feed(shared(), times: 30)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([a, reprint])])
+    }
+
+    @Test func theNumberDecidesAlsoForACardThatIsNotAmongTheMatches() {
+        var run = Run()
+        #expect(run.events(shared(read: ["1/130"])) == [.accept(reprint, how: .number)])
+        #expect(run.events(shared(), times: 20) == [])
+    }
+
+    @Test func sameArtworkAndNumberAsksEvenWhenOneIsBehind() {
+        let stamped = card("s", printed: "1/198")
+        var r = frame([(a, 0.9), (stamped, 0.8)], read: ["1/198"])
+        r.sharing = [stamped]
+        var run = Run()
+        #expect(run.events(r) == [.choose([a, stamped])])
+    }
+
+    @Test func aCardThatOneWithoutAPictureRepeatsIsNeverAcceptedByArtwork() {
+        let original = Card(id: "en/o", name: "o", number: "1", setID: "s", setName: "Set", official: 198, refs: ["o"],
+                            printed: "4/198", reprinted: true)
+        var run = Run()
+        #expect(run.events(frame([(original, 0.9), (b, 0.6)]), times: 30).first == .choose([original]))
+        run = Run()
+        #expect(run.events(frame([(original, 0.9), (b, 0.6)], read: ["4/198"])) == [.accept(original, how: .number)])
+    }
+
+    @Test func aNumberSpeaksAgainstACardWhoseOwnCannotBeRead() {
+        let bare = card("bare")
+        var run = Run()
+        #expect(run.events(frame([(bare, 0.9), (b, 0.6)], read: ["5/102"]), times: 10) == [])
+    }
+}
+
+struct TheStamp {
+    private func copy(_ id: String, stamped: Bool, printed: String = "4/102") -> Card {
+        Card(id: "en/\(id)", name: "z", number: id, setID: "s", setName: "Set", official: 102, refs: [id], printed: printed, stamped: stamped)
+    }
+
+    private var original: Card { copy("o", stamped: false) }
+    private var reprint: Card { copy("r", stamped: true) }
+    private var later: Card { copy("l", stamped: true) }
+
+    private func seen(_ cards: [Card], stamp: Bool, read: [String] = []) -> FrameResult {
+        var r = frame(cards.map { ($0, 0.9) }, read: read)
+        r.stamped = stamp
+        r.sharing = Array(cards.dropFirst())
+        return r
+    }
+
+    @Test(arguments: [["4/102"], []])
+    func seenTwiceItAcceptsTheReprint(read: [String]) {
+        var run = Run()
+        let events = run.feed(seen([original, reprint], stamp: true, read: read), times: 20)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.accept(reprint, how: read.isEmpty ? .artwork : .number)])
+    }
+
+    @Test func notSeenNeverAcceptsTheOriginal() {
+        var run = Run()
+        #expect(run.events(seen([original, reprint], stamp: false, read: ["4/102"]), times: 20) == [.choose([original, reprint])])
+        run = Run()
+        #expect(run.events(seen([original, reprint], stamp: false), times: 20) == [.choose([original, reprint])])
+    }
+
+    @Test func seenOnceItStillAsks() {
+        var run = Run()
+        #expect(run.events(seen([original, reprint], stamp: true, read: ["4/102"])) == [])
+        #expect(run.events(seen([original, reprint], stamp: false, read: ["4/102"])) == [.choose([original, reprint])])
+    }
+
+    @Test func asksBetweenTwoStampedCards() {
+        var run = Run()
+        #expect(run.events(seen([original, reprint, later], stamp: true, read: ["4/102"]), times: 20) == [.choose([reprint, later])])
+        run = Run()
+        #expect(run.events(seen([original, reprint, later], stamp: true), times: 20) == [.choose([reprint, later])])
+    }
+
+    @Test func anotherCardsStampDoesNotCount() {
+        let other = copy("x", stamped: false, printed: "5/102"), again = copy("y", stamped: true, printed: "5/102")
+        var run = Run()
+        #expect(run.events(seen([original, reprint], stamp: true)) == [])
+        #expect(run.events(seen([other, again], stamp: true, read: ["5/102"])) == [])
+        #expect(run.events(seen([other, again], stamp: true, read: ["5/102"])) == [.accept(again, how: .number)])
     }
 }

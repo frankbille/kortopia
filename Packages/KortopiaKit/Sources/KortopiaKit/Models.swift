@@ -53,6 +53,13 @@ public struct VersionPrice: Codable, Hashable, Sendable {
     /// TCGplayer market.
     public var usd: Double?
 
+    /// Cardmarket and TCGplayer are so far apart that one of them must be wrong, and either can be.
+    /// Not for cards of little value, where it doesn't matter.
+    public var isUncertain: Bool {
+        guard let eur = eur ?? eurLow, let usd else { return false }
+        return max(eur, usd) >= 5 && max(eur, usd) > 5 * min(eur, usd)
+    }
+
     public init(version: String, eur: Double? = nil, eurLow: Double? = nil, usd: Double? = nil) {
         self.version = version
         self.eur = eur

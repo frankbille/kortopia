@@ -1,0 +1,23 @@
+{
+"id": "tk-ex-m",
+"name": "EX trainer Kit 2 (Minun)",
+"releaseDate": "2006-03-01",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"tk-ex-m-1","illustrator":"Ken Sugimori","name":"Arcanine","number":"1","printed":"1/12","refs":["tk-ex-m-1"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-2","illustrator":"Midori Harada","name":"Charmander","number":"2","printed":"2/12","refs":["tk-ex-m-2"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-3","illustrator":"Kouki Saitou","name":"Charmeleon","number":"3","printed":"3/12","refs":["tk-ex-m-3"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-4","illustrator":"Ken Sugimori","name":"Growlithe","number":"4","printed":"4/12","refs":["tk-ex-m-4"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-5","illustrator":"Naoyo Kimura","name":"Mareep","number":"5","printed":"5/12","refs":["tk-ex-m-5"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-6","illustrator":"Katsura Tabata","name":"Minun","number":"6","printed":"6/12","refs":["tk-ex-m-6"],"versions":["holo"]},
+{"id":"tk-ex-m-7","illustrator":"Midori Harada","name":"Vulpix","number":"7","printed":"7/12","refs":["tk-ex-m-7"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-8","illustrator":"Ken Sugimori","name":"Celio's Network","number":"8","printed":"8/12","refs":["tk-ex-m-8"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-9","illustrator":"Kai Ishikawa","name":"Energy Search","number":"9","printed":"9/12","refs":["tk-ex-m-9"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-10","illustrator":"Keiji Kinebuchi","name":"Potion","number":"10","printed":"10/12","refs":["tk-ex-m-10"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-m-11","name":"Fire Energy","number":"11","printed":"11/12","refs":["tk-ex-m-11"],"versions":["normal"]},
+{"id":"tk-ex-m-12","name":"Lightning Energy","number":"12","printed":"12/12","refs":["tk-ex-m-12"],"versions":["normal"]}
+]
+}

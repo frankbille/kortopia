@@ -78,7 +78,7 @@ struct PortfolioReading {
         owned.add(card(), version: "normal")
         #expect(owned.totals == Portfolio.Totals(value: 0, cards: 2, unpriced: 2))
         let sample = try filled()
-        #expect(sample.totals.cards == 27)
+        #expect(sample.totals.cards == 29)
         #expect(sample.totals.unpriced == 0)
         #expect(sample.totals.value > 3000)
     }
@@ -92,7 +92,7 @@ struct PortfolioReading {
         #expect(owned.list(sortedBy: .set).prefix(3).map(\.card.number) == ["006/165", "025/165", "199/165"])
     }
 
-    @Test(arguments: [("eevee", 2), ("  ÉEVEE prism ", 2), ("074/131", 2), ("151", 3), ("charizard 151", 2), ("zzz", 0), ("", 14)])
+    @Test(arguments: [("eevee", 2), ("  ÉEVEE prism ", 2), ("074/131", 2), ("151", 3), ("charizard 151", 2), ("zzz", 0), ("", 16)])
     func search(text: String, count: Int) throws {
         #expect(try filled().list(sortedBy: .newest, matching: text).count == count)
     }

@@ -71,6 +71,9 @@ struct CardDetailView: View {
                         VStack(alignment: .trailing) {
                             Text(verbatim: PriceText.amount(price) ?? PriceText.none).foregroundStyle(.primary).monospacedDigit()
                             Text(verbatim: price.eur ?? price.eurLow != nil ? "Cardmarket" : "TCGplayer").font(.caption)
+                            if let both = PriceText.uncertain(price) {
+                                Text("Uncertain: \(both.dollars) at TCGplayer").font(.caption).foregroundStyle(.orange)
+                            }
                         }
                     } label: {
                         Text(verbatim: names[price.version] ?? price.version)

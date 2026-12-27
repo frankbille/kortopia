@@ -6,14 +6,32 @@
 Writes catalog/en.json, which is what `cardtool index` reads; any other source can write the same shape.
 Card details are cached in cards/; --refresh fetches them again.
 """
-import collections, concurrent.futures as cf, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import collections, concurrent.futures as cf, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # -I leaves it out
+import sources
 
 # To widen the app, add a TCGdex series id here and re-run scripts/update_cards.sh
-SERIES = ["sv", "me"]
+# Not tcgp, which is a digital game.
+SERIES = ["sv", "me", "swsh", "sm", "mc", "xy", "bw", "col", "hgss", "pl", "dp", "tk", "pop", "ex", "ecard", "lc",
+          "neo", "gym", "base", "misc"]
+SKIPPED_SETS = {"jumbo"}  # another size
 LANGUAGE = "en"
 
-# These print a code and number ("SVP EN 045") instead of "045/198".
-CODE_SETS = {"svp": "SVP", "mep": "MEP", "sve": "SVE", "mee": "MEE"}
+# Every card of these carries the anniversary stamp (the mouse head with "25" or "30"), and these single cards too.
+# Elsewhere TCGdex says so itself, but for these it doesn't.
+STAMPED_SETS = {"cel25", "cel25cc", "30th-c"}
+STAMPED_CARDS = {"swshp-SWSH167"}
+STAMPS = {"25th-celebration", "30th-anniversary"}
+
+# These print a code and number ("SVP EN 045", "SWSH045") instead of "045/198".
+CODE_SETS = {"svp": "SVP", "mep": "MEP", "sve": "SVE", "mee": "MEE", "swshp": "SWSH", "smp": "SM", "xyp": "XY",
+             "bwp": "BW", "hgssp": "HGSS", "dpp": "DP"}
+# These print only a number, which doesn't say which card it is.
+BARE_NUMBER_SETS = {"basep", "np", "miscp"}
+# Numbers with letters: "TG01/TG30", where the total counts the set's cards with those letters, or just "SL1".
+LETTERS_WITH_TOTAL = {"TG", "GG", "SV", "RC", "H"}
+LETTERS_ALONE = {"SL", "SH", "AR", "RT"}
 
 # TCGdex has no images for the 30th Classic Collection. They are reprints, so the
 # original printing's artwork is used as the reference image instead.
@@ -27,6 +45,8 @@ CLASSIC_ORIGINALS = {
     "024": ["neo4-106"], "025": ["ex10-108"], "026": ["swsh8-114"],
     "027": ["swsh9-123"], "028": ["swsh1-138"], "029": ["ecard2-149"], "030": ["sv02-203"],
 }
+# Where there are two originals, the reprint keeps the number of the first, except here.
+CLASSIC_NUMBERED_AS = {"021": "bw3-101"}
 API = f"https://api.tcgdex.net/v2/{LANGUAGE}/"
 UA = {"User-Agent": "card-index-builder"}
 SHARED = os.environ.get("KORTOPIA_SHARED") or os.path.expanduser("~/Library/Application Support/Kortopia")
@@ -74,21 +94,100 @@ def versions(card):
         if v.get("size", "standard") != "standard":
             continue
         stamps = [s for s in v.get("stamp") or [] if s != "30th-anniversary"]
-        parts = [v.get("type", "normal")] + ([v["foil"]] if v.get("foil") else []) + stamps
+        subtype = v.get("subtype")
+        parts = [v.get("type", "normal")] + ([v["foil"]] if v.get("foil") else [])
+        parts += ([subtype] if subtype not in (None, "unlimited", "blue-border") else []) + stamps
         key = "-".join(parts).replace(" ", "-")
         if key not in keys:
             keys.append(key)
     return keys
 
 
+def stamped(card):
+    """Whether every printing of the card carries the anniversary stamp."""
+    found = [v for v in card.get("variants_detailed") or [] if v.get("size", "standard") == "standard"]
+    return (card["set"]["id"] in STAMPED_SETS or card["id"] in STAMPED_CARDS
+            or bool(found) and all(STAMPS & set(v.get("stamp") or []) for v in found))
+
+
+def marks(catalog, details):
+    """Who drew each card whose name another card has too, and which cards are stamped."""
+    times = collections.Counter(c["name"] for s in catalog for c in s["cards"])
+    for c in (c for s in catalog for c in s["cards"]):
+        if times[c["name"]] > 1 and (illustrator := details[c["id"]].get("illustrator")):
+            c["illustrator"] = illustrator
+        if stamped(details[c["id"]]):
+            c["stamped"] = True
+
+
 def printed_key(set_, card):
     """What the number on the card reads as, in the form the app's text reader produces."""
-    if not card["localId"].isdigit() or set_["id"] in ("30th-c", "mfb"):
+    number, code = card["localId"], CODE_SETS.get(set_["id"])
+    if set_["id"] in BARE_NUMBER_SETS or set_["id"] in ("30th-c", "cel25cc", "mfb"):
         return None  # not known from TCGdex
-    n = int(card["localId"])
-    if set_["id"] in CODE_SETS:
-        return f'{CODE_SETS[set_["id"]]} {n}'
-    return f'{n}/{set_["cardCount"]["official"]}'
+    official = set_["cardCount"]["official"]
+    if code:
+        m = re.fullmatch(r"(?:%s)?(\d+)([ab]?)" % code, number)
+        return m and f"{code} {int(m[1])}{m[2]}"
+    if m := re.fullmatch(r"(\d+)([ab]?)", number):
+        return f"{int(m[1])}{m[2]}/{official}"
+    if m := re.fullmatch(r"([A-Z]+)(\d+)", number):
+        if m[1] in LETTERS_ALONE:
+            return f"{m[1]}{int(m[2])}"
+        if m[1] in LETTERS_WITH_TOTAL:
+            total = sum(1 for c in set_["cards"] if re.fullmatch(m[1] + r"\d+", c["localId"]))
+            return f"{m[1]}{int(m[2])}/{m[1]}{total}"
+    return None
+
+
+def reprints(set_id):
+    """Sets that mostly repeat cards of other sets."""
+    return (set_id.startswith(("tk-", "pop")) or re.fullmatch(r"\d{4}[a-z]+", set_id) is not None
+            or set_id in ("mfb", "base4", "lc", "xy12", "cel25cc", "30th-c"))
+
+
+def reprinted(missing, sets, details):
+    """Marks the cards that are printed again, with the same name, text and illustrator, in a set of reprints or as a card we
+    have no picture of: their artwork alone doesn't say which of the two it is."""
+    def key(card_id):
+        d = details[card_id]
+        if not d.get("illustrator"):
+            return None
+        return d["name"], d["illustrator"], d.get("hp"), tuple(a.get("name") for a in d.get("attacks") or [])
+
+    cards = [(c, key(c["id"]), reprints(s["id"])) for s in sets for c in s["cards"]]
+    times = collections.Counter(k for _, k, _ in cards)
+    keys = {key(i) for i in missing} | {k for _, k, again in cards if again and times[k] > 1}
+    for c, k, _ in cards:
+        if c["refs"] and k is not None and k in keys:
+            c["reprinted"] = True
+
+
+def pictures(jobs, path):
+    """The second source. A few requests at a time, and it is left alone as soon as it refuses."""
+    refused = []
+
+    def download(job):
+        ref, (set_id, number) = job
+        if refused:
+            return
+        url = f"https://images.pokemontcg.io/{set_id}/{urllib.parse.quote(number)}_hires.png"
+        try:
+            png = fetch(url)
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 429):
+                refused.append(e.code)
+            elif e.code != 404:
+                raise
+            return
+        webp = subprocess.run(["magick", "png:-", "-resize", "600x825!", "-quality", "85", "webp:-"],
+                              input=png, capture_output=True, check=True).stdout
+        write(path(ref), webp)
+
+    with cf.ThreadPoolExecutor(4) as pool:
+        list(pool.map(download, [j for j in jobs if not os.path.exists(path(j[0]))]))
+    if refused:
+        print(f"images.pokemontcg.io refused ({refused[0]}); stopped asking it")
 
 
 def main(refresh):
@@ -107,42 +206,63 @@ def main(refresh):
                     raise  # a 404 means TCGdex lists an image that does not exist
 
     with cf.ThreadPoolExecutor(16) as pool:
-        ids = [s["id"] for series in SERIES for s in get("series/" + series)["sets"]]
-        sets = list(pool.map(lambda i: get("sets/" + i), ids))
+        ids = [s["id"] for series in SERIES for s in get("series/" + series)["sets"] if s["id"] not in SKIPPED_SETS]
+        sets = [s for s in pool.map(lambda i: get("sets/" + i), ids) if s["cards"]]
         details = dict(pool.map(lambda i: (i, card_details(i, refresh)), [c["id"] for s in sets for c in s["cards"]]))
-        catalog, jobs = [], []
+        catalog, jobs, others = [], [], []
+        by_id = {s["id"]: s for s in sets}
         for s in sets:
             cards = []
             for c in s["cards"]:
                 refs, printed = [], printed_key(s, c)
-                if c.get("image"):
+                if c.get("image") and c["id"] not in sources.WRONG_PICTURES:
                     refs = [(c["id"], c["image"])]
                 elif s["id"] == "30th-c":
                     originals = [get("cards/" + o) for o in CLASSIC_ORIGINALS[c["localId"]]]
                     refs = [(o["id"], o["image"]) for o in originals]
-                    printed = printed_key(originals[0]["set"], originals[0])  # the reprint keeps the original's number
-                jobs += refs
-                cards.append({"id": c["id"], "name": c["name"], "number": c["localId"], "refs": [r for r, _ in refs],
-                              "printed": printed, "versions": versions(details[c["id"]]), "image": c.get("image")})
+                    numbered = next((o for o in originals if o["id"] == CLASSIC_NUMBERED_AS.get(c["localId"])), originals[0])
+                    printed = printed_key(numbered["set"], numbered)
+                elif other := sources.pokemontcg(s["id"], c["localId"]):
+                    refs = [(c["id"], None)]
+                    others.append((c["id"], other))
+                if s["id"] == "cel25cc":
+                    original = details.get(sources.CLASSICS[int(c["localId"][2:]) - 1][1])
+                    printed = original and printed_key(by_id[original["set"]["id"]], original)
+                elif s["id"] == "xya":
+                    base = by_id[sources.ALTERNATES[c["localId"]]]
+                    printed = printed_key(base, c)
+                jobs += [r for r in refs if r[1]]
+                cards.append({"id": c["id"], "name": c["name"], "number": urllib.parse.unquote(c["localId"]), "refs": [r for r, _ in refs],
+                              "printed": printed, "versions": versions(details[c["id"]]),
+                              "image": None if c["id"] in sources.WRONG_PICTURES else c.get("image")})
+            numberless = s["id"] in CODE_SETS or s["id"] in BARE_NUMBER_SETS
             catalog.append({"id": s["id"], "name": s["name"], "releaseDate": s["releaseDate"],
-                            "official": 0 if s["id"] in CODE_SETS else s["cardCount"]["official"], "cards": cards})
+                            "official": 0 if numberless else s["cardCount"]["official"], "cards": cards})
         list(pool.map(download, jobs))
+    pictures(others, path)
 
-    skipped = collections.Counter()
+    skipped, missing, left_out = collections.Counter(), [], []
     for s in catalog:
         kept = []
         for c in s["cards"]:
             c["refs"] = [r for r in c["refs"] if os.path.exists(path(r))]
+            if not c["refs"]:
+                missing.append(c["id"])
             if c["refs"] or (c["printed"] and "/" not in c["printed"]):
                 kept.append(c)
             else:
                 skipped[s["name"]] += 1
+                left_out.append(c["id"])
         s["cards"] = kept
     catalog = [s for s in catalog if s["cards"]]
+    reprinted(left_out, catalog, details)
+    marks(catalog, details)
     write(os.path.join(SHARED, "catalog", LANGUAGE + ".json"),
           json.dumps({"language": LANGUAGE, "sets": catalog}, ensure_ascii=False, indent=1).encode())
     print(f"{sum(len(s['cards']) for s in catalog)} cards in {len(catalog)} sets")
     print("left out (no image, no usable number):", dict(skipped) or "none")
+    write(os.path.join(SHARED, "catalog", "missing-images.txt"), "".join(i + "\n" for i in sorted(missing)).encode())
+    print(f"{len(missing)} cards without an image, listed in catalog/missing-images.txt")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,23 @@
+{
+"id": "2011bw",
+"name": "McDonald's Collection 2011",
+"releaseDate": "2011-06-17",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"2011bw-1","illustrator":"Ken Sugimori","name":"Snivy","number":"1","printed":"1/12","refs":["2011bw-1"],"reprinted":true,"versions":["holo"]},
+{"id":"2011bw-2","illustrator":"Kagemaru Himeno","name":"Maractus","number":"2","printed":"2/12","refs":["2011bw-2"],"reprinted":true,"versions":["holo"]},
+{"id":"2011bw-3","illustrator":"Ken Sugimori","name":"Tepig","number":"3","printed":"3/12","refs":["2011bw-3"],"reprinted":true,"versions":["holo"]},
+{"id":"2011bw-4","illustrator":"Ken Sugimori","name":"Oshawott","number":"4","printed":"4/12","refs":["2011bw-4"],"reprinted":true,"versions":["holo"]},
+{"id":"2011bw-5","illustrator":"sui","name":"Alomomola","number":"5","printed":"5/12","refs":["2011bw-5"],"reprinted":true,"versions":["holo"]},
+{"id":"2011bw-6","illustrator":"Ken Sugimori","name":"Blitzle","number":"6","printed":"6/12","refs":["2011bw-6"],"versions":["holo"]},
+{"id":"2011bw-7","illustrator":"Ken Sugimori","name":"Munna","number":"7","printed":"7/12","refs":["2011bw-7"],"versions":["holo"]},
+{"id":"2011bw-8","illustrator":"Ken Sugimori","name":"Sandile","number":"8","printed":"8/12","refs":["2011bw-8"],"versions":["holo"]},
+{"id":"2011bw-9","illustrator":"Ken Sugimori","name":"Zorua","number":"9","printed":"9/12","refs":["2011bw-9"],"versions":["holo"]},
+{"id":"2011bw-10","illustrator":"Ken Sugimori","name":"Klink","number":"10","printed":"10/12","refs":["2011bw-10"],"versions":["holo"]},
+{"id":"2011bw-11","illustrator":"Ken Sugimori","name":"Pidove","number":"11","printed":"11/12","refs":["2011bw-11"],"versions":["holo"]},
+{"id":"2011bw-12","illustrator":"MAHOU","name":"Audino","number":"12","printed":"12/12","refs":["2011bw-12"],"versions":["holo"]}
+]
+}

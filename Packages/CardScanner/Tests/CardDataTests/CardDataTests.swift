@@ -17,7 +17,7 @@ struct CardDataTests {
     @Test func idsAreUniqueAndWellFormed() {
         let ids = index.cards.map(\.id)
         #expect(Set(ids).count == ids.count)
-        let bad = ids.filter { $0.wholeMatch(of: #/[a-z]{2}(-[A-Za-z]{2,4})?/[A-Za-z0-9._\-]+/#) == nil }
+        let bad = ids.filter { $0.wholeMatch(of: #/[a-z]{2}(-[A-Za-z]{2,4})?/[A-Za-z0-9._\-!%?]+/#) == nil }
         #expect(bad == [])
     }
 
@@ -28,12 +28,13 @@ struct CardDataTests {
     }
 
     @Test func everyCardCanBeRecognised() {
-        #expect(index.cards.filter { $0.refs.isEmpty && $0.printed == nil }.map(\.id) == [])
+        #expect(index.cards.filter { $0.refs.isEmpty && $0.printed.flatMap { index.numberOnly[$0] } != $0 }.map(\.id) == [])
     }
 
     @Test func printsAreNormalised() {
-        let bad = stride(from: 0, to: index.values.count, by: index.dim).filter { start in
-            let norm = sqrt(vDSP.sumOfSquares(index.values[start..<start + index.dim]))
+        let values = index.values  // converted anew each time it is asked for
+        let bad = stride(from: 0, to: values.count, by: index.dim).filter { start in
+            let norm = sqrt(vDSP.sumOfSquares(values[start..<start + index.dim]))
             return !(abs(norm - 1) < 0.005)  // also true for NaN
         }
         #expect(bad == [])

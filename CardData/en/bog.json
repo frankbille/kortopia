@@ -1,0 +1,20 @@
+{
+"id": "bog",
+"name": "Best of game",
+"releaseDate": "2002-12-01",
+"language": "en",
+"official": 9,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"bog-1","illustrator":"Ken Sugimori","name":"Electabuzz","number":"1","printed":"1/9","refs":["bog-1"],"reprinted":true,"versions":["reverse-cosmos","reverse-cosmos-winner"]},
+{"id":"bog-2","illustrator":"Ken Sugimori","name":"Hitmonchan","number":"2","printed":"2/9","refs":["bog-2"],"versions":["reverse-cosmos","reverse-cosmos-winner"]},
+{"id":"bog-3","illustrator":"Ken Sugimori","name":"Professor Elm","number":"3","printed":"3/9","refs":["bog-3"],"versions":["reverse-cosmos"]},
+{"id":"bog-4","name":"Rocket’s Scizor","number":"4","printed":"4/9","refs":["bog-4"],"versions":["normal","normal-winner"]},
+{"id":"bog-5","name":"Rocket’s Sneasel","number":"5","printed":"5/9","refs":["bog-5"],"versions":["normal","normal-winner"]},
+{"id":"bog-6","name":"Dark Ivysaur","number":"6","printed":"6/9","refs":["bog-6"],"versions":["normal","normal-winner"]},
+{"id":"bog-7","name":"Dark Venusaur","number":"7","printed":"7/9","refs":["bog-7"],"versions":["normal","normal-winner"]},
+{"id":"bog-8","name":"Rocket’s Mewtwo","number":"8","printed":"8/9","refs":["bog-8"],"versions":["reverse-cosmos-winner"]},
+{"id":"bog-9","name":"Rocket’s Hitmonchan","number":"9","printed":"9/9","refs":["bog-9"],"versions":["reverse-cosmos-winner"]}
+]
+}

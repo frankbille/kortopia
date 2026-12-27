@@ -20,8 +20,13 @@ package struct CardEntry: Codable, Equatable, Sendable {
     package var printed: String?
     package var versions: [String]
     package var image: String?
+    /// Left out of the file when false.
+    package var reprinted: Bool?
+    /// Left out of the file when false.
+    package var stamped: Bool?
+    package var illustrator: String?
 
-    package init(id: String, name: String, number: String, refs: [String], printed: String?, versions: [String] = [], image: String? = nil) {
+    package init(id: String, name: String, number: String, refs: [String], printed: String?, versions: [String] = [], image: String? = nil, reprinted: Bool? = nil, stamped: Bool? = nil, illustrator: String? = nil) {
         self.id = id
         self.name = name
         self.number = number
@@ -29,6 +34,9 @@ package struct CardEntry: Codable, Equatable, Sendable {
         self.printed = printed
         self.versions = versions
         self.image = image
+        self.reprinted = reprinted
+        self.stamped = stamped
+        self.illustrator = illustrator
     }
 }
 
@@ -61,7 +69,9 @@ package struct CardSet: Codable, Equatable, Sendable {
 
     package func card(_ e: CardEntry) -> Card {
         Card(id: "\(language)/\(e.id)", name: e.name, number: e.number, setID: id, setName: name, official: official,
-             refs: e.refs, printed: e.printed, versions: e.versions, image: e.image)
+             refs: e.refs, printed: e.printed, versions: e.versions, image: e.image, reprinted: e.reprinted ?? false,
+             stamped: e.stamped ?? false, illustrator: e.illustrator,
+             numberOnRight: releaseDate < "2017-01-01")
     }
 
     /// One card per line, so that changes read well in git.
@@ -101,9 +111,9 @@ package enum Prints {
         return data
     }
 
-    package static func decode(_ data: Data, file: String) throws -> (rows: Int, dim: Int, values: [Float]) {
+    /// Checks the header and the size. The values are read with `floats`.
+    package static func header(_ data: Data, file: String) throws -> (rows: Int, dim: Int) {
         func fail(_ reason: String) -> CardDataError { CardDataError(file: file, reason: reason) }
-        let data = data.startIndex == 0 ? data : Data(data)
         guard data.count >= headerSize else { throw fail("too short") }
         let head = data.withUnsafeBytes { raw in (0..<4).map { UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self)) } }
         guard head[0] == magic else { throw fail("not a fingerprint file") }
@@ -112,16 +122,24 @@ package enum Prints {
         guard dim > 0, dim <= 1 << 16, rows <= 1 << 24, data.count == headerSize + rows * dim * 4 else {
             throw fail("size does not match \(rows) rows of dimension \(dim)")
         }
-        let count = rows * dim * 2
-        var values = [Float](repeating: 0, count: count)
-        if count > 0 {
-            data.withUnsafeBytes { raw in
-                values.withUnsafeMutableBufferPointer { output in
-                    var src = buffer(raw.baseAddress!.advanced(by: headerSize).assumingMemoryBound(to: UInt16.self), count)
-                    var dst = buffer(output.baseAddress, count)
-                    _ = vImageConvert_Planar16FtoPlanarF(&src, &dst, 0)
-                }
-            }
+        return (rows, dim)
+    }
+
+    /// Converts `count` values, from the `first`, of a file that `header` accepted.
+    package static func floats(_ data: Data, from first: Int, count: Int, into output: UnsafeMutablePointer<Float>) {
+        guard count > 0 else { return }
+        data.withUnsafeBytes { raw in
+            var src = buffer(raw.baseAddress!.advanced(by: headerSize + first * 2).assumingMemoryBound(to: UInt16.self), count)
+            var dst = buffer(output, count)
+            _ = vImageConvert_Planar16FtoPlanarF(&src, &dst, 0)
+        }
+    }
+
+    package static func decode(_ data: Data, file: String) throws -> (rows: Int, dim: Int, values: [Float]) {
+        let (rows, dim) = try header(data, file: file)
+        let values = [Float](unsafeUninitializedCapacity: rows * dim * 2) { buffer, count in
+            count = rows * dim * 2
+            if let base = buffer.baseAddress { floats(data, from: 0, count: count, into: base) }
         }
         return (rows, dim, values)
     }

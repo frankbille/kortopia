@@ -17,7 +17,10 @@ struct PortfolioView: View {
         }
         .onAppear {
             portfolio.prices.load(portfolio.entries.map(\.card.id))
-            if DebugLaunch.screen == "card" { open = portfolio.entries.first { $0.card.name == "Eevee" } }
+            if DebugLaunch.screen == "card" {
+                let id = "en/\(DebugLaunch.card ?? "sv08.5-074")"
+                open = portfolio.entries.first { $0.card.id == id }
+            }
         }
         .task { await portfolio.refreshPrices() }
         .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id) }

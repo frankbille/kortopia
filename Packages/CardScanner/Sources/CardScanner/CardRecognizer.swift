@@ -6,10 +6,14 @@ import Vision
 public struct FrameResult: Sendable {
     /// Best artwork matches first.
     public var candidates: [Candidate]
-    /// Numbers read in the bottom-left corner.
+    /// Numbers read in the bottom corners.
     public var printed: [String]
     /// The card whose printed number was read and whose artwork also looks right.
     public var confirmed: Card?
+    /// Cards with the same artwork as the confirmed card, or else the best match.
+    public var sharing: [Card] = []
+    /// The anniversary stamp was seen. Only looked for when that decides between cards with the same artwork or number.
+    public var stamped = false
     public var usedEdges = false
     public var edgesMs = 0.0, artMs = 0.0, numberMs = 0.0
 
@@ -41,6 +45,11 @@ public final class CardRecognizer: Sendable {
 
     /// - Parameter guide: where the card is expected, in frame pixels from the bottom-left.
     public func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true) throws -> FrameResult {
+        try recognize(frame: frame, guide: guide, readNumber: readNumber, without: [])
+    }
+
+    /// - Parameter without: card ids to leave out, to see what happens to a card that isn't in the data.
+    package func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true, without: Set<String>) throws -> FrameResult {
         guard let index else { return FrameResult() }
         var result = FrameResult()
         let guide = guide ?? CardGeometry.guide(in: frame.extent.size)
@@ -54,7 +63,7 @@ public final class CardRecognizer: Sendable {
         var best = crops[0]
         for (i, crop) in crops.enumerated() {
             let p = try fingerprints(crop)
-            let found = index.search(art: p.art, full: p.full)
+            let found = index.search(art: p.art, full: p.full).filter { !without.contains($0.card.id) }
             if i == 0 || found.first?.similarity ?? -1 > result.candidates.first?.similarity ?? -1 {
                 result.candidates = found
                 result.usedEdges = i > 0
@@ -65,19 +74,39 @@ public final class CardRecognizer: Sendable {
 
         if readNumber {
             t = Self.now()
-            result.printed = try readNumbers(best)
+            // The corner where the best match has its number. The other one only when that didn't settle it.
+            var corners = [CardGeometry.numberLeft, CardGeometry.numberRight]
+            if result.candidates.first?.card.numberOnRight == true { corners.reverse() }
+            result.printed = try readNumbers(best, in: corners[0])
             result.confirmed = Self.confirm(result)
+            if result.confirmed == nil {
+                result.printed += try readNumbers(best, in: corners[1]).filter { !result.printed.contains($0) }
+                result.confirmed = Self.confirm(result)
+            }
             result.numberMs = Self.now() - t
+
+            t = Self.now()
+            if let top = result.candidates.first, top.similarity >= ScanTracker.presentSimilarity || result.confirmed != nil {
+                func sharing(_ card: Card) -> [Card] { index.sharingArtwork(card).filter { !without.contains($0.id) } }
+                result.sharing = sharing(top.card)
+                if result.confirmed == nil { result.confirmed = Self.confirm(result) }
+                if let card = result.confirmed, card.id != top.card.id { result.sharing = sharing(card) }
+            }
+            // The straightened outline when there is one: there the stamp is where it should be.
+            let alike = result.sharing + [result.candidates.first?.card, result.confirmed].compactMap { $0 }
+            if alike.contains(where: \.stamped), !alike.allSatisfy(\.stamped) { result.stamped = StampDetector.find(in: crops[crops.count - 1]) }
+            result.artMs += Self.now() - t
         }
         return result
     }
 
-    /// The card whose number was read, if its artwork is not too far behind the best match.
+    /// The card whose number was read, if its artwork is not too far behind the best match, or the same as the best match's.
     static func confirm(_ r: FrameResult) -> Card? {
         guard let top = r.candidates.first else { return nil }
-        return r.candidates.first { c in
-            c.similarity > top.similarity - 0.2 && c.card.printed.map(r.printed.contains) == true
-        }?.card
+        // The reader can lose a first digit: "14/130" read on "114/130" is not the card numbered 14.
+        let numbers = r.printed.filter { n in top.card.printed.map { $0.count > n.count && $0.hasSuffix(n) } != true }
+        func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
+        return r.candidates.first { $0.similarity > top.similarity - 0.2 && read($0.card) }?.card ?? r.sharing.first(where: read)
     }
 
     // MARK: Steps
@@ -101,12 +130,12 @@ public final class CardRecognizer: Sendable {
         return (v[0], v[1])
     }
 
-    private func readNumbers(_ card: CGImage) throws -> [String] {
+    private func readNumbers(_ card: CGImage, in corner: CGRect) throws -> [String] {
         let r = VNRecognizeTextRequest()
         r.recognitionLevel = .accurate
         r.usesLanguageCorrection = false
         r.recognitionLanguages = ["en-US"]
-        r.regionOfInterest = CardGeometry.number
+        r.regionOfInterest = corner
         try VNImageRequestHandler(cgImage: card).perform([r])
         return CardNumberParser.numbers(in: (r.results ?? []).map {
             CardNumberParser.Line(strings: $0.topCandidates(3).map(\.string), box: $0.boundingBox)

@@ -1,6 +1,8 @@
 // cardtool index [--allow-removal] [--force]   write CardData from the catalog and images in the shared folder
 // cardtool photos [dir] [-v]                   replay saved camera frames through the recogniser
-// cardtool scan [n] [prefix] [--no-art]        simulated scans, frame by frame
+// cardtool scan [n] [prefix] [--no-art]        simulated scans, frame by frame, of random cards
+//               [--each]                       n cards of each series
+//               [--unknown]                    of cards that are left out of the data, so that any accept is wrong
 // cardtool bench                              index load and search time
 import Foundation
 
@@ -33,9 +35,9 @@ do {
     case "photos": try photos(values.count > 1 ? URL(fileURLWithPath: values[1]) : shared.appendingPathComponent("scan-photos"), verbose: flags.contains("-v"))
     case "scan":
         try scan(values.count > 1 ? Int(values[1]) ?? 100 : 100, prefix: values.count > 2 ? values[2] : "",
-                 noArt: flags.contains("--no-art"))
+                 noArt: flags.contains("--no-art"), each: flags.contains("--each"), unknown: flags.contains("--unknown"))
     case "bench": try bench()
-    default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] | scan [n] [prefix] [--no-art] | bench")
+    default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] | scan [n] [prefix] [--no-art] [--each] [--unknown] | bench")
     }
 } catch {
     fail("\(error)")
