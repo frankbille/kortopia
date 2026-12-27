@@ -40,3 +40,65 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   worktrees; a build phase copies the small ones into the app. Without them, as on GitHub, the app downloads an image when it is shown and keeps it.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer. TCGplayer's dollars are only shown when there is no euro price, and never
   added to euros. The last known price stays when a new one can't be fetched.
+
+## Recognising a card
+
+The approach was settled in a prototype and works; build on it rather than researching it again. It uses only Apple's Vision framework.
+
+1. **Crop**: the guide on the screen, and also the card's own outline when one is found that overlaps the guide by more than 60%.
+2. **Fingerprint** the artwork and the whole card (`VNGenerateImageFeaturePrintRequest`, revision 2) and compare with every card, brute force.
+3. **Read the number** in the bottom-left corner.
+4. **Decide** over several frames (`ScanTracker`, where the thresholds are):
+
+| Outcome | Rule |
+|---|---|
+| Accept by number | The number belongs to one of the 25 best artwork matches, within 0.20 of the best. One frame is enough. |
+| Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number. |
+| Accept by number only | The card has no reference image: the same promo code read 3 times, no close rival, no clear artwork match. |
+| Ask | Lookalikes stay tied for 12 frames, or two cards share both artwork and number. |
+| Gone | Similarity below 0.60 for 5 frames. The same card can then be scanned again. |
+
+What was learned:
+
+- Artwork alone can't be trusted: cards are reprinted with the same art, and a card that isn't in the data can look convincing.
+  On real cards nearly every accept came from artwork and number together.
+- Some cards can't be told apart, such as a reprint with only a small stamp. That is what asking is for.
+- Text recognition must be `.accurate`; `.fast` read a fraction of the numbers. Promo codes arrive in pieces ("SVP EN", "001").
+- Number only is the weakest route: a misread digit is often another valid promo.
+- Finding the outline helps but isn't reliable, so the guide crop is always tried too.
+- The plain wide-angle camera starts fastest. It is zoomed so that a card fills the guide at the closest distance the lens can focus.
+- The first Vision call is slow, so a dummy frame is run while the camera starts.
+- Fingerprints made on the Mac work on the iPhone, as long as the Vision revision and the crop regions are the same. If either changes, raise
+  `CardGeometry.version` and rebuild all card data (`scripts/update_cards.sh --force`).
+
+## Card data
+
+`CardData/<language>/<set>.json` lists the cards of a set, and `<set>.prints` holds their fingerprints as half-precision numbers, 3 KB per
+image. A new set only adds files, so `git` history stays small and the other sets stay as they are.
+
+`scripts/update_cards.sh` downloads what is new from TCGdex, makes the fingerprints and thumbnails, and says what was added. It needs
+ImageMagick (`brew install imagemagick`). The series are listed in `Packages/CardScanner/Tools/tcgdex.py`: Scarlet & Violet and Mega Evolution so far.
+That tool writes a catalog that doesn't say where it came from, and `cardtool` reads only that. A new source needs a tool that writes the same.
+
+Cards without an image at TCGdex are recognised by number only. Cards with neither an image nor a usable number are left out. The 30th Classic
+Collection uses the images of the original printings.
+
+`~/Library/Application Support/Kortopia` on the owner's Mac is shared by all worktrees: `images` (reference images), `thumbs` (small ones for the
+app), `cards` and `catalog` (answers from TCGdex), and `scan-photos`, real camera frames with the right answers. **Never delete or change
+`scan-photos`**: they can't be made again, and they are the best test there is.
+
+### Checking the scanner
+
+```sh
+swift run -c release --package-path Packages/CardScanner cardtool photos      # real camera frames; -v for each one
+swift run -c release --package-path Packages/CardScanner cardtool scan 100    # simulated scans; add a prefix such as svp for one set
+swift run -c release --package-path Packages/CardScanner cardtool bench       # loading and search time
+```
+
+Baseline for `photos`: 48 frames, 45 with the right card first by artwork, 43 decided or asked correctly, **0 wrong**, 5 undecided. It replays one
+saved frame per scan, so it is harsher than live scanning, where all 48 were identified. `scan 100`: 100 right. Simulated scans are easier than real
+ones and only good for catching regressions.
+
+The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
+To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier
+dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run `cardtool photos <folder>`.
