@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "No cards yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen kort endnu"
+          }
+        }
+      }
+    },
+    "Point the camera at a card to add it to your portfolio." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ret kameraet mod et kort for at føje det til din portefølje."
+          }
+        }
+      }
+    },
+    "Portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portefølje"
+          }
+        }
+      }
+    },
+    "Scan" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan"
+          }
+        }
+      }
+    },
+    "Scan a card" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan et kort"
+          }
+        }
+      }
+    },
+    "The cards you add show up here." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kort, du tilføjer, dukker op her."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
