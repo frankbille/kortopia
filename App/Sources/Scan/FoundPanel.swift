@@ -63,10 +63,11 @@ struct FoundPanel: View {
                     }
                 }
                 .font(.headline)
+                .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity)
+                .foregroundStyle(model.portfolio.available ? AnyShapeStyle(.black) : AnyShapeStyle(.secondary))
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(.black)
             .disabled(!model.portfolio.available)
             .accessibilityHint(result.addedCount > 0 ? Text("Adds one more") : Text(verbatim: ""))
 

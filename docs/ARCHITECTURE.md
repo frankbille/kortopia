@@ -40,3 +40,41 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   worktrees; a build phase copies the small ones into the app. Without them, as on GitHub, the app downloads an image when it is shown and keeps it.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer. TCGplayer's dollars are only shown when there is no euro price, and never
   added to euros. The last known price stays when a new one can't be fetched.
+
+## The app
+
+- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
+  `PriceBook` (prices in memory, shared by both screens), `VersionName` and `PriceText`.
+- `App/Sources`: `AppModel` puts it together; `Scan/Scanner` decides when the camera and the recogniser run.
+- **The guide is where nothing covers the preview** (`CardGeometry.guide(in:view:clear:)`), and the panel has a fixed height, so the guide
+  never moves while scanning. The recogniser gets the same rectangle as is drawn.
+- **A found card stays** after it has left the view, and goes when another card has been in view for two updates.
+- The camera starts at launch, side by side with loading the cards. It stops in the background, and 10 seconds after leaving the tab.
+- The scan screen is always dark, with the bright accent colour.
+
+Prices are refreshed when a scanned card's are an hour old, when the portfolio is shown and they are a day old, and on pull to refresh.
+
+## Checking the scanner
+
+The app keeps the frames of what it recognised, asked about or gave up on in `Documents/scans`, the newest 300, not backed up.
+`cardtool photos <folder>` replays such a folder (by default `~/Library/Application Support/Kortopia/scan-photos`). Any wrong answer is
+a regression.
+
+## Launch arguments
+
+- `-preview`: sample portfolio in memory, a found sample card, no camera and no network.
+- DEBUG: `-screen scan|choose|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`. Without `-preview`
+  it uses the real data.
+- DEBUG: `-frames <file or folder>` scans JPEG frames from the Mac instead of the camera, 4 seconds each. **Not in the simulator**,
+  see below; it is for a device or a Mac that can run Vision.
+- DEBUG: `-add YES` adds every found card. `-screen scan -add YES`, then `-screen portfolio`, shows that adding is saved.
+
+## Pitfalls
+
+- **Vision's feature print does not work in the simulator** (iOS 26.5): "Failed to create espresso context", on the GPU too, and on the
+  CPU it gives the same vector for every picture. The app then says that the scanner couldn't start. Try the recogniser on the Mac.
+
+## Not covered by tests
+
+The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, haptics, VoiceOver
+announcements, the return to the scanner and stopping the camera.

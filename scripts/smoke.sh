@@ -48,7 +48,12 @@ look() {
 }
 
 look scan -preview
+look choose -preview -screen choose
+look recent -preview -screen recent
 look portfolio -preview -screen portfolio
+look card -preview -screen card
+look portfolio-empty -preview -screen portfolio-empty
+look database-error -preview -screen database-error
 look first-launch
 xcrun simctl terminate "$sim" "$id" 2>/dev/null || true
 [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
