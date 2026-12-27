@@ -38,8 +38,8 @@ struct ChoicePreview: View {
                             .padding(20)
                             ScrollView {
                                 VStack(spacing: 16) {
-                                    // Leaves room to see that there is more below.
-                                    picture.frame(height: geometry.size.height * (typeSize.isAccessibilitySize ? 0.45 : 0.6))
+                                    // Smaller with very large text, so that the price of most cards shows without scrolling.
+                                    picture.frame(height: geometry.size.height * (typeSize.isAccessibilitySize ? 0.35 : 0.6))
                                     details.frame(maxWidth: Self.textWidth)
                                 }
                                 .frame(maxWidth: .infinity)
