@@ -136,7 +136,7 @@ swift run -c release --package-path Packages/CardScanner cardtool bench       # 
 
 Baseline for `photos`: 48 frames, 43 decided or asked correctly (8 of them by asking: 30th Classic cards whose stamp isn't found, mostly
 sideways ones, and a few lookalikes), **0 wrong**, 5 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 854
-scans, 757 right, 84 asked, 13 undecided, 0 wrong. `scan 400 --unknown`: about 1.5% accepted as another card, nearly all on a number
+scans, 754 right, 93 asked, 7 undecided, 0 wrong. `scan 400 --unknown`: about 2% accepted as another card, nearly all on a number
 shared with a card that looks faintly alike. Simulated scans are easier than real ones and only good for catching regressions, and there
 are no real photos of cards from before 2023.
 
