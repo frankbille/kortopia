@@ -12,6 +12,12 @@ enum PriceText {
         amount(prices?.prices.first { $0.version == version }, locale: locale) ?? none
     }
 
+    /// Both prices of a version whose price is uncertain, else nil.
+    static func uncertain(_ price: VersionPrice?, locale: Locale = .autoupdatingCurrent) -> (euro: String, dollars: String)? {
+        guard let price, price.isUncertain, let eur = price.eur ?? price.eurLow, let usd = price.usd else { return nil }
+        return (euro(eur, locale: locale), money(usd, "USD", locale))
+    }
+
     static func euro(_ value: Double, locale: Locale = .autoupdatingCurrent) -> String { money(value, "EUR", locale) }
 
     static var none: String { String(localized: "No price") }

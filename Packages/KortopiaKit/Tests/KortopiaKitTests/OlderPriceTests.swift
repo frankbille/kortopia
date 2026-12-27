@@ -114,6 +114,14 @@ import Testing
         ])
     }
 
+    @Test func aPriceIsUncertainWhenTheMarketsAreFarApart() {
+        #expect(VersionPrice(version: "holo", eur: 4988, usd: 120).isUncertain)
+        #expect(VersionPrice(version: "holo", eur: 2, usd: 30).isUncertain)
+        #expect(!VersionPrice(version: "holo", eur: 325, usd: 1019).isUncertain)
+        #expect(!VersionPrice(version: "normal", eur: 0.02, usd: 0.3).isUncertain)
+        #expect(!VersionPrice(version: "normal", eur: 100).isUncertain)
+    }
+
     @Test func subtypesAreInTheKeyExceptTheOrdinaryOnes() throws {
         let rows = try decode(card("sv01-001", [
             variant("normal", subtype: "blue-border", cardmarket: #""trend": 1"#),
