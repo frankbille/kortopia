@@ -37,7 +37,8 @@ targets:
         CFBundleDisplayName: Kortopia
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: {}
+        # Black, as the scanner it opens on.
+        UILaunchScreen: {UIColorName: LaunchBackground}
         UIApplicationSceneManifest: {UIApplicationSupportsMultipleScenes: false}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
