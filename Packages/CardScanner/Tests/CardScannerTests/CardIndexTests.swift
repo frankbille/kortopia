@@ -144,6 +144,20 @@ struct SharedArtwork {
         #expect(index.sharingArtwork(cards[0]) == [cards[1]])
     }
 
+    @Test func cardsDrawnByTwoPeopleNeedMoreThanTheSameName() throws {
+        func ivysaur(_ id: String, by illustrator: String?) -> Card {
+            Card(id: "en/\(id)", name: "Ivysaur", number: id, setID: "s", setName: "S", official: 9, refs: [id], printed: "\(id)/9",
+                 illustrator: illustrator)
+        }
+        let cards = [ivysaur("1", by: "Ken Sugimori"), ivysaur("2", by: "mashu"), ivysaur("3", by: "ken sugimori"), ivysaur("4", by: nil),
+                     ivysaur("5", by: "mashu")]
+        let like: [Float] = [0.85, (1 - 0.85 * 0.85 as Float).squareRoot(), 0, 0]
+        let near: [Float] = [0.95, (1 - 0.95 * 0.95 as Float).squareRoot(), 0, 0]
+        let values = [unit(0), like, like, like, near].flatMap { $0 + unit(0) }
+        let index = try CardIndex(cards: cards, values: values, dim: dim)
+        #expect(index.sharingArtwork(cards[0]) == [cards[4], cards[2], cards[3]])  // 2 is by another, but 5 is very alike
+    }
+
     @Test func manyCardsAreSearchedInPieces() throws {
         let cards = (0..<700).map { card("\($0)") }
         let index = try CardIndex(cards: cards, values: cards.indices.flatMap { unit($0 == 600 ? 1 : 0) + unit($0 == 600 ? 1 : 0) }, dim: dim)

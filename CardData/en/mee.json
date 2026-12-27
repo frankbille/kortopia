@@ -15,13 +15,13 @@
 {"id":"mee-006","name":"Fighting Energy","number":"006","printed":"MEE 6","refs":[],"versions":["normal","reverse"]},
 {"id":"mee-007","name":"Darkness Energy","number":"007","printed":"MEE 7","refs":[],"versions":["normal","reverse"]},
 {"id":"mee-008","name":"Metal Energy","number":"008","printed":"MEE 8","refs":[],"versions":["normal","reverse"]},
-{"id":"mee-009","name":"Basic Grass Energy","number":"009","printed":"MEE 9","refs":[],"versions":["holo"]},
-{"id":"mee-010","name":"Basic Fire Energy","number":"010","printed":"MEE 10","refs":[],"versions":["holo"]},
-{"id":"mee-011","name":"Basic Water Energy","number":"011","printed":"MEE 11","refs":[],"versions":["holo"]},
-{"id":"mee-012","name":"Basic Lightning Energy","number":"012","printed":"MEE 12","refs":[],"versions":["holo"]},
-{"id":"mee-013","name":"Basic Psychic Energy","number":"013","printed":"MEE 13","refs":[],"versions":["holo"]},
-{"id":"mee-014","name":"Basic Fighting Energy","number":"014","printed":"MEE 14","refs":[],"versions":["holo"]},
-{"id":"mee-015","name":"Basic Darkness Energy","number":"015","printed":"MEE 15","refs":[],"versions":["holo"]},
-{"id":"mee-016","name":"Basic Metal Energy","number":"016","printed":"MEE 16","refs":[],"versions":["holo"]}
+{"id":"mee-009","illustrator":"YOSHIROTTEN","name":"Basic Grass Energy","number":"009","printed":"MEE 9","refs":[],"stamped":true,"versions":["holo"]},
+{"id":"mee-010","illustrator":"YOSHIROTTEN","name":"Basic Fire Energy","number":"010","printed":"MEE 10","refs":[],"stamped":true,"versions":["holo"]},
+{"id":"mee-011","illustrator":"YOSHIROTTEN","name":"Basic Water Energy","number":"011","printed":"MEE 11","refs":[],"stamped":true,"versions":["holo"]},
+{"id":"mee-012","illustrator":"YOSHIROTTEN","name":"Basic Lightning Energy","number":"012","printed":"MEE 12","refs":[],"stamped":true,"versions":["holo"]},
+{"id":"mee-013","illustrator":"YOSHIROTTEN","name":"Basic Psychic Energy","number":"013","printed":"MEE 13","refs":[],"stamped":true,"versions":["holo"]},
+{"id":"mee-014","illustrator":"YOSHIROTTEN","name":"Basic Fighting Energy","number":"014","printed":"MEE 14","refs":[],"stamped":true,"versions":["holo"]},
+{"id":"mee-015","illustrator":"YOSHIROTTEN","name":"Basic Darkness Energy","number":"015","printed":"MEE 15","refs":[],"stamped":true,"versions":["holo"]},
+{"id":"mee-016","illustrator":"YOSHIROTTEN","name":"Basic Metal Energy","number":"016","printed":"MEE 16","refs":[],"stamped":true,"versions":["holo"]}
 ]
 }

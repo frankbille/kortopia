@@ -17,7 +17,7 @@ public struct ScanTracker: Sendable {
 
     // Tuned on synthetic frames in the prototype.
     static let minSimilarity: Float = 0.70, minMargin: Float = 0.05
-    static let artFrames = 4, chooseFrames = 12, goneFrames = 5
+    static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2
     static let presentSimilarity: Float = 0.60
     static let abandonedFrames = 8
     static let choices = 12
@@ -35,6 +35,9 @@ public struct ScanTracker: Sendable {
 
     private var streak = 0, tieStreak = 0
     private var streakCard: String?
+    /// Frames of the card in view that showed the stamp, and the cards it could be in the latest of them.
+    private var stamps = 0
+    private var stampedIDs: Set<String> = []
     private var accepted: Card?
     private var settled: Set<String> = []
     private var absent = 0
@@ -69,11 +72,29 @@ public struct ScanTracker: Sendable {
 
         // Everything that could be what is in view: the close matches, and the cards with the same artwork.
         let alike = (ties + r.sharing).map(\.id)
+        // Stamps only add up for one and the same card, and a frame that leans on them must show one itself: another card
+        // can take its place without an empty frame in between.
+        if r.stamped {
+            let ids = Set(alike + (r.confirmed.map { [$0.id] } ?? []))
+            stamps = ids.isDisjoint(with: stampedIDs) ? 1 : stamps + 1
+            stampedIDs = ids
+        }
+        let stampSeen = r.stamped && stamps >= Self.stampFrames
 
         if let card = r.confirmed {
             if card.id == accepted?.id { restart(); settled.formUnion(alike); return .none }
-            // A stamped reprint has the same artwork and the same number as the original: only the user can tell.
-            let twins = unique([card] + (ties + r.sharing).filter { $0.printed == card.printed })
+            // A reprint has the same artwork and the same number as the original: only its stamp or the user can tell.
+            var twins = unique([card] + (ties + r.sharing).filter { $0.printed == card.printed })
+            // A stamp seen often enough rules out the cards without one. Not seeing it rules out nothing.
+            if r.stamped, twins.contains(where: \.stamped), !twins.allSatisfy(\.stamped), !twins.allSatisfy({ settled.contains($0.id) }) {
+                if !stampSeen {
+                    attemptStart = attemptStart ?? now
+                    attemptFrames += 1
+                    return .none
+                }
+                twins.removeAll { !$0.stamped }
+            }
+            let card = twins.count == 1 ? twins[0] : card
             if twins.count > 1 {
                 if twins.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
                 accepted = nil
@@ -120,10 +141,19 @@ public struct ScanTracker: Sendable {
         }
         guard !contradicted else { return .none }
         if streak >= Self.artFrames && onlyOne { return accept(top.card, .artwork, alike, now) }
+        var offered = unique(ties + r.sharing)
+        if stampSeen {
+            let stamped = offered.filter(\.stamped)
+            // One stamped card is left, and it is the best match or has its artwork.
+            if strong, stamped.count == 1, stamped[0] == top.card || r.sharing.contains(stamped[0]) {
+                return accept(stamped[0], .artwork, alike, now)
+            }
+            if stamped.count > 1 { offered = stamped }
+        }
         if tieStreak >= Self.chooseFrames {
             settled = Set(alike)
             restart()
-            return .choose(Array(unique(ties + r.sharing).prefix(Self.choices)))
+            return .choose(Array(offered.prefix(Self.choices)))
         }
         return .none
     }
@@ -151,6 +181,6 @@ public struct ScanTracker: Sendable {
     public private(set) var lastAttempt: (ms: Double, frames: Int) = (0, 1)
 
     private mutating func restart() {
-        attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]
+        attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; stamps = 0; stampedIDs = []
     }
 }

@@ -21,6 +21,10 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
 
     /// Another card, maybe one without a picture, prints this one again, so the artwork alone doesn't say that it is this one.
     public let reprinted: Bool
+    /// The card carries the anniversary stamp, which tells it from the card it reprints.
+    public let stamped: Bool
+    /// Who drew it, if known. Cards by different people don't have the same artwork.
+    public let illustrator: String?
     /// The number is printed bottom right, as before 2017, not bottom left. Says which corner to read first.
     public let numberOnRight: Bool
 
@@ -31,7 +35,7 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
 
     public init(id: String, name: String, number: String, setID: String, setName: String, official: Int,
                 refs: [String], printed: String?, versions: [String] = [], image: String? = nil,
-                reprinted: Bool = false, numberOnRight: Bool = false) {
+                reprinted: Bool = false, stamped: Bool = false, illustrator: String? = nil, numberOnRight: Bool = false) {
         self.id = id
         self.name = name
         self.number = number
@@ -43,6 +47,8 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
         self.versions = versions
         self.image = image
         self.reprinted = reprinted
+        self.stamped = stamped
+        self.illustrator = illustrator
         self.numberOnRight = numberOnRight
     }
 }

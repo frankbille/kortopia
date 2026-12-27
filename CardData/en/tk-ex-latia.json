@@ -7,15 +7,15 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"tk-ex-latia-1","name":"Bagon","number":"1","printed":"1/10","refs":["tk-ex-latia-1"],"reprinted":true,"versions":["normal"]},
-{"id":"tk-ex-latia-2","name":"Combusken","number":"2","printed":"2/10","refs":["tk-ex-latia-2"],"reprinted":true,"versions":["normal"]},
-{"id":"tk-ex-latia-3","name":"Delcatty","number":"3","printed":"3/10","refs":["tk-ex-latia-3"],"reprinted":true,"versions":["normal"]},
-{"id":"tk-ex-latia-4","name":"Latias","number":"4","printed":"4/10","refs":["tk-ex-latia-4"],"versions":["holo"]},
-{"id":"tk-ex-latia-5","name":"Numel","number":"5","printed":"5/10","refs":["tk-ex-latia-5"],"reprinted":true,"versions":["normal"]},
-{"id":"tk-ex-latia-6","name":"Skitty","number":"6","printed":"6/10","refs":["tk-ex-latia-6"],"reprinted":true,"versions":["normal"]},
-{"id":"tk-ex-latia-7","name":"Torchic","number":"7","printed":"7/10","refs":["tk-ex-latia-7"],"reprinted":true,"versions":["normal"]},
-{"id":"tk-ex-latia-8","name":"Potion","number":"8","printed":"8/10","refs":["tk-ex-latia-8"],"reprinted":true,"versions":["normal"]},
-{"id":"tk-ex-latia-9","name":"Energy Search","number":"9","printed":"9/10","refs":["tk-ex-latia-9"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-1","illustrator":"Ken Sugimori","name":"Bagon","number":"1","printed":"1/10","refs":["tk-ex-latia-1"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-2","illustrator":"Kouki Saitou","name":"Combusken","number":"2","printed":"2/10","refs":["tk-ex-latia-2"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-3","illustrator":"Midori Harada","name":"Delcatty","number":"3","printed":"3/10","refs":["tk-ex-latia-3"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-4","illustrator":"Nakaoka","name":"Latias","number":"4","printed":"4/10","refs":["tk-ex-latia-4"],"versions":["holo"]},
+{"id":"tk-ex-latia-5","illustrator":"Yuka Morii","name":"Numel","number":"5","printed":"5/10","refs":["tk-ex-latia-5"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-6","illustrator":"Atsuko Nishida","name":"Skitty","number":"6","printed":"6/10","refs":["tk-ex-latia-6"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-7","illustrator":"Hironobu Yoshida","name":"Torchic","number":"7","printed":"7/10","refs":["tk-ex-latia-7"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-8","illustrator":"Keiji Kinebuchi","name":"Potion","number":"8","printed":"8/10","refs":["tk-ex-latia-8"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-latia-9","illustrator":"Kai Ishikawa","name":"Energy Search","number":"9","printed":"9/10","refs":["tk-ex-latia-9"],"reprinted":true,"versions":["normal"]},
 {"id":"tk-ex-latia-10","name":"Fire Energy","number":"10","printed":"10/10","refs":["tk-ex-latia-10"],"versions":["normal"]}
 ]
 }

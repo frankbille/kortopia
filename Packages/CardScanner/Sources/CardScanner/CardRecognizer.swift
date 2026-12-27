@@ -12,6 +12,8 @@ public struct FrameResult: Sendable {
     public var confirmed: Card?
     /// Cards with the same artwork as the confirmed card, or else the best match.
     public var sharing: [Card] = []
+    /// The anniversary stamp was seen. Only looked for when that decides between cards with the same artwork or number.
+    public var stamped = false
     public var usedEdges = false
     public var edgesMs = 0.0, artMs = 0.0, numberMs = 0.0
 
@@ -90,6 +92,9 @@ public final class CardRecognizer: Sendable {
                 if result.confirmed == nil { result.confirmed = Self.confirm(result) }
                 if let card = result.confirmed, card.id != top.card.id { result.sharing = sharing(card) }
             }
+            // The straightened outline when there is one: there the stamp is where it should be.
+            let alike = result.sharing + [result.candidates.first?.card, result.confirmed].compactMap { $0 }
+            if alike.contains(where: \.stamped), !alike.allSatisfy(\.stamped) { result.stamped = StampDetector.find(in: crops[crops.count - 1]) }
             result.artMs += Self.now() - t
         }
         return result

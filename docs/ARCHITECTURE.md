@@ -50,27 +50,39 @@ The approach was settled in a prototype and works; build on it rather than resea
 3. **Read the number**: bottom left on cards since 2017, bottom right before. The corner where the best artwork match has it is read
    first, and the other one only when that didn't confirm a card. The forms are "12/198", "60a/122", "TG1/TG30", "SL1" (also SH, AR, RT)
    and promo codes such as "SVP 45" and "SWSH 1".
-4. **Decide** over several frames (`ScanTracker`, where the thresholds are):
+4. **Look for the stamp** (`StampDetector`), only when the cards it could be are both with and without the anniversary stamp: a flat
+   yellow mouse head with black-tipped ears and a red digit on each cheek. It looks at the colours of the straightened card and
+   takes about 2 ms.
+5. **Decide** over several frames (`ScanTracker`, where the thresholds are):
 
 | Outcome | Rule |
 |---|---|
 | Accept by number | The number belongs to one of the 25 best artwork matches, within 0.20 of the best. One frame is enough. |
 | Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number, and no other card with the same artwork. |
 | Accept by number only | The card has no reference image: the same code read 3 times, a code no other card has, no close rival, no clear artwork match. |
-| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number. |
+| Accept by stamp | The stamp is seen in 2 frames and only one of the cards it could be has one. With two, the question is only between them. |
+| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). |
 | Gone | Similarity below 0.60 for 5 frames. The same card can then be scanned again. |
 
 "The same artwork" is decided while scanning (`CardIndex.sharingArtwork`), by comparing the artwork of the card with every other:
 similarity of 0.90, 0.80 for cards with the same name, or 0.65 for two cards marked `reprinted`. The mark is set by the download tool on
 cards that are printed again (same name, text and illustrator) in a set of reprints, or as a card there is no picture of. Cards with the
-same name and number always count, whatever they look like.
+same name and number always count, whatever they look like. Two cards known to be drawn by different people need 0.90, as if their
+names differed.
 
 What was learned:
 
 - Artwork alone can't be trusted: cards are reprinted with the same art, and a card that isn't in the data can look convincing.
   On real cards nearly every accept came from artwork and number together.
-- Some cards can't be told apart, such as a reprint with only a small stamp. That is what asking is for. Base Set and the other
-  originals of the two Classic Collections are now always asked about, since the reprints keep their numbers.
+- Some cards can't be told apart, such as a reprint with only a small stamp. That is what asking is for. The two Classic
+  Collections keep the artwork and numbers of the originals, so only their big stamp tells them apart. A stamp that is seen counts;
+  one that isn't says nothing (glare, a finger), so the original is never accepted because of that. On cards printed sideways the
+  stamp is elsewhere, and those are still asked about.
+- The stamp is found by its parts, not its yellow alone: electric cards and old borders are yellow too, though with more blue in
+  it. On the 20,676 reference images every hit is a stamped card. Shifted by 2%, one gold card (`swsh9tg-TG29`) that reprints
+  nothing hit as well. Measure this again after changing `StampDetector`.
+- The name alone made too many cards "the same artwork" once there were 20,000: 5,499 pairs by different illustrators, scored
+  0.80 to 0.90, are different pictures, apart from a few recoloured ones (the gold Rare Candy).
 - Text recognition must be `.accurate`; `.fast` read a fraction of the numbers. Promo codes arrive in pieces ("SVP EN", "001").
 - Number only is the weakest route: a misread digit is often another valid promo.
 - Finding the outline helps but isn't reliable, so the guide crop is always tried too.
@@ -83,7 +95,8 @@ What was learned:
 
 `CardData/<language>/<set>.json` lists the cards of a set, and `<set>.prints` holds their fingerprints as half-precision numbers, 3 KB per
 image. A new set only adds files, so `git` history stays small and the other sets stay as they are (a set can gain a `reprinted` mark
-when its cards are printed again). The fingerprints stay in half precision in memory too: the files are mapped, and converted a
+when its cards are printed again). `stamped` marks the cards with the anniversary stamp, from TCGdex and a short list in
+`tcgdex.py`, and `illustrator` is there for cards whose name another card has too. The fingerprints stay in half precision in memory too: the files are mapped, and converted a
 few rows at a time while searching.
 
 `scripts/update_cards.sh` downloads what is new from TCGdex, makes the fingerprints and thumbnails, and says what was added. It needs
@@ -91,7 +104,7 @@ ImageMagick (`brew install imagemagick`). `Packages/CardScanner/Tools/tcgdex.py`
 jumbo cards and the digital game (`tcgp`). That tool writes a catalog that doesn't say where it came from, and `cardtool` reads only that.
 A new source needs a tool that writes the same.
 
-20,882 cards, 20,708 reference images: `CardData` is 65 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
+20,882 cards, 20,708 reference images: `CardData` is 66 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
 older series were added, 245 px before).
 
 **Second source.** Where TCGdex has no picture, or a wrong one, `Tools/sources.py` names the card at images.pokemontcg.io (872 cards). The
@@ -116,9 +129,9 @@ swift run -c release --package-path Packages/CardScanner cardtool scan 400 --unk
 swift run -c release --package-path Packages/CardScanner cardtool bench       # loading and search time
 ```
 
-Baseline for `photos`: 48 frames, 43 decided or asked correctly (31 of them by asking, mostly 30th Classic cards, which can't be told from
-their originals), **0 wrong**, 5 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 854
-scans, 741 right, 100 asked, 13 undecided, 0 wrong. `scan 400 --unknown`: about 1.5% accepted as another card, nearly all on a number
+Baseline for `photos`: 48 frames, 43 decided or asked correctly (8 of them by asking: 30th Classic cards whose stamp isn't found, mostly
+sideways ones, and a few lookalikes), **0 wrong**, 5 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 854
+scans, 757 right, 84 asked, 13 undecided, 0 wrong. `scan 400 --unknown`: about 1.5% accepted as another card, nearly all on a number
 shared with a card that looks faintly alike. Simulated scans are easier than real ones and only good for catching regressions, and there
 are no real photos of cards from before 2023.
 

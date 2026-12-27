@@ -7,17 +7,17 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"2019sm-1","name":"Caterpie","number":"1","printed":"1/12","refs":["2019sm-1"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-2","name":"Alolan Exeggutor","number":"2","printed":"2/12","refs":["2019sm-2"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-3","name":"Magmar","number":"3","printed":"3/12","refs":["2019sm-3"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-4","name":"Alolan Sandshrew","number":"4","printed":"4/12","refs":["2019sm-4"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-5","name":"Lapras","number":"5","printed":"5/12","refs":["2019sm-5"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-6","name":"Pikachu","number":"6","printed":"6/12","refs":["2019sm-6"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-7","name":"Gastly","number":"7","printed":"7/12","refs":["2019sm-7"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-8","name":"Mankey","number":"8","printed":"8/12","refs":["2019sm-8"],"versions":["holo"]},
-{"id":"2019sm-9","name":"Onix","number":"9","printed":"9/12","refs":["2019sm-9"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-10","name":"Alolan Meowth","number":"10","printed":"10/12","refs":["2019sm-10"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-11","name":"Alolan Dugtrio","number":"11","printed":"11/12","refs":["2019sm-11"],"reprinted":true,"versions":["holo"]},
-{"id":"2019sm-12","name":"Eevee","number":"12","printed":"12/12","refs":["2019sm-12"],"reprinted":true,"versions":["holo"]}
+{"id":"2019sm-1","illustrator":"Sekio","name":"Caterpie","number":"1","printed":"1/12","refs":["2019sm-1"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-2","illustrator":"Satoshi Shirai","name":"Alolan Exeggutor","number":"2","printed":"2/12","refs":["2019sm-2"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-3","illustrator":"Yumi","name":"Magmar","number":"3","printed":"3/12","refs":["2019sm-3"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-4","illustrator":"Shin Nagasawa","name":"Alolan Sandshrew","number":"4","printed":"4/12","refs":["2019sm-4"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-5","illustrator":"Saya Tsuruta","name":"Lapras","number":"5","printed":"5/12","refs":["2019sm-5"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-6","illustrator":"Kagemaru Himeno","name":"Pikachu","number":"6","printed":"6/12","refs":["2019sm-6"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-7","illustrator":"Shibuzoh.","name":"Gastly","number":"7","printed":"7/12","refs":["2019sm-7"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-8","illustrator":"Miki Tanaka","name":"Mankey","number":"8","printed":"8/12","refs":["2019sm-8"],"versions":["holo"]},
+{"id":"2019sm-9","illustrator":"Mitsuhiro Arita","name":"Onix","number":"9","printed":"9/12","refs":["2019sm-9"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-10","illustrator":"Akira Komayama","name":"Alolan Meowth","number":"10","printed":"10/12","refs":["2019sm-10"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-11","illustrator":"Megumi Mizutani","name":"Alolan Dugtrio","number":"11","printed":"11/12","refs":["2019sm-11"],"reprinted":true,"versions":["holo"]},
+{"id":"2019sm-12","illustrator":"Atsuko Nishida","name":"Eevee","number":"12","printed":"12/12","refs":["2019sm-12"],"reprinted":true,"versions":["holo"]}
 ]
 }

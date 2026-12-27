@@ -20,12 +20,15 @@ public final class CardIndex: Sendable {
     private let byID: [String: Int]
     /// Names without punctuation and case, to compare.
     private let names: [String]
+    /// The same for who drew them.
+    private let illustrators: [String?]
     /// Cards that print the same number and have the same name: reprints.
     private let namesakes: [String: [Int]]
     private let shared = Mutex<[Int: [Card]]>([:])
 
     /// Artwork this alike may be the same artwork, so that only the number says which card it is. Less is needed of two
     /// cards with the same name, which are the likely reprints, and less still of two that are known to be printed again.
+    /// Neither goes for two cards known to be drawn by different people.
     static let sameArtwork: Float = 0.90, sameArtworkAndName: Float = 0.80, sameReprint: Float = 0.65
     private static let pieceRows = 256
 
@@ -57,6 +60,7 @@ public final class CardIndex: Sendable {
         })
         let names = cards.map { $0.name.lowercased().filter { $0.isLetter || $0.isNumber } }
         self.names = names
+        illustrators = cards.map { $0.illustrator.map { $0.lowercased().filter { $0.isLetter || $0.isNumber } } }
         namesakes = Dictionary(grouping: cards.indices.filter { cards[$0].printed != nil }) { "\(cards[$0].printed!) \(names[$0])" }
             .filter { $0.value.count > 1 }
         setSizes = Set(cards.compactMap { $0.printed?.split(separator: "/").last.flatMap { Int($0) } })
@@ -178,7 +182,8 @@ public final class CardIndex: Sendable {
             }
             for (r, score) in scores(query).enumerated() where score >= Self.sameReprint && rowCard[r] != index {
                 let other = rowCard[r], sameName = names[other] == names[index]
-                let needed = !sameName ? Self.sameArtwork
+                let drawnByTwo = illustrators[index].flatMap { a in illustrators[other].map { $0 != a } } ?? false
+                let needed = !sameName || drawnByTwo ? Self.sameArtwork
                     : cards[index].reprinted && cards[other].reprinted ? Self.sameReprint : Self.sameArtworkAndName
                 if score >= needed { found[other] = max(found[other] ?? 0, score) }
             }
