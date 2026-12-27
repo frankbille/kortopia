@@ -1,4 +1,5 @@
 import CoreImage
+import CoreML
 import Foundation
 import Vision
 
@@ -88,6 +89,11 @@ public final class CardRecognizer: Sendable {
             r.revision = CardGeometry.visionRevision
             r.imageCropAndScaleOption = .scaleFill
             r.regionOfInterest = region
+            #if targetEnvironment(simulator)
+            // The simulator has no Neural Engine, and Vision doesn't fall back to the CPU by itself.
+            let cpu = MLComputeDevice.allComputeDevices.first { if case .cpu = $0 { true } else { false } }
+            r.setComputeDevice(cpu, for: .main)
+            #endif
             return r
         }
         try VNImageRequestHandler(cgImage: card).perform(requests)

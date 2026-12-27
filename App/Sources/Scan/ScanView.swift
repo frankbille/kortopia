@@ -120,7 +120,7 @@ struct ScanLayout {
     init(size: CGSize, insets: EdgeInsets, panelHeight: CGFloat) {
         let top = insets.top + 58
         if size.width > size.height {
-            let width = min(390, size.width * 0.4)
+            let width = min(440, size.width * 0.4)
             panel = CGRect(x: size.width - insets.trailing - 16 - width, y: (size.height - panelHeight) / 2,
                            width: width, height: panelHeight)
             area = GuideArea(view: size, clear: CGRect(x: insets.leading, y: top, width: panel.minX - 12 - insets.leading,

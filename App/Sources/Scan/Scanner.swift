@@ -52,10 +52,13 @@ final class Scanner {
     private func receive(_ update: ScanUpdate) {
         let before = model.foundCount
         model.receive(update)
-        if model.foundCount != before {
-            Self.logTime("card found")
+        if model.foundCount != before, case .found(let result) = model.state {
+            Self.logTime("found \(result.card.id) \(result.card.name)")
             if DebugLaunch.add { model.add() }
         }
+        #if DEBUG
+        if case .choose(let cards) = update.event { Self.logTime("choose \(cards.map(\.id))") }
+        #endif
     }
 
     func toggleTorch() {
