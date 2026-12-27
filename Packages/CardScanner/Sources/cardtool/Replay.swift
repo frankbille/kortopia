@@ -87,13 +87,14 @@ func bench() throws {
         index = try CardIndex(directory: cardData)
         loads.append(CardRecognizer.now() - start)
     }
+    let values = index.values
     for i in 0..<100 {
-        let row = i * index.dim * 2 * 37 % index.values.count
-        let art = Array(index.values[row..<row + index.dim]), full = Array(index.values[row + index.dim..<row + index.dim * 2])
+        let row = i * index.dim * 2 * 37 % values.count
+        let art = Array(values[row..<row + index.dim]), full = Array(values[row + index.dim..<row + index.dim * 2])
         let start = CardRecognizer.now()
         _ = index.search(art: art, full: full)
         searches.append(CardRecognizer.now() - start)
     }
-    print("\(index.cards.count) cards, \(index.values.count / index.dim / 2) images")
+    print("\(index.cards.count) cards, \(values.count / index.dim / 2) images")
     print("load ms: first \(String(format: "%.1f", loads[0])), median \(median(loads)); search ms: median \(median(searches))")
 }

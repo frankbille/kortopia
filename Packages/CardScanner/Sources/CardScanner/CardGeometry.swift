@@ -9,7 +9,9 @@ public enum CardGeometry {
     // Vision regions: normalised, origin bottom-left.
     static let art = CGRect(x: 0.07, y: 0.50, width: 0.86, height: 0.40)
     static let full = CGRect(x: 0.03, y: 0.03, width: 0.94, height: 0.94)
-    static let number = CGRect(x: 0.02, y: 0.015, width: 0.50, height: 0.075)
+    // The number is in the bottom-left corner since 2017, and bottom right before.
+    static let numberLeft = CGRect(x: 0.02, y: 0.015, width: 0.50, height: 0.075)
+    static let numberRight = CGRect(x: 0.48, y: 0.015, width: 0.51, height: 0.085)
     /// Raise when `size`, `art` or `full` change: the index must then be rebuilt.
     static let version = 1
     static let visionRevision = VNGenerateImageFeaturePrintRequestRevision2

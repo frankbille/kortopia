@@ -20,6 +20,7 @@ public struct ScanTracker: Sendable {
     static let artFrames = 4, chooseFrames = 12, goneFrames = 5
     static let presentSimilarity: Float = 0.60
     static let abandonedFrames = 8
+    static let choices = 12
 
     private var attemptStart: Double?
     private var attemptFrames = 0
@@ -66,18 +67,21 @@ public struct ScanTracker: Sendable {
         absent = 0
         let ties = r.candidates.filter { $0.similarity > top.similarity - Self.minMargin }.map(\.card)
 
+        // Everything that could be what is in view: the close matches, and the cards with the same artwork.
+        let alike = (ties + r.sharing).map(\.id)
+
         if let card = r.confirmed {
-            if card.id == accepted?.id { restart(); settled.formUnion(ties.map(\.id)); return .none }
+            if card.id == accepted?.id { restart(); settled.formUnion(alike); return .none }
             // A stamped reprint has the same artwork and the same number as the original: only the user can tell.
-            let twins = ties.filter { $0.printed == card.printed }
+            let twins = unique([card] + (ties + r.sharing).filter { $0.printed == card.printed })
             if twins.count > 1 {
                 if twins.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
                 accepted = nil
-                settled = Set(ties.map(\.id))
+                settled = Set(alike + [card.id])
                 restart()
                 return .choose(twins)
             }
-            return accept(card, .number, ties, now)
+            return accept(card, .number, alike, now)
         }
         if settled.contains(top.card.id) || (accepted?.printed).map(r.printed.contains) == true {
             restart()  // still the card we already reported
@@ -99,23 +103,27 @@ public struct ScanTracker: Sendable {
         let reads = numbersSeen.sorted { $0.value > $1.value }
         if !clear, let best = reads.first, best.value >= 3, reads.count < 2 || best.value >= 3 * reads[1].value,
            let card = numberOnly[best.key] {
-            return accept(card, .numberOnly, ties, now)
+            return accept(card, .numberOnly, alike, now)
         }
+        // Artwork that another card has too never says which card it is.
+        let onlyOne = r.sharing.isEmpty && !top.card.reprinted
         streak = clear ? (top.card.id == streakCard ? streak + 1 : 1) : 0
-        tieStreak = strong && !clear ? tieStreak + 1 : 0
+        tieStreak = strong && !(clear && onlyOne) ? tieStreak + 1 : 0
         if strong { streakCard = top.card.id }
         // The same number was read twice and it is not this card's: don't trust the artwork alone.
         // A promo code counts at once: promos often reuse the artwork of a normal card.
         let code = top.card.printed?.split(separator: " ").first
-        let contradicted = top.card.printed != nil && numbersSeen.contains { n in
-            n.value >= 2 || (!n.key.contains("/") && n.key.split(separator: " ").first != code)
+        let contradicted = numbersSeen.contains { n in
+            // A card whose own number can't be read prints no "12/198" either.
+            guard top.card.printed != nil else { return n.value >= 2 && n.key.contains("/") }
+            return n.value >= 2 || (n.key.contains(" ") && n.key.split(separator: " ").first != code)
         }
         guard !contradicted else { return .none }
-        if streak >= Self.artFrames { return accept(top.card, .artwork, ties, now) }
+        if streak >= Self.artFrames && onlyOne { return accept(top.card, .artwork, alike, now) }
         if tieStreak >= Self.chooseFrames {
-            settled = Set(ties.map(\.id))
+            settled = Set(alike)
             restart()
-            return .choose(Array(ties.prefix(6)))
+            return .choose(Array(unique(ties + r.sharing).prefix(Self.choices)))
         }
         return .none
     }
@@ -126,9 +134,14 @@ public struct ScanTracker: Sendable {
         settled.insert(card.id)
     }
 
-    private mutating func accept(_ card: Card, _ how: Match, _ ties: [Card], _ now: Double) -> Event {
+    private func unique(_ cards: [Card]) -> [Card] {
+        var seen: Set<String> = []
+        return cards.filter { seen.insert($0.id).inserted }
+    }
+
+    private mutating func accept(_ card: Card, _ how: Match, _ alike: [String], _ now: Double) -> Event {
         accepted = card
-        settled = Set(ties.map(\.id)).union([card.id])
+        settled = Set(alike + [card.id])
         lastAttempt = (now - (attemptStart ?? now), max(attemptFrames, 1))
         restart()
         return .accept(card, how: how)
