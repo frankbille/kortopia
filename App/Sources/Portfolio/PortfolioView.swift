@@ -93,6 +93,7 @@ struct PortfolioView: View {
         let totals = portfolio.totals
         return VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: PriceText.euro(totals.value)).font(.largeTitle.bold()).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.5)
             HStack(spacing: 4) {
                 Text("\(totals.cards) cards")
                 if totals.unpriced > 0 {
