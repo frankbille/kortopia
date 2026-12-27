@@ -7,6 +7,11 @@ struct NoPrices: PriceSource {
     func prices(for cardID: String) async throws -> [VersionPrice] { throw URLError(.notConnectedToInternet) }
 }
 
+struct FixedPrices: PriceSource {
+    let prices: [String: VersionPrice]
+    func prices(for cardID: String) async throws -> [VersionPrice] { prices[cardID].map { [$0] } ?? [] }
+}
+
 func card(_ ref: String = "sv01-001", name: String = "Pineco", set: String = "Scarlet & Violet",
           versions: [String] = ["normal", "reverse"], language: String = "en") -> Card {
     Card(id: "\(language)/\(ref)", name: name, number: String(ref.suffix(3)), setID: String(ref.prefix { $0 != "-" }), setName: set,

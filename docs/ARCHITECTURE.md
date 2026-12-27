@@ -40,6 +40,9 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   worktrees; a build phase copies the small ones into the app. Without them, as on GitHub, the app downloads an image when it is shown and keeps it.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer. TCGplayer's dollars are only shown when there is no euro price, and never
   added to euros. The last known price stays when a new one can't be fetched.
+  - **Shown in kroner in Denmark**: when the phone's region is Denmark, whatever the language, a euro price is shown in Danish kroner.
+    Prices are stored, added up and compared in euro, and only `PriceText` turns them into text. Dollars stay dollars. The rate is fixed,
+    7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). **This is temporary**: #6 replaces it with real exchange rates and a choice of currency.
   - In older sets several versions often share one Cardmarket or TCGplayer product. Its price is then shown only on the most ordinary of
     them, and the others have none: a 1st Edition or Shadowless card never shows the ordinary card's price (`TCGdexOlderPrices.swift`).
   - A price is **uncertain** when Cardmarket and TCGplayer are more than five times apart and the higher one is at least 5

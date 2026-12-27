@@ -83,6 +83,24 @@ struct PortfolioReading {
         #expect(sample.totals.value > 3000)
     }
 
+    @Test func theTotalIsInKronerOnlyInDenmarkAndWithoutDollars() async {
+        let owned = Portfolio(source: FixedPrices(prices: [
+            "en/sv01-001": VersionPrice(version: "normal", eur: 100, usd: 90),
+            "en/sv01-002": VersionPrice(version: "reverse", eurLow: 10),
+            "en/sv01-003": VersionPrice(version: "normal", usd: 50),
+        ])) { try .inMemory() }
+        for (ref, version, copies) in [("sv01-001", "normal", 2), ("sv01-002", "reverse", 1), ("sv01-003", "normal", 3)] {
+            for _ in 0..<copies { _ = owned.add(card(ref), version: version) }
+        }
+        await owned.refreshPrices()
+        let totals = owned.totals
+        #expect(totals == Portfolio.Totals(value: 210, cards: 6, unpriced: 3)) // euro, wherever the phone is
+        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "da_DK")) == "1.568,70\u{a0}kr.")
+        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "en_DK")) == "1.568,70\u{a0}kr.")
+        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "da_DE")) == "210,00\u{a0}€")
+        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "en_US")) == "€210.00")
+    }
+
     @Test func sorting() throws {
         let owned = try filled()
         #expect(owned.list(sortedBy: .newest) == owned.entries)

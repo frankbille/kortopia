@@ -72,7 +72,7 @@ struct CardDetailView: View {
                             Text(verbatim: PriceText.amount(price) ?? PriceText.none).foregroundStyle(.primary).monospacedDigit()
                             Text(verbatim: price.eur ?? price.eurLow != nil ? "Cardmarket" : "TCGplayer").font(.caption)
                             if let both = PriceText.uncertain(price) {
-                                Text("Uncertain: \(both.dollars) at TCGplayer").font(.caption).foregroundStyle(.orange)
+                                Text("Uncertain: \(both.tcgplayer) at TCGplayer").font(.caption).foregroundStyle(.orange)
                             }
                         }
                     } label: {

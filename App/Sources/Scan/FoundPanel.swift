@@ -46,7 +46,7 @@ struct FoundPanel: View {
         } else {
             if result.ownedCount > 0 { Text("You have \(result.ownedCount)").font(.footnote.weight(.semibold)) }
             if let both = PriceText.uncertain(result.prices?.prices.first { $0.version == result.version }) {
-                Text("Uncertain price: \(both.euro) or \(both.dollars)")
+                Text("Uncertain price: \(both.cardmarket) or \(both.tcgplayer)")
                     .font(.caption).foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
