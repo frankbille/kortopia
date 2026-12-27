@@ -159,6 +159,8 @@ GitHub starts the app.
   CPU it gives the same vector for every picture. The app then says that the scanner couldn't start. Try the recogniser on the Mac.
 
 - Vision can also fail on a Mac when several programs use it at once. Run one `cardtool` at a time.
+- The tab bar's glass takes its shade from what is behind it. Coming from the black scan screen to a screen that scrolls but has
+  little content, it stayed dark (iOS 26.5 simulator), whatever the colour scheme; `RootView` hides it for a moment to reset it.
 - Card images are copied into the app by a build phase that Xcode doesn't follow, so `copy_card_images.sh` touches `Info.plist` to make it sign again.
 - An object that does something when it is created (`AppModel`) belongs in `KortopiaApp`, not in a view's `@State`. Built with Xcode 26, that makes
   and discards one on every re-render; Xcode 27 makes only one, which hides the mistake.
