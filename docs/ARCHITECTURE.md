@@ -17,7 +17,7 @@ Both packages also build for macOS, so that `swift test` runs without a simulato
 
 1. **Everything is local and fast.** The app opens on the scanner. Screens show stored data at once, without spinners; prices and images are
    refreshed behind them. Nothing about scanning waits for the network.
-2. **Never lose the owner's data.** The device has the only copy. A new version of the app must open data saved by an older one: the
+2. **Never lose the owner's data.** (Not in force yet: before the release a wipe is accepted when a change needs it, see `CLAUDE.md`.) The device has the only copy. A new version of the app must open data saved by an older one: the
    database has named migrations that are never edited, and a saved file from every version in the tests. Never solve a storage error by
    deleting data; a file that can't be opened is left untouched and the app says so.
 3. **A wrong card is worse than no card.** When the scanner can't tell, it asks or keeps looking.
@@ -209,7 +209,7 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
 - **On the owner's iPhone**, only when they offer it: find it with `xcrun devicectl list devices`, build with `xcodebuild -project Kortopia.xcodeproj
   -scheme Kortopia -configuration Release -destination 'platform=iOS,id=<id>' -derivedDataPath .build/dd-phone -allowProvisioningUpdates build`, and
   install with `xcrun devicectl device install app --device <id> .build/dd-phone/Build/Products/Release-iphoneos/Kortopia.app`. That keeps the portfolio.
-  **Never uninstall the app**: the portfolio goes with it. If signing fails, the owner has to run it once from Xcode.
+  Uninstalling the app deletes it, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 

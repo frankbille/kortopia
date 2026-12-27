@@ -11,7 +11,9 @@ Keep that file and this one up to date in the same commit when something they de
 
 - **Scanning is super fast.** It is used while trading with someone, so the app opens on the scanner, ready to scan. Never trade this away.
 - **A wrong card is worse than no card.** Its price would be wrong too, in the middle of a trade.
-- **Never lose the portfolio.** The device has the only copy.
+- **The portfolio may be wiped, for now.** The app is pre-release, and the owner accepts a wipe when a change needs it. Say so in the pull request.
+  Don't wipe without a reason: keep it when that is easy. The owner says when this ends; then the portfolio must never be lost, since the
+  device has the only copy.
 - Everything works offline. Only prices, and images that aren't on the device yet, need a connection.
 - **The scanner is a library of its own**, so that new cards or a better scanner don't mean running every test, and the other way round.
 - A modern, native look. Danish matters as much as English.
@@ -75,16 +77,15 @@ that is ready: **a session that implements something never merges it**, unless t
 Then `gh pr merge <number> --squash --match-head-commit <sha>`. `main` is protected: a red check is never worked around. If something breaks
 after all, revert that pull request with a new one before anything else is merged.
 
-**These wait for the owner**, since no test here can judge them. Finish the pull request, give it the label `needs-owner`, say in a comment what
-to try, and go on with the next issue:
+**These wait for the owner.** Finish the pull request, give it the label `needs-owner`, say in a comment what there is to decide, and go on with
+the next issue. **A pull request with that label is never merged by the orchestrator**, whoever added it:
 
-- how the portfolio is stored: the database, its migrations, `SavedCard`, card ids or versions that disappear;
-- the camera, or how fast and how surely real cards are recognised. Adding cards with `update_cards.sh` is fine when the checks
-  in `docs/ARCHITECTURE.md` give no wrong card;
-- what costs money, or sends data to a service the app doesn't use already;
+- what costs money, or shares data with a service the app doesn't use already;
 - the rules in this file, the workflow on GitHub and the protection of `main`.
 
-Merging doesn't put anything on the phone. The owner installs a new version when they want it.
+**Everything else is merged, also what only a real phone can judge**, such as the camera and how scanning feels. The owner tests what is on `main`
+and writes an issue about what is wrong. So say in the pull request what to try on the phone. The checks of the scanner in `docs/ARCHITECTURE.md`
+still have to pass: a wrong card there is never merged.
 
 ## Pull requests
 
