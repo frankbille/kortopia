@@ -1,0 +1,27 @@
+{
+"id": "mee",
+"name": "Mega Evolution Energy",
+"releaseDate": "2025-09-25",
+"language": "en",
+"official": 0,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"mee-001","name":"Grass Energy","number":"001","printed":"MEE 1","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-002","name":"Fire Energy","number":"002","printed":"MEE 2","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-003","name":"Water Energy","number":"003","printed":"MEE 3","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-004","name":"Lightning Energy","number":"004","printed":"MEE 4","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-005","name":"Psychic Energy","number":"005","printed":"MEE 5","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-006","name":"Fighting Energy","number":"006","printed":"MEE 6","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-007","name":"Darkness Energy","number":"007","printed":"MEE 7","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-008","name":"Metal Energy","number":"008","printed":"MEE 8","refs":[],"versions":["normal","reverse"]},
+{"id":"mee-009","name":"Basic Grass Energy","number":"009","printed":"MEE 9","refs":[],"versions":["holo"]},
+{"id":"mee-010","name":"Basic Fire Energy","number":"010","printed":"MEE 10","refs":[],"versions":["holo"]},
+{"id":"mee-011","name":"Basic Water Energy","number":"011","printed":"MEE 11","refs":[],"versions":["holo"]},
+{"id":"mee-012","name":"Basic Lightning Energy","number":"012","printed":"MEE 12","refs":[],"versions":["holo"]},
+{"id":"mee-013","name":"Basic Psychic Energy","number":"013","printed":"MEE 13","refs":[],"versions":["holo"]},
+{"id":"mee-014","name":"Basic Fighting Energy","number":"014","printed":"MEE 14","refs":[],"versions":["holo"]},
+{"id":"mee-015","name":"Basic Darkness Energy","number":"015","printed":"MEE 15","refs":[],"versions":["holo"]},
+{"id":"mee-016","name":"Basic Metal Energy","number":"016","printed":"MEE 16","refs":[],"versions":["holo"]}
+]
+}

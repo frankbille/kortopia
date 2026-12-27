@@ -3,10 +3,16 @@ import PackageDescription
 
 let package = Package(
     name: "CardScanner",
-    platforms: [.iOS(.v26), .macOS(.v26)], // macOS only so `swift test` runs without a simulator
-    products: [.library(name: "CardScanner", targets: ["CardScanner"])],
+    platforms: [.iOS(.v26), .macOS(.v26)],
+    products: [
+        .library(name: "CardScanner", targets: ["CardScanner"]),
+        .executable(name: "cardtool", targets: ["cardtool"]),
+    ],
     targets: [
         .target(name: "CardScanner"),
+        .executableTarget(name: "cardtool", dependencies: ["CardScanner"]),
         .testTarget(name: "CardScannerTests", dependencies: ["CardScanner"]),
-    ]
+        .testTarget(name: "CardDataTests", dependencies: ["CardScanner"]),
+    ],
+    swiftLanguageModes: [.v6]
 )
