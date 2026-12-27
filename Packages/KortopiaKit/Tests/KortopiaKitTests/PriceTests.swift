@@ -62,6 +62,14 @@ import Testing
         #expect(request.timeoutInterval == 10)
     }
 
+    /// The Unown collection has cards called "!" and "%3F": the second is the source's own id, so it is encoded once more.
+    @Test(arguments: [("en/exu-%3F", "exu-%253F"), ("en/exu-!", "exu-!")])
+    func requestForOddIDs(cardID: String, path: String) async throws {
+        let server = FakeServer { _ in (200, Data(#"{"id":"x"}"#.utf8)) }
+        _ = try await TCGdexPriceSource(transport: server.transport).prices(for: cardID)
+        #expect(server.requests.first?.url?.absoluteString == "https://api.tcgdex.net/v2/en/cards/\(path)")
+    }
+
     @Test func valueUsesTrendThenLowAndNeverDollars() {
         let prices = CardPrices(cardID: "en/x", fetchedAt: .now, prices: [
             VersionPrice(version: "normal", eur: 2, eurLow: 1, usd: 9),

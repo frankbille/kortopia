@@ -40,6 +40,11 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   worktrees; a build phase copies the small ones into the app. Without them, as on GitHub, the app downloads an image when it is shown and keeps it.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer. TCGplayer's dollars are only shown when there is no euro price, and never
   added to euros. The last known price stays when a new one can't be fetched.
+  - In older sets several versions often share one Cardmarket or TCGplayer product. Its price is then shown only on the most ordinary of
+    them, and the others have none: a 1st Edition or Shadowless card never shows the ordinary card's price (`TCGdexOlderPrices.swift`).
+  - A price is **uncertain** when Cardmarket and TCGplayer are more than five times apart and the higher one is at least 5
+    (`VersionPrice.isUncertain`; the two currencies are compared as they are). The scan result and the card detail then show both, and
+    the euro price still counts in the portfolio's total.
 
 ## Recognising a card
 
@@ -172,8 +177,10 @@ GitHub starts the app.
 ## Launch arguments
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no network.
-- DEBUG: `-screen scan|choose|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`. Without `-preview`
+- DEBUG: `-screen scan|choose|choose-many|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`. Without `-preview`
   it uses the real data.
+- DEBUG: `-card <id>` picks the sample card that `-screen scan` and `-screen card` show: `base1-4` has editions, `sm12-66` an
+  uncertain price. Without it, Eevee.
 - DEBUG: `-frames <file or folder>` scans JPEG frames from the Mac instead of the camera, 4 seconds each. **Not in the simulator**,
   see below; it is for a device or a Mac that can run Vision.
 - DEBUG: `-add YES` adds every found card. `-screen scan -add YES`, then `-screen portfolio`, shows that adding is saved.

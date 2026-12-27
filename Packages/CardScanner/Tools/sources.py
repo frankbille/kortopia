@@ -46,5 +46,5 @@ def pokemontcg(set_id, number):
     if set_id == "bwp" and number in ("BW04", "BW05"):
         number = "BW0" + number[2:]
     if set_id == "exu" and number == "%3F":
-        number = "?"
+        number = "question"
     return SETS[set_id], number
