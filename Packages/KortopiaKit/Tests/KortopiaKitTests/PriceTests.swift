@@ -40,6 +40,18 @@ import Testing
         #expect(throws: (any Error).self) { try TCGdexPriceSource.decode(Data("{}".utf8)) }
     }
 
+    @Test func pricesForTheCardAsAWholeCountForThePlainVersions() throws {
+        let json = """
+        {"id": "sv01-198", "variants_detailed": [{"type": "reverse"}, {"type": "normal"}, {"type": "holo"}, {"type": "reverse", "foil": "cosmos"}],
+         "pricing": {"cardmarket": {"trend": 0.02, "low": 0.02, "trend-holo": 0.22, "low-holo": 0.03},
+                     "tcgplayer": {"normal": {"marketPrice": 0.11}, "reverse-holofoil": {"marketPrice": 0.27}}}}
+        """
+        #expect(try TCGdexPriceSource.decode(Data(json.utf8)) == [
+            VersionPrice(version: "reverse", eur: 0.22, eurLow: 0.03, usd: 0.27),
+            VersionPrice(version: "normal", eur: 0.02, eurLow: 0.02, usd: 0.11),
+        ])
+    }
+
     @Test func request() async throws {
         let server = FakeServer { _ in (200, Data(#"{"id":"x"}"#.utf8)) }
         let source = TCGdexPriceSource(transport: server.transport)

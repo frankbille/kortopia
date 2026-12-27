@@ -35,12 +35,20 @@ public struct TCGdexPriceSource: PriceSource {
         else { throw URLError(.cannotParseResponse) }
 
         var rows: [VersionPrice] = []
-        for case let variant as [String: Any] in card["variants_detailed"] as? [Any] ?? [] {
+        let variants = (card["variants_detailed"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+        // The first Scarlet & Violet set only has prices for the card as a whole: one product, with its reverse version.
+        // They count for those two; other patterns and stamps are products of their own, whose price is not known here.
+        var whole = variants.contains { $0["pricing"] is [String: Any] } ? nil : card["pricing"] as? [String: Any]
+        let wholeReverse = whole
+        for variant in variants {
             if let size = variant["size"] as? String, size != "standard" { continue }
             let kind = (variant["type"] as? String)?.lowercased() ?? "normal"
             let foil = (variant["foil"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             let stamps = (variant["stamp"] as? [Any] ?? []).compactMap { $0 as? String }
-            let pricing = variant["pricing"] as? [String: Any]
+            var pricing = variant["pricing"] as? [String: Any]
+            if foil == nil, stamps.isEmpty {
+                if kind == "reverse" { pricing = pricing ?? wholeReverse } else if whole != nil { pricing = whole; whole = nil }
+            }
             let cardmarket = pricing?["cardmarket"] as? [String: Any] ?? [:]
             let tcgplayer = pricing?["tcgplayer"] as? [String: Any] ?? [:]
 
