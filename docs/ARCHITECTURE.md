@@ -172,8 +172,10 @@ GitHub starts the app.
 ## Launch arguments
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no network.
-- DEBUG: `-screen scan|choose|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`. Without `-preview`
+- DEBUG: `-screen scan|choose|choose-many|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`. Without `-preview`
   it uses the real data.
+- DEBUG: `-card <id>` picks the sample card that `-screen scan` and `-screen card` show: `base1-4` has editions, `sm12-66` an
+  uncertain price. Without it, Eevee.
 - DEBUG: `-frames <file or folder>` scans JPEG frames from the Mac instead of the camera, 4 seconds each. **Not in the simulator**,
   see below; it is for a device or a Mac that can run Vision.
 - DEBUG: `-add YES` adds every found card. `-screen scan -add YES`, then `-screen portfolio`, shows that adding is saved.

@@ -23,13 +23,14 @@ public enum SampleData {
     }
 
     private static func sample(_ ref: String, _ name: String, _ number: String, _ setName: String,
-                               _ version: String, _ quantity: Int, _ prices: [VersionPrice]) -> Sample {
+                               _ version: String, _ quantity: Int, _ prices: [VersionPrice],
+                               versions: [String]? = nil) -> Sample {
         let parts = ref.split(separator: "-").map(String.init)
         let (setID, localID) = (parts[0], parts[1])
-        let series = setID.prefix(2)
+        let series = setID.hasPrefix("base") ? "base" : String(setID.prefix(2))
         return Sample(card: SavedCard(id: "en/\(ref)", name: name, number: number, setID: setID, setName: setName,
                                       image: "https://assets.tcgdex.net/en/\(series)/\(setID)/\(localID)",
-                                      versions: prices.map(\.version)),
+                                      versions: versions ?? prices.map(\.version)),
                       version: version, quantity: quantity, prices: prices)
     }
 
@@ -42,6 +43,12 @@ public enum SampleData {
                      price("reverse-pokeball", 1.58, 0.2, 1.12), price("reverse-masterball", 6.7, 2.49, 9.16),
                      price("reverse-cosmos", 2.63, 0.5)]
         return [
+            // An older card with several versions, of which only some have a price.
+            sample("base1-4", "Charizard", "4/102", "Base Set", "holo", 1,
+                   [price("holo", 325.01, 60, 1019.67), price("holo-shadowless", 3096.21, 979)],
+                   versions: ["holo", "holo-shadowless-1st-edition", "holo-shadowless", "holo-1999-2000-copyright"]),
+            // Cardmarket and TCGplayer are far apart: the price is uncertain.
+            sample("sm12-66", "Pikachu", "66/236", "Cosmic Eclipse", "normal", 1, [price("normal", 122.01, 30, 1.64)]),
             sample("sv08.5-161", "Umbreon ex", "161/131", "Prismatic Evolutions", "holo", 1,
                    [price("holo", 1844.84, 690, 1011.54)]),
             sample("me02-125", "Mega Charizard X ex", "125/094", "Phantasmal Flames", "holo", 1,
