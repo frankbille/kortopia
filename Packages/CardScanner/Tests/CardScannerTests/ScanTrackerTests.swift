@@ -1,0 +1,178 @@
+import Testing
+@testable import CardScanner
+
+func card(_ id: String, printed: String? = nil, refs: [String]? = nil) -> Card {
+    Card(id: "en/\(id)", name: id, number: id, setID: "s", setName: "Set", official: 198, refs: refs ?? [id], printed: printed)
+}
+
+/// A made-up frame: cards with their similarity, best first, and the numbers read.
+private func frame(_ found: [(Card, Float)], read: [String] = []) -> FrameResult {
+    var r = FrameResult(candidates: found.map { Candidate(card: $0.0, similarity: $0.1) }, printed: read)
+    r.confirmed = CardRecognizer.confirm(r)
+    return r
+}
+
+private let a = card("a", printed: "1/198"), b = card("b", printed: "2/198"), c = card("c", printed: "3/198")
+private let promo = card("p", printed: "SVP 1", refs: [])
+private let empty = frame([(c, 0.3)])
+
+private struct Run {
+    var tracker = ScanTracker()
+    var numberOnly: [String: Card] = [:]
+
+    /// Events other than `.none`, with the frame (from 1) they came on.
+    mutating func feed(_ r: FrameResult, times: Int = 1) -> [(Int, ScanTracker.Event)] {
+        (1...times).compactMap { i in
+            let e = tracker.feed(r, numberOnly: numberOnly, now: Double(i))
+            return e == .none ? nil : (i, e)
+        }
+    }
+
+    mutating func events(_ r: FrameResult, times: Int = 1) -> [ScanTracker.Event] { feed(r, times: times).map(\.1) }
+}
+
+struct AcceptByNumber {
+    @Test func oneFrameIsEnough() {
+        var run = Run()
+        #expect(run.events(frame([(a, 0.66), (b, 0.65)], read: ["1/198"])) == [.accept(a, how: .number)])
+        #expect(run.events(frame([(a, 0.66), (b, 0.65)], read: ["1/198"]), times: 20) == [])
+    }
+
+    @Test func worksForACardThatIsNotFirst() {
+        var run = Run()
+        #expect(run.events(frame([(a, 0.80), (b, 0.61)], read: ["2/198"])) == [.accept(b, how: .number)])
+    }
+
+    @Test func cardMustBeWithin20OfTheBest() {
+        #expect(frame([(a, 0.81), (b, 0.60)], read: ["2/198"]).confirmed == nil)
+        #expect(frame([(a, 0.79), (b, 0.60)], read: ["2/198"]).confirmed == b)
+    }
+}
+
+struct AcceptByArtwork {
+    @Test func fourFramesInARow() {
+        var run = Run()
+        let events = run.feed(frame([(a, 0.75), (b, 0.69)]), times: 10)
+        #expect(events.map(\.0) == [4])
+        #expect(events.map(\.1) == [.accept(a, how: .artwork)])
+    }
+
+    @Test func needsSimilarityAndMargin() {
+        var run = Run()
+        #expect(run.events(frame([(a, 0.69), (b, 0.5)]), times: 20) == [])
+        run = Run()
+        #expect(run.events(frame([(a, 0.75), (b, 0.71)]), times: 11) == [])
+    }
+
+    @Test func aWeakFrameBreaksTheStreak() {
+        var run = Run()
+        #expect(run.events(frame([(a, 0.75), (b, 0.6)]), times: 3) == [])
+        #expect(run.events(frame([(a, 0.65), (b, 0.5)])) == [])
+        #expect(run.events(frame([(a, 0.75), (b, 0.6)]), times: 3) == [])
+    }
+
+    @Test func aNumberReadTwiceThatIsNotThisCardsBlocksIt() {
+        var run = Run()
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["9/198"])) == [])
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["9/198"])) == [])
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)]), times: 10) == [])
+    }
+
+    @Test func aNumberReadOnceDoesNot() {
+        var run = Run()
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["9/198"])) == [])
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)]), times: 3) == [.accept(a, how: .artwork)])
+    }
+
+    @Test func aPromoCodeBlocksAtOnce() {
+        var run = Run()
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["SVP 9"])) == [])
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)]), times: 10) == [])
+    }
+}
+
+struct AcceptByNumberOnly {
+    private let read = frame([(c, 0.65), (b, 0.64)], read: ["SVP 1"])
+
+    @Test func sameCodeThreeTimes() {
+        var run = Run(numberOnly: ["SVP 1": promo])
+        let events = run.feed(read, times: 10)
+        #expect(events.map(\.0) == [3])
+        #expect(events.map(\.1) == [.accept(promo, how: .numberOnly)])
+    }
+
+    @Test func notWithACloseRivalReading() {
+        var run = Run(numberOnly: ["SVP 1": promo])
+        #expect(run.events(frame([(c, 0.65), (b, 0.64)], read: ["SVP 7"]), times: 2) == [])
+        #expect(run.events(read, times: 5) == [])
+        #expect(run.events(read) == [.accept(promo, how: .numberOnly)])  // three times as often as the rival
+    }
+
+    @Test func notWithAClearArtworkMatch() {
+        var run = Run(numberOnly: ["SVP 1": promo])
+        #expect(run.events(frame([(c, 0.8), (b, 0.6)], read: ["SVP 1"]), times: 10) == [])
+    }
+}
+
+struct AskTheUser {
+    @Test func lookalikesTiedFor12Frames() {
+        var run = Run()
+        let events = run.feed(frame([(a, 0.8), (b, 0.78), (c, 0.5)]), times: 30)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([a, b])])
+    }
+
+    @Test func twoCardsWithTheSameArtworkAndNumber() {
+        let reprint = card("r", printed: "1/198")
+        var run = Run()
+        let same = frame([(a, 0.9), (reprint, 0.9)], read: ["1/198"])
+        #expect(run.events(same, times: 10) == [.choose([a, reprint])])
+        run.tracker.picked(reprint)
+        #expect(run.events(same, times: 10) == [])
+    }
+}
+
+struct CardIsGone {
+    private let good = frame([(a, 0.9), (b, 0.6)], read: ["1/198"])
+
+    @Test func theSameCardCanThenBeScannedAgain() {
+        var run = Run()
+        #expect(run.events(good) == [.accept(a, how: .number)])
+        #expect(run.events(empty, times: 4) == [])
+        #expect(run.events(good) == [])
+        #expect(run.events(empty, times: 5) == [])
+        #expect(!run.tracker.present)
+        #expect(run.events(good) == [.accept(a, how: .number)])
+    }
+
+    @Test func anUndecidedCardThatStayed8FramesIsAbandoned() {
+        let vague = frame([(a, 0.65), (b, 0.64)])
+        var run = Run()
+        #expect(run.events(vague, times: 8) == [])
+        #expect(run.tracker.undecided && run.tracker.present)
+        let events = run.feed(empty, times: 20)
+        #expect(events.map(\.0) == [5])
+        #expect(events.map(\.1) == [.abandoned])
+
+        #expect(run.events(vague, times: 7) == [])
+        #expect(run.events(empty, times: 20) == [])
+    }
+
+    @Test func aDecidedCardIsNotAbandoned() {
+        var run = Run()
+        #expect(run.events(good, times: 20).count == 1)
+        #expect(run.events(empty, times: 20) == [])
+    }
+}
+
+struct UnknownNumber {
+    @Test func readTwiceFromASetSizeThatIsNotIndexed() {
+        var run = Run()
+        let r = frame([(a, 0.65), (b, 0.64)], read: ["12/77"])
+        #expect(run.events(r) == [])
+        #expect(run.tracker.unknownNumber(setSizes: [198]) == nil)
+        #expect(run.events(r) == [])
+        #expect(run.tracker.unknownNumber(setSizes: [198]) == "12/77")
+        #expect(run.tracker.unknownNumber(setSizes: [77, 198]) == nil)
+    }
+}

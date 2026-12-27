@@ -1,0 +1,139 @@
+import Foundation
+
+/// Turns a stream of per-frame results into decisions. Same code in the app and in `cardtool scan`.
+public struct ScanTracker: Sendable {
+    public enum Match: String, Codable, Sendable {
+        case number, artwork, numberOnly
+    }
+
+    public enum Event: Sendable, Equatable {
+        case none
+        case accept(Card, how: Match)
+        /// Same artwork in several sets and the number stays unreadable: ask.
+        case choose([Card])
+        /// A card was in view for a while, was never decided and is now gone. For logging.
+        case abandoned
+    }
+
+    // Tuned on synthetic frames in the prototype.
+    static let minSimilarity: Float = 0.70, minMargin: Float = 0.05
+    static let artFrames = 4, chooseFrames = 12, goneFrames = 5
+    static let presentSimilarity: Float = 0.60
+    static let abandonedFrames = 8
+
+    private var attemptStart: Double?
+    private var attemptFrames = 0
+    /// How often each number has been read on the card in view.
+    public private(set) var numbersSeen: [String: Int] = [:]
+    /// A card is in view.
+    public private(set) var present = false
+    /// Nothing decided yet about the card in view.
+    public var undecided: Bool { settled.isEmpty }
+
+    private var streak = 0, tieStreak = 0
+    private var streakCard: String?
+    private var accepted: Card?
+    private var settled: Set<String> = []
+    private var absent = 0
+
+    public init() {}
+
+    /// A number read twice whose set size no indexed set has: the card is from a set that isn't there.
+    public func unknownNumber(setSizes: Set<Int>) -> String? {
+        numbersSeen.first { n in
+            n.value >= 2 && (n.key.split(separator: "/").last.flatMap { Int($0) }).map { !setSizes.contains($0) } == true
+        }?.key
+    }
+
+    /// - Parameters:
+    ///   - numberOnly: `CardIndex.numberOnly`.
+    ///   - now: milliseconds, e.g. `CardRecognizer.now()`.
+    public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], now: Double) -> Event {
+        guard let top = r.candidates.first else { return .none }
+        present = top.similarity >= Self.presentSimilarity || r.confirmed != nil
+        guard present else {
+            absent += 1
+            var event = Event.none
+            if absent >= Self.goneFrames {
+                if attemptFrames >= Self.abandonedFrames { event = .abandoned }
+                restart(); accepted = nil; settled = []
+            }
+            return event
+        }
+        absent = 0
+        let ties = r.candidates.filter { $0.similarity > top.similarity - Self.minMargin }.map(\.card)
+
+        if let card = r.confirmed {
+            if card.id == accepted?.id { restart(); settled.formUnion(ties.map(\.id)); return .none }
+            // A stamped reprint has the same artwork and the same number as the original: only the user can tell.
+            let twins = ties.filter { $0.printed == card.printed }
+            if twins.count > 1 {
+                if twins.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
+                accepted = nil
+                settled = Set(ties.map(\.id))
+                restart()
+                return .choose(twins)
+            }
+            return accept(card, .number, ties, now)
+        }
+        if settled.contains(top.card.id) || (accepted?.printed).map(r.printed.contains) == true {
+            restart()  // still the card we already reported
+            return .none
+        }
+
+        if attemptStart == nil { attemptStart = now }
+        attemptFrames += 1
+        let strong = top.similarity >= Self.minSimilarity
+        if strong && top.card.id != streakCard && !ties.contains(where: { $0.id == streakCard }) {
+            streak = 0; tieStreak = 0; numbersSeen = [:]  // a different card: drop the previous one's numbers
+        }
+        for n in r.printed { numbersSeen[n, default: 0] += 1 }
+
+        let clear = strong && r.margin >= Self.minMargin
+        // Promos and energies without artwork. One misread digit is another valid card and there is no picture
+        // to catch it, so: same reading three times, no close rival reading, and no artwork that clearly matches.
+        let reads = numbersSeen.sorted { $0.value > $1.value }
+        if !clear, let best = reads.first, best.value >= 3, reads.count < 2 || best.value >= 3 * reads[1].value,
+           let card = numberOnly[best.key] {
+            return accept(card, .numberOnly, ties, now)
+        }
+        streak = clear ? (top.card.id == streakCard ? streak + 1 : 1) : 0
+        tieStreak = strong && !clear ? tieStreak + 1 : 0
+        if strong { streakCard = top.card.id }
+        // The same number was read twice and it is not this card's: don't trust the artwork alone.
+        // A promo code counts at once: promos often reuse the artwork of a normal card.
+        let code = top.card.printed?.split(separator: " ").first
+        let contradicted = top.card.printed != nil && numbersSeen.contains { n in
+            n.value >= 2 || (!n.key.contains("/") && n.key.split(separator: " ").first != code)
+        }
+        guard !contradicted else { return .none }
+        if streak >= Self.artFrames { return accept(top.card, .artwork, ties, now) }
+        if tieStreak >= Self.chooseFrames {
+            settled = Set(ties.map(\.id))
+            restart()
+            return .choose(Array(ties.prefix(6)))
+        }
+        return .none
+    }
+
+    /// The user picked one of the offered cards.
+    public mutating func picked(_ card: Card) {
+        accepted = card
+        settled.insert(card.id)
+    }
+
+    private mutating func accept(_ card: Card, _ how: Match, _ ties: [Card], _ now: Double) -> Event {
+        accepted = card
+        settled = Set(ties.map(\.id)).union([card.id])
+        lastAttempt = (now - (attemptStart ?? now), max(attemptFrames, 1))
+        restart()
+        return .accept(card, how: how)
+    }
+
+    /// Duration and frame count of the attempt that led to the latest accept.
+    public private(set) var lastAttempt: (ms: Double, frames: Int) = (0, 1)
+
+    private mutating func restart() {
+        attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]
+    }
+}
