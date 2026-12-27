@@ -1,0 +1,125 @@
+import CardScanner
+import KortopiaKit
+import SwiftUI
+
+struct FoundPanel: View {
+    let model: ScanModel
+    let result: ScanResult
+    @State private var adds = 0
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                CardImageView(result.card).frame(width: 93)
+                VStack(alignment: .leading, spacing: 2) {
+                    title
+                    Text(verbatim: "\(result.card.setName) · \(result.card.displayNumber)")
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                    note
+                    Spacer(minLength: 0)
+                    VersionChips(result: result) { model.select(version: $0) }
+                }
+            }
+            buttons
+        }
+        .padding(14)
+        .sensoryFeedback(.impact, trigger: adds)
+    }
+
+    private var title: some View {
+        HStack(spacing: 4) {
+            Text(result.card.name).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.6)
+            Spacer(minLength: 0)
+            Menu {
+                Button("Wrong card", systemImage: "xmark.circle", role: .destructive) { model.reject() }
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 28).contentShape(.rect)
+            }
+            .accessibilityLabel(Text("More"))
+        }
+    }
+
+    @ViewBuilder private var note: some View {
+        if result.numberOnly {
+            Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
+                .font(.caption).foregroundStyle(.orange).lineLimit(2).minimumScaleFactor(0.8)
+        } else if result.ownedCount > 0 {
+            Text("You have \(result.ownedCount)").font(.footnote.weight(.semibold))
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
+            Button {
+                if model.add() { adds += 1 }
+            } label: {
+                Group {
+                    if !model.portfolio.available {
+                        Label("Portfolio can't be opened", systemImage: "exclamationmark.triangle")
+                    } else if result.addedCount > 0 {
+                        Label("Added (\(result.addedCount))", systemImage: "checkmark")
+                    } else {
+                        Label("Add", systemImage: "plus")
+                    }
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .foregroundStyle(.black)
+            .disabled(!model.portfolio.available)
+            .accessibilityHint(result.addedCount > 0 ? Text("Adds one more") : Text(verbatim: ""))
+
+            if result.addedCount > 0 {
+                Button { model.undo() } label: {
+                    Label("Undo", systemImage: "arrow.uturn.backward").font(.headline)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .controlSize(.large)
+    }
+}
+
+/// The card's versions, each with its price.
+private struct VersionChips: View {
+    let result: ScanResult
+    let select: (String) -> Void
+
+    var body: some View {
+        let names = VersionName.names(result.card.versions)
+        ScrollViewReader { scroll in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    if result.card.versions.isEmpty {
+                        Text(verbatim: PriceText.text(result.prices, version: "")).font(.headline)
+                    }
+                    ForEach(result.card.versions, id: \.self) { version in
+                        chip(version, name: names[version] ?? version).id(version)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: result.version, initial: true) { scroll.scrollTo(result.version) }
+        }
+        .frame(height: 46)
+    }
+
+    private func chip(_ version: String, name: String) -> some View {
+        let selected = version == result.version
+        return Button { select(version) } label: {
+            VStack(spacing: 1) {
+                Text(verbatim: name).font(.caption)
+                Text(verbatim: PriceText.text(result.prices, version: version)).font(.subheadline.bold()).monospacedDigit()
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(height: 46)
+            .foregroundStyle(selected ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+            .background(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}

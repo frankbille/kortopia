@@ -32,19 +32,16 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     let queue = DispatchQueue(label: "recognise", qos: .userInitiated)
 
     private let log: ScanLog?
-    private let deliver: @MainActor @Sendable (ScanUpdate) -> Void
     private let settings = OSAllocatedUnfairLock(initialState: (active: true, area: GuideArea?.none))
 
     // Only touched on `queue`.
+    private var deliver: (@MainActor @Sendable (ScanUpdate) -> Void)?
     private var recognizer: CardRecognizer?
     private var tracker = ScanTracker()
     private var lastSeen: CIImage?
     private var errors = 0
 
-    init(log: ScanLog?, deliver: @escaping @MainActor @Sendable (ScanUpdate) -> Void) {
-        self.log = log
-        self.deliver = deliver
-    }
+    init(log: ScanLog? = nil) { self.log = log }
 
     /// Off while the scanner isn't what the user sees. Takes effect with the next frame.
     var active: Bool {
@@ -57,8 +54,12 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         set { settings.withLock { $0.area = newValue } }
     }
 
-    func load(cardData: URL, done: @escaping @Sendable () -> Void = {}) {
+    /// - Parameters:
+    ///   - deliver: gets the updates, on the main actor.
+    ///   - done: called when the cards are loaded and frames are no longer dropped.
+    func load(cardData: URL, deliver: @escaping @MainActor @Sendable (ScanUpdate) -> Void, done: @escaping @Sendable () -> Void = {}) {
         queue.async { [self] in
+            self.deliver = deliver
             do {
                 let recognizer = CardRecognizer(index: try CardIndex(directory: cardData))
                 recognizer.warmUp()
@@ -114,6 +115,6 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
 
     private func send(_ update: ScanUpdate) {
         // In order, which tasks don't promise.
-        DispatchQueue.main.async { [deliver] in MainActor.assumeIsolated { deliver(update) } }
+        DispatchQueue.main.async { [deliver] in MainActor.assumeIsolated { deliver?(update) } }
     }
 }
