@@ -32,8 +32,9 @@ struct CardDataTests {
     }
 
     @Test func printsAreNormalised() {
-        let bad = stride(from: 0, to: index.values.count, by: index.dim).filter { start in
-            let norm = sqrt(vDSP.sumOfSquares(index.values[start..<start + index.dim]))
+        let values = index.values  // converted anew each time it is asked for
+        let bad = stride(from: 0, to: values.count, by: index.dim).filter { start in
+            let norm = sqrt(vDSP.sumOfSquares(values[start..<start + index.dim]))
             return !(abs(norm - 1) < 0.005)  // also true for NaN
         }
         #expect(bad == [])
