@@ -193,3 +193,50 @@ struct ShowsOther {
         #expect(run.tracker.showsOther)
     }
 }
+
+struct CardsWithTheSameArtwork {
+    private let reprint = card("r", printed: "1/130")
+
+    private func shared(read: [String] = []) -> FrameResult {
+        var r = frame([(a, 0.9), (b, 0.6)], read: read)
+        r.sharing = [reprint]
+        r.confirmed = CardRecognizer.confirm(r)
+        return r
+    }
+
+    @Test func artworkAloneAsksWhich() {
+        var run = Run()
+        let events = run.feed(shared(), times: 30)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([a, reprint])])
+    }
+
+    @Test func theNumberDecidesAlsoForACardThatIsNotAmongTheMatches() {
+        var run = Run()
+        #expect(run.events(shared(read: ["1/130"])) == [.accept(reprint, how: .number)])
+        #expect(run.events(shared(), times: 20) == [])
+    }
+
+    @Test func sameArtworkAndNumberAsksEvenWhenOneIsBehind() {
+        let stamped = card("s", printed: "1/198")
+        var r = frame([(a, 0.9), (stamped, 0.8)], read: ["1/198"])
+        r.sharing = [stamped]
+        var run = Run()
+        #expect(run.events(r) == [.choose([a, stamped])])
+    }
+
+    @Test func aCardThatOneWithoutAPictureRepeatsIsNeverAcceptedByArtwork() {
+        let original = Card(id: "en/o", name: "o", number: "1", setID: "s", setName: "Set", official: 198, refs: ["o"],
+                            printed: "4/198", reprinted: true)
+        var run = Run()
+        #expect(run.events(frame([(original, 0.9), (b, 0.6)]), times: 30).first == .choose([original]))
+        run = Run()
+        #expect(run.events(frame([(original, 0.9), (b, 0.6)], read: ["4/198"])) == [.accept(original, how: .number)])
+    }
+
+    @Test func aNumberSpeaksAgainstACardWhoseOwnCannotBeRead() {
+        let bare = card("bare")
+        var run = Run()
+        #expect(run.events(frame([(bare, 0.9), (b, 0.6)], read: ["5/102"]), times: 10) == [])
+    }
+}

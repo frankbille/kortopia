@@ -43,6 +43,11 @@ public final class CardRecognizer: Sendable {
 
     /// - Parameter guide: where the card is expected, in frame pixels from the bottom-left.
     public func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true) throws -> FrameResult {
+        try recognize(frame: frame, guide: guide, readNumber: readNumber, without: [])
+    }
+
+    /// - Parameter without: card ids to leave out, to see what happens to a card that isn't in the data.
+    package func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true, without: Set<String>) throws -> FrameResult {
         guard let index else { return FrameResult() }
         var result = FrameResult()
         let guide = guide ?? CardGeometry.guide(in: frame.extent.size)
@@ -56,7 +61,7 @@ public final class CardRecognizer: Sendable {
         var best = crops[0]
         for (i, crop) in crops.enumerated() {
             let p = try fingerprints(crop)
-            let found = index.search(art: p.art, full: p.full)
+            let found = index.search(art: p.art, full: p.full).filter { !without.contains($0.card.id) }
             if i == 0 || found.first?.similarity ?? -1 > result.candidates.first?.similarity ?? -1 {
                 result.candidates = found
                 result.usedEdges = i > 0
@@ -80,9 +85,10 @@ public final class CardRecognizer: Sendable {
 
             t = Self.now()
             if let top = result.candidates.first, top.similarity >= ScanTracker.presentSimilarity || result.confirmed != nil {
-                result.sharing = index.sharingArtwork(top.card)
+                func sharing(_ card: Card) -> [Card] { index.sharingArtwork(card).filter { !without.contains($0.id) } }
+                result.sharing = sharing(top.card)
                 if result.confirmed == nil { result.confirmed = Self.confirm(result) }
-                if let card = result.confirmed, card.id != top.card.id { result.sharing = index.sharingArtwork(card) }
+                if let card = result.confirmed, card.id != top.card.id { result.sharing = sharing(card) }
             }
             result.artMs += Self.now() - t
         }

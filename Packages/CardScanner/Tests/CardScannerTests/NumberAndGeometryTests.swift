@@ -23,6 +23,25 @@ struct NumberParsing {
         #expect(CardNumberParser.numbers(in: [line("SVE EN 002")]) == ["SVE 2"])
     }
 
+    @Test(arguments: [
+        ("4/102 *", "4/102"), ("1/17", "1/17"), ("9/9", "9/9"), ("60a/122", "60a/122"), ("050b / 147", "50b/147"),
+        ("TG01/TG30", "TG1/TG30"), ("GG05/GG70", "GG5/GG70"), ("SV1/SV94", "SV1/SV94"), ("SV001 / SV122", "SV1/SV122"),
+        ("RC1/RC25", "RC1/RC25"), ("H1/H32", "H1/H32"), ("SL1 *", "SL1"), ("SH4", "SH4"), ("AR1", "AR1"), ("RT6", "RT6"),
+        ("SWSH001", "SWSH 1"), ("SM01", "SM 1"), ("SM 30a", "SM 30a"), ("XY124", "XY 124"), ("BW01", "BW 1"),
+        ("HGSS10", "HGSS 10"), ("DP01", "DP 1"),
+    ])
+    func otherFormats(text: String, number: String) {
+        #expect(CardNumberParser.numbers(in: [line(text)]) == [number])
+    }
+
+    @Test(arguments: [
+        "1234/198", "A4/102", "4/1020", "1.5/102", "TG01/GG30", "ASH4", "SH4/102", "DPBP#522", "SM1", "XY12345", "Lv. 44 #146",
+        "©2011 Pokémon",
+    ])
+    func notANumber(text: String) {
+        #expect(CardNumberParser.numbers(in: [line(text)]) == [])
+    }
+
     @Test func onlyANumberToTheRightOnTheSameLine() {
         #expect(CardNumberParser.numbers(in: [line("SVP EN", x: 0.4), line("001", x: 0.05)]) == [])
         #expect(CardNumberParser.numbers(in: [line("SVP EN"), line("001", x: 0.3, y: 0.7)]) == [])

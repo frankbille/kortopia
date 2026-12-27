@@ -6,7 +6,7 @@ import Vision
 @testable import CardScanner
 
 /// A made-up card: coloured shapes as artwork and a printed number where real cards have it.
-private func drawCard(_ seed: Int, number: String) -> CGImage {
+private func drawCard(_ seed: Int, number: String, onRight: Bool = false) -> CGImage {
     let w = 720, h = 1006
     let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -24,12 +24,12 @@ private func drawCard(_ seed: Int, number: String) -> CGImage {
         if (i + seed) % 2 == 0 { ctx.fillEllipse(in: r) } else { ctx.fill(r) }
     }
     ctx.setFillColor(CGColor(gray: 1, alpha: 1))
-    ctx.fill(CGRect(x: 20, y: 20, width: 340, height: 60))
+    ctx.fill(CGRect(x: onRight ? 360 : 20, y: 20, width: 340, height: 60))
     let text = NSAttributedString(string: number, attributes: [
         NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica-Bold" as CFString, 34, nil),
         NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1),
     ])
-    ctx.textPosition = CGPoint(x: 40, y: 38)
+    ctx.textPosition = CGPoint(x: onRight ? 500 : 40, y: 38)
     CTLineDraw(CTLineCreateWithAttributedString(text), ctx)
     return ctx.makeImage()!
 }
@@ -37,14 +37,17 @@ private func drawCard(_ seed: Int, number: String) -> CGImage {
 private let featurePrintAvailable = (try? CardRecognizer().fingerprints(drawCard(0, number: "001/099"))) != nil
 
 struct EndToEnd {
-    @Test(.enabled(if: featurePrintAvailable, "Vision's feature print is unavailable on this machine"))
-    func recognisesADrawnCardInAFrame() throws {
+    /// The number in either corner, and the corner that is read first being the right or the wrong one.
+    @Test(.enabled(if: featurePrintAvailable, "Vision's feature print is unavailable on this machine"),
+          arguments: [(false, false), (true, true), (true, false), (false, true)])
+    func recognisesADrawnCardInAFrame(printedRight: Bool, expectedRight: Bool) throws {
         let maker = CardRecognizer()
         var cards: [Card] = [], values: [Float] = [], images: [CGImage] = []
         for i in 1...4 {
-            let image = drawCard(i, number: "00\(i)/099")
+            let image = drawCard(i, number: "00\(i)/099", onRight: printedRight)
             let p = try maker.fingerprints(image)
-            cards.append(card("\(i)", printed: "\(i)/99"))
+            cards.append(Card(id: "en/\(i)", name: "\(i)", number: "\(i)", setID: "s", setName: "Set", official: 99,
+                              refs: ["\(i)"], printed: "\(i)/99", numberOnRight: expectedRight))
             values += p.art + p.full
             images.append(image)
         }
@@ -61,6 +64,7 @@ struct EndToEnd {
         recognizer.warmUp()
         let result = try recognizer.recognize(frame: frame)
         #expect(result.candidates.first?.card == cards[2])
+        #expect(result.confirmed == cards[2])
 
         var tracker = ScanTracker(), accepted: Card?
         for _ in 0..<ScanTracker.artFrames {

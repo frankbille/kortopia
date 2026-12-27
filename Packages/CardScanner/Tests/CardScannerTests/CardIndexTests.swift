@@ -41,6 +41,7 @@ struct IndexFiles {
         #expect(index.cards.map(\.id) == ["en/zz-1", "en/aa-1", "en/aa-2"])  // oldest set first
         let c = try #require(index.card(id: "en/aa-1"))
         #expect(c == new.card(new.cards[0]))
+        #expect(!c.numberOnRight && index.cards[0].numberOnRight == false)
         #expect(c.language == "en" && c.setID == "aa" && c.setName == "New" && c.displayNumber == "001/198")
         #expect(index.cards[0].displayNumber == "#001")
         #expect(index.numberOnly == ["SVP 2": index.cards[2]])
@@ -106,5 +107,48 @@ struct SearchOrder {
         let cards = (0..<40).map { card("\($0)") }
         let index = try CardIndex(cards: cards, values: cards.flatMap { _ in unit(0) + unit(0) }, dim: dim)
         #expect(index.search(art: unit(0), full: unit(0)).map(\.card) == Array(cards.prefix(25)))
+    }
+}
+
+struct SharedArtwork {
+    @Test func cardsWithAlikeArtworkWhateverTheRestLooksLike() throws {
+        // a, b: the same artwork on different cards; c: the same card around another artwork.
+        let cards = [card("a"), card("b"), card("c")]
+        let values = unit(0) + unit(1) + unit(0) + unit(2) + unit(3) + unit(1)
+        let index = try CardIndex(cards: cards, values: values, dim: dim)
+        #expect(index.sharingArtwork(cards[0]) == [cards[1]])
+        #expect(index.sharingArtwork(cards[0]) == [cards[1]])  // remembered
+        #expect(index.sharingArtwork(cards[2]) == [])
+    }
+
+    @Test func manyCardsAreSearchedInPieces() throws {
+        let cards = (0..<700).map { card("\($0)") }
+        let index = try CardIndex(cards: cards, values: cards.indices.flatMap { unit($0 == 600 ? 1 : 0) + unit($0 == 600 ? 1 : 0) }, dim: dim)
+        #expect(index.search(art: unit(1), full: unit(1)).first?.card == cards[600])
+        #expect(index.values.count == 700 * dim * 2)
+    }
+}
+
+struct AmbiguousNumbers {
+    @Test func aNumberThatTwoCardsPrintIsNeverEnough() throws {
+        let cards = [card("a", printed: "SH1", refs: []), card("b", printed: "SH1", refs: []),
+                     card("c", printed: "SH2", refs: []), card("d", printed: "SH2"), card("e", printed: "SH3", refs: [])]
+        let index = try CardIndex(cards: cards, values: unit(0) + unit(0), dim: dim)
+        #expect(index.numberOnly == ["SH3": cards[4]])
+    }
+}
+
+struct OlderCards {
+    @Test func numberBottomRightBefore2017AndReprintsAreMarked() throws {
+        var marked = entry("o-1", refs: ["o-1"])
+        marked.reprinted = true
+        let set = CardSet(id: "o", name: "Old", releaseDate: "2016-11-02", language: "en", official: 25,
+                          cards: [marked, entry("o-2", refs: ["o-2"])])
+        #expect(set.cards.map(set.card).map(\.numberOnRight) == [true, true])
+        #expect(set.cards.map(set.card).map(\.reprinted) == [true, false])
+        #expect(!String(decoding: try CardSet(id: "o", name: "O", releaseDate: "", language: "en", official: 0,
+                                              cards: [entry("o-2", refs: [])]).encoded(), as: UTF8.self).contains("reprinted"))
+        let letters = Card(id: "en/x", name: "x", number: "TG01", setID: "s", setName: "s", official: 30, refs: [], printed: "TG1/TG30")
+        #expect(letters.displayNumber == "#TG01")
     }
 }

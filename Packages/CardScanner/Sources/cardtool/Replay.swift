@@ -42,20 +42,49 @@ func photos(_ dir: URL, verbose: Bool) throws {
     print("real photos \(n): art top-1 \(top1), decided right \(accepted.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }), wrong \(wrong), undecided \(open)")
 }
 
+/// The series a set belongs to, for the summary of `scan`.
+func series(_ set: String) -> String {
+    if set.first?.isNumber == true { return set.hasPrefix("30th") ? "me" : "mc" }
+    let special = ["det1": "sm", "cel25": "swsh", "cel25cc": "swsh", "fut2020": "swsh", "g1": "xy", "dc1": "xy", "dv1": "bw",
+                   "ru1": "pl", "np": "pop", "bog": "ecard", "si1": "neo", "mfb": "mc", "miscp": "misc", "col1": "col"]
+    if let s = special[set] { return s }
+    return ["swsh", "sv", "sm", "me", "xy", "bw", "hgss", "pl", "dp", "tk", "pop", "ecard", "ex", "lc", "neo", "gym", "base"]
+        .first { set.hasPrefix($0) } ?? "misc"
+}
+
+struct Tally {
+    var scans = 0, right = 0, wrong = 0, asked = 0, askedWrong = 0, undecided = 0
+}
+
 /// Whole simulated scans, frame by frame, through the app's decision logic. A prefix picks cards, e.g. "svp".
-func scan(_ n: Int, prefix: String, noArt: Bool) throws {
+func scan(_ n: Int, prefix: String, noArt: Bool, each: Bool, unknown: Bool) throws {
     let index = try loadIndex(), recognizer = CardRecognizer(index: index), ci = CIContext()
     var g = RNG(s: 42)
-    let picked = index.cards.filter { !$0.refs.isEmpty }.shuffled(using: &g)
-        .filter { $0.id.hasPrefix(prefix) || $0.id.dropFirst($0.language.count + 1).hasPrefix(prefix) }.prefix(n)
-    var right: [String: Int] = [:], wrong = 0, offered = 0, offeredWrong = 0, undecided = 0, frames: [Int] = []
-    var edges: [Double] = [], art: [Double] = [], number: [Double] = [], total: [Double] = []
+    var picked = index.cards.filter { !$0.refs.isEmpty }.shuffled(using: &g)
+        .filter { $0.id.hasPrefix(prefix) || $0.id.dropFirst($0.language.count + 1).hasPrefix(prefix) }
+    if each {
+        picked = Dictionary(grouping: picked) { series($0.setID) }.sorted { $0.key < $1.key }.flatMap { $0.value.prefix(n) }
+    } else {
+        picked = Array(picked.prefix(n))
+    }
+    var tallies: [String: Tally] = [:], how: [String: Int] = [:], frames: [Int] = []
+    var edges: [Double] = [], art: [Double] = [], number: [Double] = [], total: [Double] = [], newer: [Double] = []
     scans: for (i, card) in picked.enumerated() {
-        var tracker = ScanTracker()
+        var tracker = ScanTracker(), tally = Tally(scans: 1)
+        defer {
+            let s = series(card.setID), t = tallies[s] ?? Tally()
+            tallies[s] = Tally(scans: t.scans + 1, right: t.right + tally.right, wrong: t.wrong + tally.wrong, asked: t.asked + tally.asked,
+                               askedWrong: t.askedWrong + tally.askedWrong, undecided: t.undecided + tally.undecided)
+        }
+        // A card that isn't in the data, and neither is any card with the same artwork.
+        let left: Set<String> = unknown ? Set([card.id] + index.sharingArtwork(card).map(\.id)) : []
+        let numberOnlyCards = index.numberOnly.filter { !left.contains($0.value.id) }
         for f in 0..<20 {
             let s = try syntheticFrame(card.refs[0], seed: UInt64(5000 + i), shake: UInt64(f))
-            var r = try recognizer.recognize(frame: CIImage(cgImage: ci.createCGImage(s, from: s.extent)!)), numberOnly = index.numberOnly
+            var r = try recognizer.recognize(frame: CIImage(cgImage: ci.createCGImage(s, from: s.extent)!), without: left)
+            var numberOnly = numberOnlyCards
             edges.append(r.edgesMs); art.append(r.artMs); number.append(r.numberMs); total.append(r.totalMs)
+            if series(card.setID) == "sv" { newer.append(r.totalMs) }
             if noArt, let printed = card.printed {  // pretend there was no image of this card
                 r.candidates.removeAll { $0.card.id == card.id }
                 r.confirmed = r.confirmed?.id == card.id ? nil : r.confirmed
@@ -63,19 +92,40 @@ func scan(_ n: Int, prefix: String, noArt: Bool) throws {
             }
             switch tracker.feed(r, numberOnly: numberOnly, now: 0) {
             case .none, .abandoned: continue
-            case .accept(let c, let how):
+            case .accept(let c, let match):
                 frames.append(f + 1)
-                if c.id == card.id { right[how.rawValue, default: 0] += 1 } else { wrong += 1; print("  WRONG \(card.id) \(card.name) -> \(c.id) \(c.name) (\(how)) sim \(r.candidates[0].similarity) margin \(r.margin)") }
+                if c.id == card.id && !unknown {
+                    tally.right = 1
+                    how[match.rawValue, default: 0] += 1
+                } else {
+                    tally.wrong = 1
+                    print("  WRONG \(card.id) \(card.name) -> \(c.id) \(c.name) (\(match)) sim \(r.candidates[0].similarity) margin \(r.margin) read \(r.printed)")
+                }
             case .choose(let c):
-                if c.contains(where: { $0.id == card.id }) { offered += 1 } else { offeredWrong += 1; print("  OFFERED WITHOUT RIGHT CARD \(card.id) \(card.name) -> \(c.map(\.id))") }
+                if unknown || c.contains(where: { $0.id == card.id }) {
+                    tally.asked = 1
+                } else {
+                    tally.askedWrong = 1
+                    print("  OFFERED WITHOUT RIGHT CARD \(card.id) \(card.name) -> \(c.map(\.id))")
+                }
             }
             continue scans
         }
-        undecided += 1
-        print("  undecided \(card.id) \(card.name)")
+        tally.undecided = 1
+        if !unknown { print("  undecided \(card.id) \(card.name)") }
     }
-    print("scans \(picked.count): right \(right.values.reduce(0, +)) \(right), wrong \(wrong), asked which \(offered), asked without the right card \(offeredWrong), undecided \(undecided); median frames \(frames.isEmpty ? 0 : frames.sorted()[frames.count / 2])")
-    print("median ms: edges \(median(edges)), artwork and search \(median(art)), number \(median(number)), total \(median(total))")
+    func line(_ t: Tally) -> String {
+        unknown ? "scans \(t.scans): wrong accepts \(t.wrong), asked \(t.asked), undecided \(t.undecided)"
+            : "scans \(t.scans): right \(t.right), wrong \(t.wrong), asked which \(t.asked), asked without the right card \(t.askedWrong), undecided \(t.undecided)"
+    }
+    var sum = Tally()
+    for (name, t) in tallies.sorted(by: { $0.key < $1.key }) {
+        print("  \(name.padding(toLength: 6, withPad: " ", startingAt: 0)) \(line(t))")
+        sum = Tally(scans: sum.scans + t.scans, right: sum.right + t.right, wrong: sum.wrong + t.wrong, asked: sum.asked + t.asked,
+                    askedWrong: sum.askedWrong + t.askedWrong, undecided: sum.undecided + t.undecided)
+    }
+    print("all    \(line(sum)); \(how); median frames \(frames.isEmpty ? 0 : frames.sorted()[frames.count / 2])")
+    print("median ms: edges \(median(edges)), artwork and search \(median(art)), number \(median(number)), total \(median(total)), total of sv \(median(newer))")
 }
 
 /// Index load and search time.
