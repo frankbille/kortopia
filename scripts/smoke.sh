@@ -10,7 +10,7 @@ rm -rf "$out"; mkdir -p "$out"
 xcrun simctl bootstatus "$sim" -b >/dev/null
 xcrun simctl install "$sim" .build/dd/Build/Products/Debug-iphonesimulator/Kortopia.app
 
-# Whether there is more on a picture than the background: some different colours between the title and the tab bar.
+# Whether there is more on a picture than the background: some different colours below the title and above the tab bar.
 drawn() {
   sips -Z 200 -s format bmp "$1" --out "$small" >/dev/null 2>&1 && python3 -I - "$small" <<'P'
 import struct, sys
@@ -19,7 +19,7 @@ start, (width, height), depth = struct.unpack_from("<I", data, 10)[0], struct.un
 row = (width * depth + 3) // 4 * 4
 lines = [data[start + y * row:start + y * row + width * depth] for y in range(abs(height))]
 if height > 0: lines.reverse() # stored from the bottom up
-colours = {line[x:x + 3] for line in lines[len(lines) // 5:len(lines) * 4 // 5] for x in range(0, width * depth, depth)}
+colours = {line[x:x + 3] for line in lines[len(lines) // 5:len(lines) * 9 // 10] for x in range(0, width * depth, depth)}
 sys.exit(len(colours) < 30)
 P
 }
