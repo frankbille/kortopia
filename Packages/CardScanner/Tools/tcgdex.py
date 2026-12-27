@@ -39,6 +39,8 @@ CLASSIC_ORIGINALS = {
     "024": ["neo4-106"], "025": ["ex10-108"], "026": ["swsh8-114"],
     "027": ["swsh9-123"], "028": ["swsh1-138"], "029": ["ecard2-149"], "030": ["sv02-203"],
 }
+# Where there are two originals, the reprint keeps the number of the first, except here.
+CLASSIC_NUMBERED_AS = {"021": "bw3-101"}
 API = f"https://api.tcgdex.net/v2/{LANGUAGE}/"
 UA = {"User-Agent": "card-index-builder"}
 SHARED = os.environ.get("KORTOPIA_SHARED") or os.path.expanduser("~/Library/Application Support/Kortopia")
@@ -186,7 +188,8 @@ def main(refresh):
                 elif s["id"] == "30th-c":
                     originals = [get("cards/" + o) for o in CLASSIC_ORIGINALS[c["localId"]]]
                     refs = [(o["id"], o["image"]) for o in originals]
-                    printed = printed_key(originals[0]["set"], originals[0])  # the reprint keeps the original's number
+                    numbered = next((o for o in originals if o["id"] == CLASSIC_NUMBERED_AS.get(c["localId"])), originals[0])
+                    printed = printed_key(numbered["set"], numbered)
                 elif other := sources.pokemontcg(s["id"], c["localId"]):
                     refs = [(c["id"], None)]
                     others.append((c["id"], other))

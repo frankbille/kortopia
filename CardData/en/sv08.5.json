@@ -71,7 +71,7 @@
 {"id":"sv08.5-062","image":"https://assets.tcgdex.net/en/sv/sv08.5/062","name":"Houndour","number":"062","printed":"62/131","refs":["sv08.5-062"],"versions":["normal","reverse","reverse-pokeball","reverse-masterball"]},
 {"id":"sv08.5-063","image":"https://assets.tcgdex.net/en/sv/sv08.5/063","name":"Houndoom","number":"063","printed":"63/131","refs":["sv08.5-063"],"versions":["normal","reverse","reverse-pokeball","reverse-masterball"]},
 {"id":"sv08.5-064","image":"https://assets.tcgdex.net/en/sv/sv08.5/064","name":"Tyranitar ex","number":"064","printed":"64/131","refs":["sv08.5-064"],"versions":["holo","holo-set-logo"]},
-{"id":"sv08.5-065","image":"https://assets.tcgdex.net/en/sv/sv08.5/065","name":"Roaring Moon","number":"065","printed":"65/131","refs":["sv08.5-065"],"versions":["reverse","holo","reverse-pokeball","reverse-masterball"]},
+{"id":"sv08.5-065","image":"https://assets.tcgdex.net/en/sv/sv08.5/065","name":"Roaring Moon","number":"065","printed":"65/131","refs":["sv08.5-065"],"reprinted":true,"versions":["reverse","holo","reverse-pokeball","reverse-masterball"]},
 {"id":"sv08.5-066","image":"https://assets.tcgdex.net/en/sv/sv08.5/066","name":"Bronzor","number":"066","printed":"66/131","refs":["sv08.5-066"],"versions":["normal","reverse","reverse-pokeball","reverse-masterball"]},
 {"id":"sv08.5-067","image":"https://assets.tcgdex.net/en/sv/sv08.5/067","name":"Bronzong","number":"067","printed":"67/131","refs":["sv08.5-067"],"versions":["normal","reverse","reverse-pokeball","reverse-masterball"]},
 {"id":"sv08.5-068","image":"https://assets.tcgdex.net/en/sv/sv08.5/068","name":"Heatran","number":"068","printed":"68/131","refs":["sv08.5-068"],"versions":["normal","reverse","reverse-pokeball","reverse-masterball"]},

@@ -89,7 +89,7 @@
 {"id":"me03-080","image":"https://assets.tcgdex.net/en/me/me03/080","name":"Poké Ball","number":"080","printed":"80/88","refs":["me03-080"],"versions":["normal","reverse"]},
 {"id":"me03-081","image":"https://assets.tcgdex.net/en/me/me03/081","name":"Poké Pad","number":"081","printed":"81/88","refs":["me03-081"],"versions":["normal","reverse"]},
 {"id":"me03-082","image":"https://assets.tcgdex.net/en/me/me03/082","name":"Pokémon Catcher","number":"082","printed":"82/88","refs":["me03-082"],"versions":["normal","reverse"]},
-{"id":"me03-083","image":"https://assets.tcgdex.net/en/me/me03/083","name":"Potion","number":"083","printed":"83/88","refs":["me03-083"],"versions":["normal","reverse"]},
+{"id":"me03-083","image":"https://assets.tcgdex.net/en/me/me03/083","name":"Potion","number":"083","printed":"83/88","refs":["me03-083"],"reprinted":true,"versions":["normal","reverse"]},
 {"id":"me03-084","image":"https://assets.tcgdex.net/en/me/me03/084","name":"Rosa's Encouragement","number":"084","printed":"84/88","refs":["me03-084"],"versions":["normal","reverse","normal-player-rewards-program"]},
 {"id":"me03-085","image":"https://assets.tcgdex.net/en/me/me03/085","name":"Tarragon","number":"085","printed":"85/88","refs":["me03-085"],"versions":["normal","reverse"]},
 {"id":"me03-086","image":"https://assets.tcgdex.net/en/me/me03/086","name":"Growing Grass Energy","number":"086","printed":"86/88","refs":["me03-086"],"versions":["holo","reverse","normal","normal-player-rewards-program","holo-cosmos-player-rewards-program"]},

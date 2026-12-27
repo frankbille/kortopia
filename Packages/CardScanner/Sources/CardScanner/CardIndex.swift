@@ -18,10 +18,15 @@ public final class CardIndex: Sendable {
     /// Pieces of the `.prints` files, few enough rows to convert at a time.
     private let pieces: [(data: Data, first: Int, rows: Int, row: Int)]
     private let byID: [String: Int]
+    /// Names without punctuation and case, to compare.
+    private let names: [String]
+    /// Cards that print the same number and have the same name: reprints.
+    private let namesakes: [String: [Int]]
     private let shared = Mutex<[Int: [Card]]>([:])
 
-    /// Artwork this alike is the same artwork: reprints are above it, different cards below (see docs/ARCHITECTURE.md).
-    static let sameArtwork: Float = 0.90
+    /// Artwork this alike may be the same artwork, so that only the number says which card it is. Less is needed of two
+    /// cards with the same name, which are the likely reprints.
+    static let sameArtwork: Float = 0.90, sameArtworkAndName: Float = 0.80
     private static let pieceRows = 256
 
     /// - Parameter prints: the content of the `.prints` files, their rows in the order of the cards' `refs`.
@@ -50,6 +55,10 @@ public final class CardIndex: Sendable {
         numberOnly = Dictionary(uniqueKeysWithValues: cards.compactMap { c in
             c.refs.isEmpty ? c.printed.flatMap { times[$0] == 1 ? ($0, c) : nil } : nil
         })
+        let names = cards.map { $0.name.lowercased().filter { $0.isLetter || $0.isNumber } }
+        self.names = names
+        namesakes = Dictionary(grouping: cards.indices.filter { cards[$0].printed != nil }) { "\(cards[$0].printed!) \(names[$0])" }
+            .filter { $0.value.count > 1 }
         setSizes = Set(cards.compactMap { $0.printed?.split(separator: "/").last.flatMap { Int($0) } })
     }
 
@@ -152,18 +161,23 @@ public final class CardIndex: Sendable {
         return top.map { Candidate(card: cards[$0.card], similarity: $0.similarity) }
     }
 
-    /// The other cards with the same artwork, such as reprints. Slow the first time for a card, then remembered.
+    /// The other cards that could be taken for this one: the same artwork, or the same name and number. Slow the first time
+    /// for a card, then remembered.
     package func sharingArtwork(_ card: Card) -> [Card] {
         guard let index = byID[card.id] else { return [] }
         if let known = shared.withLock({ $0[index] }) { return known }
         var found: [Int: Float] = [:]
+        for other in cards[index].printed.flatMap({ namesakes["\($0) \(names[index])"] }) ?? [] where other != index {
+            found[other] = 2  // ahead of any similarity
+        }
         for row in rowCard.indices where rowCard[row] == index {
             guard let p = pieces.first(where: { $0.row <= row && row < $0.row + $0.rows }) else { continue }
             var query = [Float](repeating: 0, count: dim * 2)  // zeros for the whole card: only the artwork counts
             query.withUnsafeMutableBufferPointer {
                 Prints.floats(p.data, from: (p.first + row - p.row) * dim * 2, count: dim, into: $0.baseAddress!)
             }
-            for (r, score) in scores(query).enumerated() where score >= Self.sameArtwork && rowCard[r] != index {
+            for (r, score) in scores(query).enumerated() where score >= Self.sameArtworkAndName && rowCard[r] != index
+                && (score >= Self.sameArtwork || names[rowCard[r]] == names[index]) {
                 found[rowCard[r]] = max(found[rowCard[r]] ?? 0, score)
             }
         }

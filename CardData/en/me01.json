@@ -136,7 +136,7 @@
 {"id":"me01-127","image":"https://assets.tcgdex.net/en/me/me01/127","name":"Risky Ruins","number":"127","printed":"127/132","refs":["me01-127"],"versions":["normal","reverse","normal-player-rewards-program"]},
 {"id":"me01-128","image":"https://assets.tcgdex.net/en/me/me01/128","name":"Strange Timepiece","number":"128","printed":"128/132","refs":["me01-128"],"versions":["normal","reverse","normal-player-rewards-program"]},
 {"id":"me01-129","image":"https://assets.tcgdex.net/en/me/me01/129","name":"Surfing Beach","number":"129","printed":"129/132","refs":["me01-129"],"versions":["normal","reverse","normal-player-rewards-program"]},
-{"id":"me01-130","image":"https://assets.tcgdex.net/en/me/me01/130","name":"Switch","number":"130","printed":"130/132","refs":["me01-130"],"versions":["normal","reverse"]},
+{"id":"me01-130","image":"https://assets.tcgdex.net/en/me/me01/130","name":"Switch","number":"130","printed":"130/132","refs":["me01-130"],"reprinted":true,"versions":["normal","reverse"]},
 {"id":"me01-131","image":"https://assets.tcgdex.net/en/me/me01/131","name":"Ultra Ball","number":"131","printed":"131/132","refs":["me01-131"],"versions":["normal","reverse"]},
 {"id":"me01-132","image":"https://assets.tcgdex.net/en/me/me01/132","name":"Wally's Compassion","number":"132","printed":"132/132","refs":["me01-132"],"versions":["normal","reverse","holo-cosmos-player-rewards-program","holo-cosmos-ultra-ball-league"]},
 {"id":"me01-133","image":"https://assets.tcgdex.net/en/me/me01/133","name":"Bulbasaur","number":"133","printed":"133/132","refs":["me01-133"],"versions":["holo","holo-set-logo"]},

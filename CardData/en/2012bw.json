@@ -1,0 +1,23 @@
+{
+"id": "2012bw",
+"name": "McDonald's Collection 2012",
+"releaseDate": "2012-06-15",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"2012bw-1","name":"Servine","number":"1","printed":"1/12","refs":["2012bw-1"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-2","name":"Pansage","number":"2","printed":"2/12","refs":["2012bw-2"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-3","name":"Dwebble","number":"3","printed":"3/12","refs":["2012bw-3"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-4","name":"Pignite","number":"4","printed":"4/12","refs":["2012bw-4"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-5","name":"Dewott","number":"5","printed":"5/12","refs":["2012bw-5"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-6","name":"Emolga","number":"6","printed":"6/12","refs":["2012bw-6"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-7","name":"Woobat","number":"7","printed":"7/12","refs":["2012bw-7"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-8","name":"Drilbur","number":"8","printed":"8/12","refs":["2012bw-8"],"reprinted":true,"versions":["holo-mcdonalds"]},
+{"id":"2012bw-9","name":"Purrloin","number":"9","printed":"9/12","refs":["2012bw-9"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-10","name":"Scraggy","number":"10","printed":"10/12","refs":["2012bw-10"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-11","name":"Klang","number":"11","printed":"11/12","refs":["2012bw-11"],"versions":["holo-mcdonalds"]},
+{"id":"2012bw-12","name":"Axew","number":"12","printed":"12/12","refs":["2012bw-12"],"versions":["holo-mcdonalds"]}
+]
+}

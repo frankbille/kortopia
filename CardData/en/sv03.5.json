@@ -31,7 +31,7 @@
 {"id":"sv03.5-022","image":"https://assets.tcgdex.net/en/sv/sv03.5/022","name":"Fearow","number":"022","printed":"22/165","refs":["sv03.5-022"],"versions":["normal","reverse"]},
 {"id":"sv03.5-023","image":"https://assets.tcgdex.net/en/sv/sv03.5/023","name":"Ekans","number":"023","printed":"23/165","refs":["sv03.5-023"],"versions":["normal","reverse"]},
 {"id":"sv03.5-024","image":"https://assets.tcgdex.net/en/sv/sv03.5/024","name":"Arbok ex","number":"024","printed":"24/165","refs":["sv03.5-024"],"versions":["holo"]},
-{"id":"sv03.5-025","image":"https://assets.tcgdex.net/en/sv/sv03.5/025","name":"Pikachu","number":"025","printed":"25/165","refs":["sv03.5-025"],"versions":["normal","reverse","normal-pokemon-together","normal-snowflake","reverse-cosmos"]},
+{"id":"sv03.5-025","image":"https://assets.tcgdex.net/en/sv/sv03.5/025","name":"Pikachu","number":"025","printed":"25/165","refs":["sv03.5-025"],"reprinted":true,"versions":["normal","reverse","normal-pokemon-together","normal-snowflake","reverse-cosmos"]},
 {"id":"sv03.5-026","image":"https://assets.tcgdex.net/en/sv/sv03.5/026","name":"Raichu","number":"026","printed":"26/165","refs":["sv03.5-026"],"versions":["holo","reverse","holo-cosmos"]},
 {"id":"sv03.5-027","image":"https://assets.tcgdex.net/en/sv/sv03.5/027","name":"Sandshrew","number":"027","printed":"27/165","refs":["sv03.5-027"],"versions":["normal","reverse"]},
 {"id":"sv03.5-028","image":"https://assets.tcgdex.net/en/sv/sv03.5/028","name":"Sandslash","number":"028","printed":"28/165","refs":["sv03.5-028"],"versions":["normal","reverse"]},
@@ -211,7 +211,7 @@
 {"id":"sv03.5-203","image":"https://assets.tcgdex.net/en/sv/sv03.5/203","name":"Erika's Invitation","number":"203","printed":"203/165","refs":["sv03.5-203"],"versions":["holo"]},
 {"id":"sv03.5-204","image":"https://assets.tcgdex.net/en/sv/sv03.5/204","name":"Giovanni's Charisma","number":"204","printed":"204/165","refs":["sv03.5-204"],"versions":["holo"]},
 {"id":"sv03.5-205","image":"https://assets.tcgdex.net/en/sv/sv03.5/205","name":"Mew ex","number":"205","printed":"205/165","refs":["sv03.5-205"],"versions":["holo","holo-gold","metal-gold"]},
-{"id":"sv03.5-206","image":"https://assets.tcgdex.net/en/sv/sv03.5/206","name":"Switch","number":"206","printed":"206/165","refs":["sv03.5-206"],"versions":["holo","holo-gold"]},
+{"id":"sv03.5-206","image":"https://assets.tcgdex.net/en/sv/sv03.5/206","name":"Switch","number":"206","printed":"206/165","refs":["sv03.5-206"],"reprinted":true,"versions":["holo","holo-gold"]},
 {"id":"sv03.5-207","image":"https://assets.tcgdex.net/en/sv/sv03.5/207","name":"Basic Psychic Energy","number":"207","printed":"207/165","refs":["sv03.5-207"],"versions":["holo","holo-gold"]}
 ]
 }

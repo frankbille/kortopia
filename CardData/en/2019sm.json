@@ -1,0 +1,23 @@
+{
+"id": "2019sm",
+"name": "McDonald's Collection 2019",
+"releaseDate": "2019-10-15",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"2019sm-1","name":"Caterpie","number":"1","printed":"1/12","refs":["2019sm-1"],"versions":["holo"]},
+{"id":"2019sm-2","name":"Alolan Exeggutor","number":"2","printed":"2/12","refs":["2019sm-2"],"versions":["holo"]},
+{"id":"2019sm-3","name":"Magmar","number":"3","printed":"3/12","refs":["2019sm-3"],"versions":["holo"]},
+{"id":"2019sm-4","name":"Alolan Sandshrew","number":"4","printed":"4/12","refs":["2019sm-4"],"versions":["holo"]},
+{"id":"2019sm-5","name":"Lapras","number":"5","printed":"5/12","refs":["2019sm-5"],"versions":["holo"]},
+{"id":"2019sm-6","name":"Pikachu","number":"6","printed":"6/12","refs":["2019sm-6"],"versions":["holo"]},
+{"id":"2019sm-7","name":"Gastly","number":"7","printed":"7/12","refs":["2019sm-7"],"versions":["holo"]},
+{"id":"2019sm-8","name":"Mankey","number":"8","printed":"8/12","refs":["2019sm-8"],"versions":["holo"]},
+{"id":"2019sm-9","name":"Onix","number":"9","printed":"9/12","refs":["2019sm-9"],"versions":["holo"]},
+{"id":"2019sm-10","name":"Alolan Meowth","number":"10","printed":"10/12","refs":["2019sm-10"],"versions":["holo"]},
+{"id":"2019sm-11","name":"Alolan Dugtrio","number":"11","printed":"11/12","refs":["2019sm-11"],"versions":["holo"]},
+{"id":"2019sm-12","name":"Eevee","number":"12","printed":"12/12","refs":["2019sm-12"],"versions":["holo"]}
+]
+}

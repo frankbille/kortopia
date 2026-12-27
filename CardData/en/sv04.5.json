@@ -24,7 +24,7 @@
 {"id":"sv04.5-015","image":"https://assets.tcgdex.net/en/sv/sv04.5/015","name":"Armarouge","number":"015","printed":"15/91","refs":["sv04.5-015"],"versions":["holo","reverse"]},
 {"id":"sv04.5-016","image":"https://assets.tcgdex.net/en/sv/sv04.5/016","name":"Lapras","number":"016","printed":"16/91","refs":["sv04.5-016"],"versions":["normal","reverse"]},
 {"id":"sv04.5-017","image":"https://assets.tcgdex.net/en/sv/sv04.5/017","name":"Frigibax","number":"017","printed":"17/91","refs":["sv04.5-017"],"versions":["normal","reverse"]},
-{"id":"sv04.5-018","image":"https://assets.tcgdex.net/en/sv/sv04.5/018","name":"Pikachu","number":"018","printed":"18/91","refs":["sv04.5-018"],"versions":["normal","reverse","reverse-cosmos"]},
+{"id":"sv04.5-018","image":"https://assets.tcgdex.net/en/sv/sv04.5/018","name":"Pikachu","number":"018","printed":"18/91","refs":["sv04.5-018"],"reprinted":true,"versions":["normal","reverse","reverse-cosmos"]},
 {"id":"sv04.5-019","image":"https://assets.tcgdex.net/en/sv/sv04.5/019","name":"Raichu","number":"019","printed":"19/91","refs":["sv04.5-019"],"versions":["holo","reverse"]},
 {"id":"sv04.5-020","image":"https://assets.tcgdex.net/en/sv/sv04.5/020","name":"Chinchou","number":"020","printed":"20/91","refs":["sv04.5-020"],"versions":["normal","reverse"]},
 {"id":"sv04.5-021","image":"https://assets.tcgdex.net/en/sv/sv04.5/021","name":"Lanturn","number":"021","printed":"21/91","refs":["sv04.5-021"],"versions":["normal","reverse"]},

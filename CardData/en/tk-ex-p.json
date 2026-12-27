@@ -1,0 +1,23 @@
+{
+"id": "tk-ex-p",
+"name": "EX trainer Kit 2 (Plusle)",
+"releaseDate": "2006-03-01",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"tk-ex-p-1","name":"Beldum","number":"1","printed":"1/12","refs":["tk-ex-p-1"],"versions":["normal"]},
+{"id":"tk-ex-p-2","name":"Electrike","number":"2","printed":"2/12","refs":["tk-ex-p-2"],"versions":["normal"]},
+{"id":"tk-ex-p-3","name":"Grumpig","number":"3","printed":"3/12","refs":["tk-ex-p-3"],"versions":["normal"]},
+{"id":"tk-ex-p-4","name":"Meowth","number":"4","printed":"4/12","refs":["tk-ex-p-4"],"versions":["normal"]},
+{"id":"tk-ex-p-5","name":"Metang","number":"5","printed":"5/12","refs":["tk-ex-p-5"],"versions":["normal"]},
+{"id":"tk-ex-p-6","name":"Plusle","number":"6","printed":"6/12","refs":["tk-ex-p-6"],"versions":["holo"]},
+{"id":"tk-ex-p-7","name":"Spoink","number":"7","printed":"7/12","refs":["tk-ex-p-7"],"versions":["normal"]},
+{"id":"tk-ex-p-8","name":"Energy Search","number":"8","printed":"8/12","refs":["tk-ex-p-8"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-ex-p-9","name":"Potion","number":"9","printed":"9/12","refs":["tk-ex-p-9"],"versions":["normal"]},
+{"id":"tk-ex-p-10","name":"Professor Cozmo's Discovery","number":"10","printed":"10/12","refs":["tk-ex-p-10"],"versions":["normal"]},
+{"id":"tk-ex-p-11","name":"Lightning Energy","number":"11","printed":"11/12","refs":["tk-ex-p-11"],"versions":["normal"]},
+{"id":"tk-ex-p-12","name":"Psychic Energy","number":"12","printed":"12/12","refs":["tk-ex-p-12"],"versions":["normal"]}
+]
+}

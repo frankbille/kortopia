@@ -121,6 +121,18 @@ struct SharedArtwork {
         #expect(index.sharingArtwork(cards[2]) == [])
     }
 
+    @Test func lessIsNeededOfTwoCardsWithTheSameName() throws {
+        func named(_ id: String, _ name: String, printed: String? = nil) -> Card {
+            Card(id: "en/\(id)", name: name, number: id, setID: "s", setName: "S", official: 9, refs: [id], printed: printed)
+        }
+        let cards = [named("a", "Mewtwo-EX", printed: "1/9"), named("b", "Mewtwo EX", printed: "2/9"), named("c", "Mew", printed: "1/9"),
+                     named("d", "Mewtwo EX", printed: "1/9")]
+        // b and c are 0.85 like a; d, a's reprint, looks quite different.
+        let like: [Float] = [0.85, (1 - 0.85 * 0.85 as Float).squareRoot(), 0, 0]
+        let index = try CardIndex(cards: cards, values: unit(0) + unit(0) + like + unit(0) + like + unit(0) + unit(3) + unit(0), dim: dim)
+        #expect(index.sharingArtwork(cards[0]) == [cards[3], cards[1]])
+    }
+
     @Test func manyCardsAreSearchedInPieces() throws {
         let cards = (0..<700).map { card("\($0)") }
         let index = try CardIndex(cards: cards, values: cards.indices.flatMap { unit($0 == 600 ? 1 : 0) + unit($0 == 600 ? 1 : 0) }, dim: dim)
