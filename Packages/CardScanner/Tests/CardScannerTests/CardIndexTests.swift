@@ -133,6 +133,17 @@ struct SharedArtwork {
         #expect(index.sharingArtwork(cards[0]) == [cards[3], cards[1]])
     }
 
+    @Test func lessStillOfTwoThatAreKnownToBePrintedAgain() throws {
+        func copy(_ id: String, reprinted: Bool) -> Card {
+            Card(id: "en/\(id)", name: "Magnemite", number: id, setID: "s", setName: "S", official: 9, refs: [id], printed: "\(id)/9",
+                 reprinted: reprinted)
+        }
+        let cards = [copy("1", reprinted: true), copy("2", reprinted: true), copy("3", reprinted: false)]
+        let like: [Float] = [0.7, (1 - 0.7 * 0.7 as Float).squareRoot(), 0, 0]
+        let index = try CardIndex(cards: cards, values: unit(0) + unit(0) + like + unit(0) + like + unit(0), dim: dim)
+        #expect(index.sharingArtwork(cards[0]) == [cards[1]])
+    }
+
     @Test func manyCardsAreSearchedInPieces() throws {
         let cards = (0..<700).map { card("\($0)") }
         let index = try CardIndex(cards: cards, values: cards.indices.flatMap { unit($0 == 600 ? 1 : 0) + unit($0 == 600 ? 1 : 0) }, dim: dim)

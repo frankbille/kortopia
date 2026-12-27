@@ -21,7 +21,7 @@
 {"id":"gym2-12","image":"https://assets.tcgdex.net/en/gym/gym2/12","name":"Misty's Golduck","number":"12","printed":"12/132","refs":["gym2-12"],"versions":["holo","holo-1st-edition"]},
 {"id":"gym2-13","image":"https://assets.tcgdex.net/en/gym/gym2/13","name":"Misty's Gyarados","number":"13","printed":"13/132","refs":["gym2-13"],"versions":["holo","holo-1st-edition"]},
 {"id":"gym2-14","image":"https://assets.tcgdex.net/en/gym/gym2/14","name":"Rocket's Mewtwo","number":"14","printed":"14/132","refs":["gym2-14"],"versions":["holo","holo-1st-edition"]},
-{"id":"gym2-15","image":"https://assets.tcgdex.net/en/gym/gym2/15","name":"Rocket's Zapdos","number":"15","printed":"15/132","refs":["gym2-15"],"versions":["holo","holo-1st-edition"]},
+{"id":"gym2-15","image":"https://assets.tcgdex.net/en/gym/gym2/15","name":"Rocket's Zapdos","number":"15","printed":"15/132","refs":["gym2-15"],"reprinted":true,"versions":["holo","holo-1st-edition"]},
 {"id":"gym2-16","image":"https://assets.tcgdex.net/en/gym/gym2/16","name":"Sabrina's Alakazam","number":"16","printed":"16/132","refs":["gym2-16"],"versions":["holo","holo-1st-edition"]},
 {"id":"gym2-17","image":"https://assets.tcgdex.net/en/gym/gym2/17","name":"Blaine","number":"17","printed":"17/132","refs":["gym2-17"],"versions":["holo","holo-1st-edition"]},
 {"id":"gym2-18","image":"https://assets.tcgdex.net/en/gym/gym2/18","name":"Giovanni","number":"18","printed":"18/132","refs":["gym2-18"],"versions":["holo","holo-1st-edition"]},
@@ -75,7 +75,7 @@
 {"id":"gym2-66","image":"https://assets.tcgdex.net/en/gym/gym2/66","name":"Blaine's Vulpix","number":"66","printed":"66/132","refs":["gym2-66"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym2-67","image":"https://assets.tcgdex.net/en/gym/gym2/67","name":"Brock's Diglett","number":"67","printed":"67/132","refs":["gym2-67"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym2-68","image":"https://assets.tcgdex.net/en/gym/gym2/68","name":"Brock's Geodude","number":"68","printed":"68/132","refs":["gym2-68"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym2-69","image":"https://assets.tcgdex.net/en/gym/gym2/69","name":"Erika's Jigglypuff","number":"69","printed":"69/132","refs":["gym2-69"],"versions":["normal","normal-1st-edition"]},
+{"id":"gym2-69","image":"https://assets.tcgdex.net/en/gym/gym2/69","name":"Erika's Jigglypuff","number":"69","printed":"69/132","refs":["gym2-69"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
 {"id":"gym2-70","image":"https://assets.tcgdex.net/en/gym/gym2/70","name":"Erika's Oddish","number":"70","printed":"70/132","refs":["gym2-70"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym2-71","image":"https://assets.tcgdex.net/en/gym/gym2/71","name":"Erika's Paras","number":"71","printed":"71/132","refs":["gym2-71"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym2-72","image":"https://assets.tcgdex.net/en/gym/gym2/72","name":"Giovanni's Machop","number":"72","printed":"72/132","refs":["gym2-72"],"versions":["normal","normal-1st-edition"]},
@@ -133,11 +133,11 @@
 {"id":"gym2-124","image":"https://assets.tcgdex.net/en/gym/gym2/124","name":"Fervor","number":"124","printed":"124/132","refs":["gym2-124"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym2-125","image":"https://assets.tcgdex.net/en/gym/gym2/125","name":"Transparent Walls","number":"125","printed":"125/132","refs":["gym2-125"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym2-126","image":"https://assets.tcgdex.net/en/gym/gym2/126","name":"Warp Point","number":"126","printed":"126/132","refs":["gym2-126"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym2-127","image":"https://assets.tcgdex.net/en/gym/gym2/127","name":"Fighting Energy","number":"127","printed":"127/132","refs":["gym2-127"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym2-128","image":"https://assets.tcgdex.net/en/gym/gym2/128","name":"Fire Energy","number":"128","printed":"128/132","refs":["gym2-128"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym2-129","image":"https://assets.tcgdex.net/en/gym/gym2/129","name":"Grass Energy","number":"129","printed":"129/132","refs":["gym2-129"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym2-130","image":"https://assets.tcgdex.net/en/gym/gym2/130","name":"Lightning Energy","number":"130","printed":"130/132","refs":["gym2-130"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym2-131","image":"https://assets.tcgdex.net/en/gym/gym2/131","name":"Psychic Energy","number":"131","printed":"131/132","refs":["gym2-131"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym2-132","image":"https://assets.tcgdex.net/en/gym/gym2/132","name":"Water Energy","number":"132","printed":"132/132","refs":["gym2-132"],"versions":["normal","normal-1st-edition"]}
+{"id":"gym2-127","image":"https://assets.tcgdex.net/en/gym/gym2/127","name":"Fighting Energy","number":"127","printed":"127/132","refs":["gym2-127"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym2-128","image":"https://assets.tcgdex.net/en/gym/gym2/128","name":"Fire Energy","number":"128","printed":"128/132","refs":["gym2-128"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym2-129","image":"https://assets.tcgdex.net/en/gym/gym2/129","name":"Grass Energy","number":"129","printed":"129/132","refs":["gym2-129"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym2-130","image":"https://assets.tcgdex.net/en/gym/gym2/130","name":"Lightning Energy","number":"130","printed":"130/132","refs":["gym2-130"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym2-131","image":"https://assets.tcgdex.net/en/gym/gym2/131","name":"Psychic Energy","number":"131","printed":"131/132","refs":["gym2-131"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym2-132","image":"https://assets.tcgdex.net/en/gym/gym2/132","name":"Water Energy","number":"132","printed":"132/132","refs":["gym2-132"],"reprinted":true,"versions":["normal","normal-1st-edition"]}
 ]
 }

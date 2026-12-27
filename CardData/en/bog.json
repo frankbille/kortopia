@@ -7,7 +7,7 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"bog-1","name":"Electabuzz","number":"1","printed":"1/9","refs":["bog-1"],"versions":["reverse-cosmos","reverse-cosmos-winner"]},
+{"id":"bog-1","name":"Electabuzz","number":"1","printed":"1/9","refs":["bog-1"],"reprinted":true,"versions":["reverse-cosmos","reverse-cosmos-winner"]},
 {"id":"bog-2","name":"Hitmonchan","number":"2","printed":"2/9","refs":["bog-2"],"versions":["reverse-cosmos","reverse-cosmos-winner"]},
 {"id":"bog-3","name":"Professor Elm","number":"3","printed":"3/9","refs":["bog-3"],"versions":["reverse-cosmos"]},
 {"id":"bog-4","name":"Rocket’s Scizor","number":"4","printed":"4/9","refs":["bog-4"],"versions":["normal","normal-winner"]},

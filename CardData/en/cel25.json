@@ -11,7 +11,7 @@
 {"id":"cel25-2","image":"https://assets.tcgdex.net/en/swsh/cel25/2","name":"Reshiram","number":"2","printed":"2/25","refs":["cel25-2"],"versions":["holo"]},
 {"id":"cel25-3","image":"https://assets.tcgdex.net/en/swsh/cel25/3","name":"Kyogre","number":"3","printed":"3/25","refs":["cel25-3"],"versions":["holo"]},
 {"id":"cel25-4","image":"https://assets.tcgdex.net/en/swsh/cel25/4","name":"Palkia","number":"4","printed":"4/25","refs":["cel25-4"],"versions":["holo"]},
-{"id":"cel25-5","image":"https://assets.tcgdex.net/en/swsh/cel25/5","name":"Pikachu","number":"5","printed":"5/25","refs":["cel25-5"],"versions":["holo"]},
+{"id":"cel25-5","image":"https://assets.tcgdex.net/en/swsh/cel25/5","name":"Pikachu","number":"5","printed":"5/25","refs":["cel25-5"],"reprinted":true,"versions":["holo"]},
 {"id":"cel25-6","image":"https://assets.tcgdex.net/en/swsh/cel25/6","name":"Flying Pikachu V","number":"6","printed":"6/25","refs":["cel25-6"],"versions":["holo"]},
 {"id":"cel25-7","image":"https://assets.tcgdex.net/en/swsh/cel25/7","name":"Flying Pikachu VMAX","number":"7","printed":"7/25","refs":["cel25-7"],"versions":["holo"]},
 {"id":"cel25-8","image":"https://assets.tcgdex.net/en/swsh/cel25/8","name":"Surfing Pikachu V","number":"8","printed":"8/25","refs":["cel25-8"],"versions":["holo"]},

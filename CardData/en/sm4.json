@@ -42,7 +42,7 @@
 {"id":"sm4-33","image":"https://assets.tcgdex.net/en/sm/sm4/33","name":"Alolan Graveler","number":"33","printed":"33/111","refs":["sm4-33"],"versions":["normal"]},
 {"id":"sm4-34","image":"https://assets.tcgdex.net/en/sm/sm4/34","name":"Alolan Golem GX","number":"34","printed":"34/111","refs":["sm4-34"],"versions":["normal"]},
 {"id":"sm4-35","image":"https://assets.tcgdex.net/en/sm/sm4/35","name":"Emolga","number":"35","printed":"35/111","refs":["sm4-35"],"versions":["normal"]},
-{"id":"sm4-36","image":"https://assets.tcgdex.net/en/sm/sm4/36","name":"Gastly","number":"36","printed":"36/111","refs":["sm4-36"],"versions":["normal"]},
+{"id":"sm4-36","image":"https://assets.tcgdex.net/en/sm/sm4/36","name":"Gastly","number":"36","printed":"36/111","refs":["sm4-36"],"reprinted":true,"versions":["normal"]},
 {"id":"sm4-37","image":"https://assets.tcgdex.net/en/sm/sm4/37","name":"Haunter","number":"37","printed":"37/111","refs":["sm4-37"],"versions":["normal"]},
 {"id":"sm4-38","image":"https://assets.tcgdex.net/en/sm/sm4/38","name":"Gengar","number":"38","printed":"38/111","refs":["sm4-38"],"versions":["normal"]},
 {"id":"sm4-39","image":"https://assets.tcgdex.net/en/sm/sm4/39","name":"Misdreavus","number":"39","printed":"39/111","refs":["sm4-39"],"versions":["normal"]},

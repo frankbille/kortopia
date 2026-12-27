@@ -39,7 +39,7 @@
 {"id":"sm10-30","image":"https://assets.tcgdex.net/en/sm/sm10/30","name":"Salandit","number":"30","printed":"30/214","refs":["sm10-30"],"versions":["normal"]},
 {"id":"sm10-31","image":"https://assets.tcgdex.net/en/sm/sm10/31","name":"Salazzle","number":"31","printed":"31/214","refs":["sm10-31"],"versions":["normal"]},
 {"id":"sm10-32","image":"https://assets.tcgdex.net/en/sm/sm10/32","name":"Blacephalon","number":"32","printed":"32/214","refs":["sm10-32"],"versions":["normal"]},
-{"id":"sm10-33","image":"https://assets.tcgdex.net/en/sm/sm10/33","name":"Squirtle","number":"33","printed":"33/214","refs":["sm10-33"],"versions":["normal"]},
+{"id":"sm10-33","image":"https://assets.tcgdex.net/en/sm/sm10/33","name":"Squirtle","number":"33","printed":"33/214","refs":["sm10-33"],"reprinted":true,"versions":["normal"]},
 {"id":"sm10-34","image":"https://assets.tcgdex.net/en/sm/sm10/34","name":"Wartortle","number":"34","printed":"34/214","refs":["sm10-34"],"versions":["normal"]},
 {"id":"sm10-35","image":"https://assets.tcgdex.net/en/sm/sm10/35","name":"Blastoise GX","number":"35","printed":"35/214","refs":["sm10-35"],"versions":["normal"]},
 {"id":"sm10-36","image":"https://assets.tcgdex.net/en/sm/sm10/36","name":"Poliwag","number":"36","printed":"36/214","refs":["sm10-36"],"versions":["normal"]},

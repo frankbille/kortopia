@@ -7,7 +7,7 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"sm3.5-1","name":"Bulbasaur","number":"1","printed":"1/73","refs":["sm3.5-1"],"versions":["normal"]},
+{"id":"sm3.5-1","name":"Bulbasaur","number":"1","printed":"1/73","refs":["sm3.5-1"],"reprinted":true,"versions":["normal"]},
 {"id":"sm3.5-2","name":"Ivysaur","number":"2","printed":"2/73","refs":["sm3.5-2"],"versions":["normal"]},
 {"id":"sm3.5-3","name":"Venusaur","number":"3","printed":"3/73","refs":["sm3.5-3"],"versions":["normal"]},
 {"id":"sm3.5-4","name":"Shroomish","number":"4","printed":"4/73","refs":["sm3.5-4"],"versions":["normal"]},
@@ -34,7 +34,7 @@
 {"id":"sm3.5-25","name":"Manaphy","number":"25","printed":"25/73","refs":["sm3.5-25"],"versions":["normal"]},
 {"id":"sm3.5-26","name":"Keldeo","number":"26","printed":"26/73","refs":["sm3.5-26"],"versions":["normal"]},
 {"id":"sm3.5-27","name":"Shining Volcanion","number":"27","printed":"27/73","refs":["sm3.5-27"],"versions":["normal"]},
-{"id":"sm3.5-28","name":"Pikachu","number":"28","printed":"28/73","refs":["sm3.5-28"],"versions":["normal"]},
+{"id":"sm3.5-28","name":"Pikachu","number":"28","printed":"28/73","refs":["sm3.5-28"],"reprinted":true,"versions":["normal"]},
 {"id":"sm3.5-29","name":"Raichu GX","number":"29","printed":"29/73","refs":["sm3.5-29"],"versions":["normal"]},
 {"id":"sm3.5-30","name":"Voltorb","number":"30","printed":"30/73","refs":["sm3.5-30"],"versions":["normal"]},
 {"id":"sm3.5-31","name":"Electrode","number":"31","printed":"31/73","refs":["sm3.5-31"],"versions":["normal"]},

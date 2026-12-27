@@ -25,7 +25,7 @@
 {"id":"ex7-16","image":"https://assets.tcgdex.net/en/ex/ex7/16","name":"Dark Muk","number":"16","printed":"16/109","refs":["ex7-16"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-17","image":"https://assets.tcgdex.net/en/ex/ex7/17","name":"Dark Raticate","number":"17","printed":"17/109","refs":["ex7-17"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-18","image":"https://assets.tcgdex.net/en/ex/ex7/18","name":"Dark Sandslash","number":"18","printed":"18/109","refs":["ex7-18"],"versions":["reverse-set-logo","normal"]},
-{"id":"ex7-19","image":"https://assets.tcgdex.net/en/ex/ex7/19","name":"Dark Tyranitar","number":"19","printed":"19/109","refs":["ex7-19"],"versions":["normal","reverse-set-logo","normal-takashi-yoneda"]},
+{"id":"ex7-19","image":"https://assets.tcgdex.net/en/ex/ex7/19","name":"Dark Tyranitar","number":"19","printed":"19/109","refs":["ex7-19"],"reprinted":true,"versions":["normal","reverse-set-logo","normal-takashi-yoneda"]},
 {"id":"ex7-20","image":"https://assets.tcgdex.net/en/ex/ex7/20","name":"Dark Tyranitar","number":"20","printed":"20/109","refs":["ex7-20"],"versions":["holo-cosmos","normal","reverse-set-logo","normal-takashi-yoneda"]},
 {"id":"ex7-21","image":"https://assets.tcgdex.net/en/ex/ex7/21","name":"Delibird","number":"21","printed":"21/109","refs":["ex7-21"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-22","image":"https://assets.tcgdex.net/en/ex/ex7/22","name":"Furret","number":"22","printed":"22/109","refs":["ex7-22"],"versions":["reverse-set-logo","normal"]},
@@ -73,7 +73,7 @@
 {"id":"ex7-64","image":"https://assets.tcgdex.net/en/ex/ex7/64","name":"Ledyba","number":"64","printed":"64/109","refs":["ex7-64"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-65","image":"https://assets.tcgdex.net/en/ex/ex7/65","name":"Magikarp","number":"65","printed":"65/109","refs":["ex7-65"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-66","image":"https://assets.tcgdex.net/en/ex/ex7/66","name":"Magnemite","number":"66","printed":"66/109","refs":["ex7-66"],"versions":["reverse-set-logo","normal"]},
-{"id":"ex7-67","image":"https://assets.tcgdex.net/en/ex/ex7/67","name":"Mareep","number":"67","printed":"67/109","refs":["ex7-67"],"versions":["reverse-set-logo","normal"]},
+{"id":"ex7-67","image":"https://assets.tcgdex.net/en/ex/ex7/67","name":"Mareep","number":"67","printed":"67/109","refs":["ex7-67"],"reprinted":true,"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-68","image":"https://assets.tcgdex.net/en/ex/ex7/68","name":"Marill","number":"68","printed":"68/109","refs":["ex7-68"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-69","image":"https://assets.tcgdex.net/en/ex/ex7/69","name":"Onix","number":"69","printed":"69/109","refs":["ex7-69"],"versions":["normal","reverse-set-logo","normal-hiroki-yano"]},
 {"id":"ex7-70","image":"https://assets.tcgdex.net/en/ex/ex7/70","name":"Psyduck","number":"70","printed":"70/109","refs":["ex7-70"],"versions":["reverse-set-logo","normal"]},
@@ -92,7 +92,7 @@
 {"id":"ex7-83","image":"https://assets.tcgdex.net/en/ex/ex7/83","name":"Copycat","number":"83","printed":"83/109","refs":["ex7-83"],"versions":["normal","reverse-set-logo","normal-takashi-yoneda","normal-michael-gonzalez","normal-jeremy-maron","normal-hiroki-yano","normal-jimmy-ballard"]},
 {"id":"ex7-84","image":"https://assets.tcgdex.net/en/ex/ex7/84","name":"Pokémon Retriever","number":"84","printed":"84/109","refs":["ex7-84"],"versions":["normal","reverse-set-logo","normal-takashi-yoneda","normal-miska-saari","normal-jimmy-ballard"]},
 {"id":"ex7-85","image":"https://assets.tcgdex.net/en/ex/ex7/85","name":"Pow! Hand Extension","number":"85","printed":"85/109","refs":["ex7-85"],"versions":["normal","reverse-set-logo","normal-curran-hill","normal-jason-klaczynski"]},
-{"id":"ex7-86","image":"https://assets.tcgdex.net/en/ex/ex7/86","name":"Rocket's Admin.","number":"86","printed":"86/109","refs":["ex7-86"],"versions":["normal","reverse-set-logo","normal-curran-hill","normal-takashi-yoneda","normal-michael-gonzalez","normal-jeremy-maron","normal-hiroki-yano","normal-jimmy-ballard","normal-jason-klaczynski","normal-miska-saari"]},
+{"id":"ex7-86","image":"https://assets.tcgdex.net/en/ex/ex7/86","name":"Rocket's Admin.","number":"86","printed":"86/109","refs":["ex7-86"],"reprinted":true,"versions":["normal","reverse-set-logo","normal-curran-hill","normal-takashi-yoneda","normal-michael-gonzalez","normal-jeremy-maron","normal-hiroki-yano","normal-jimmy-ballard","normal-jason-klaczynski","normal-miska-saari"]},
 {"id":"ex7-87","image":"https://assets.tcgdex.net/en/ex/ex7/87","name":"Rocket's Hideout","number":"87","printed":"87/109","refs":["ex7-87"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-88","image":"https://assets.tcgdex.net/en/ex/ex7/88","name":"Rocket's Mission","number":"88","printed":"88/109","refs":["ex7-88"],"versions":["reverse-set-logo","normal"]},
 {"id":"ex7-89","image":"https://assets.tcgdex.net/en/ex/ex7/89","name":"Rocket's Poké Ball","number":"89","printed":"89/109","refs":["ex7-89"],"versions":["reverse-set-logo","normal"]},
@@ -117,6 +117,6 @@
 {"id":"ex7-108","image":"https://assets.tcgdex.net/en/ex/ex7/108","name":"Torchic ☆","number":"108","printed":"108/109","refs":["ex7-108"],"versions":["holo"]},
 {"id":"ex7-109","image":"https://assets.tcgdex.net/en/ex/ex7/109","name":"Treecko ☆","number":"109","printed":"109/109","refs":["ex7-109"],"versions":["holo"]},
 {"id":"ex7-110","image":"https://assets.tcgdex.net/en/ex/ex7/110","name":"Charmeleon","number":"110","printed":"110/109","refs":["ex7-110"],"versions":["holo"]},
-{"id":"ex7-111","image":"https://assets.tcgdex.net/en/ex/ex7/111","name":"Here Comes Team Rocket!","number":"111","printed":"111/109","refs":["ex7-111"],"versions":["holo"]}
+{"id":"ex7-111","image":"https://assets.tcgdex.net/en/ex/ex7/111","name":"Here Comes Team Rocket!","number":"111","printed":"111/109","refs":["ex7-111"],"reprinted":true,"versions":["holo"]}
 ]
 }

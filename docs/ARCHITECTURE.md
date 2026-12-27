@@ -47,22 +47,30 @@ The approach was settled in a prototype and works; build on it rather than resea
 
 1. **Crop**: the guide on the screen, and also the card's own outline when one is found that overlaps the guide by more than 60%.
 2. **Fingerprint** the artwork and the whole card (`VNGenerateImageFeaturePrintRequest`, revision 2) and compare with every card, brute force.
-3. **Read the number** in the bottom-left corner.
+3. **Read the number**: bottom left on cards since 2017, bottom right before. The corner where the best artwork match has it is read
+   first, and the other one only when that didn't confirm a card. The forms are "12/198", "60a/122", "TG1/TG30", "SL1" (also SH, AR, RT)
+   and promo codes such as "SVP 45" and "SWSH 1".
 4. **Decide** over several frames (`ScanTracker`, where the thresholds are):
 
 | Outcome | Rule |
 |---|---|
 | Accept by number | The number belongs to one of the 25 best artwork matches, within 0.20 of the best. One frame is enough. |
-| Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number. |
-| Accept by number only | The card has no reference image: the same promo code read 3 times, no close rival, no clear artwork match. |
-| Ask | Lookalikes stay tied for 12 frames, or two cards share both artwork and number. |
+| Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number, and no other card with the same artwork. |
+| Accept by number only | The card has no reference image: the same code read 3 times, a code no other card has, no close rival, no clear artwork match. |
+| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number. |
 | Gone | Similarity below 0.60 for 5 frames. The same card can then be scanned again. |
+
+"The same artwork" is decided while scanning (`CardIndex.sharingArtwork`), by comparing the artwork of the card with every other:
+similarity of 0.90, 0.80 for cards with the same name, or 0.65 for two cards marked `reprinted`. The mark is set by the download tool on
+cards that are printed again (same name, text and illustrator) in a set of reprints, or as a card there is no picture of. Cards with the
+same name and number always count, whatever they look like.
 
 What was learned:
 
 - Artwork alone can't be trusted: cards are reprinted with the same art, and a card that isn't in the data can look convincing.
   On real cards nearly every accept came from artwork and number together.
-- Some cards can't be told apart, such as a reprint with only a small stamp. That is what asking is for.
+- Some cards can't be told apart, such as a reprint with only a small stamp. That is what asking is for. Base Set and the other
+  originals of the two Classic Collections are now always asked about, since the reprints keep their numbers.
 - Text recognition must be `.accurate`; `.fast` read a fraction of the numbers. Promo codes arrive in pieces ("SVP EN", "001").
 - Number only is the weakest route: a misread digit is often another valid promo.
 - Finding the outline helps but isn't reliable, so the guide crop is always tried too.
@@ -74,14 +82,25 @@ What was learned:
 ## Card data
 
 `CardData/<language>/<set>.json` lists the cards of a set, and `<set>.prints` holds their fingerprints as half-precision numbers, 3 KB per
-image. A new set only adds files, so `git` history stays small and the other sets stay as they are.
+image. A new set only adds files, so `git` history stays small and the other sets stay as they are (a set can gain a `reprinted` mark
+when its cards are printed again). The fingerprints stay in half precision in memory too: the files are mapped, and converted a
+few rows at a time while searching.
 
 `scripts/update_cards.sh` downloads what is new from TCGdex, makes the fingerprints and thumbnails, and says what was added. It needs
-ImageMagick (`brew install imagemagick`). The series are listed in `Packages/CardScanner/Tools/tcgdex.py`: Scarlet & Violet and Mega Evolution so far.
-That tool writes a catalog that doesn't say where it came from, and `cardtool` reads only that. A new source needs a tool that writes the same.
+ImageMagick (`brew install imagemagick`). `Packages/CardScanner/Tools/tcgdex.py` lists the series: every English one since 1999, without
+jumbo cards and the digital game (`tcgp`). That tool writes a catalog that doesn't say where it came from, and `cardtool` reads only that.
+A new source needs a tool that writes the same.
 
-Cards without an image at TCGdex are recognised by number only. Cards with neither an image nor a usable number are left out. The 30th Classic
-Collection uses the images of the original printings.
+20,882 cards, 20,708 reference images: `CardData` is 65 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
+older series were added, 245 px before).
+
+**Second source.** Where TCGdex has no picture, or a wrong one, `Tools/sources.py` names the card at images.pokemontcg.io (872 cards). The
+pairing was checked by name. Those cards have no `image` address, so the app only shows the bundled thumbnail. Still without a picture
+(`catalog/missing-images.txt` in the shared folder, 733 cards): most trainer kits, McDonald's 2014, 2015, 2017, 2018, 2023 and 2024,
+"My First Battle", many MEP promos and some SVP promos, the newer basic energies, and a handful of others. They are recognised by their
+number when it is a code no other card has, and otherwise not at all.
+
+Cards with neither an image nor a usable number are left out. The 30th Classic Collection uses the images of the original printings.
 
 `~/Library/Application Support/Kortopia` on the owner's Mac is shared by all worktrees: `images` (reference images), `thumbs` (small ones for the
 app), `cards` and `catalog` (answers from TCGdex), and `scan-photos`, real camera frames with the right answers. **Never delete or change
@@ -92,12 +111,18 @@ app), `cards` and `catalog` (answers from TCGdex), and `scan-photos`, real camer
 ```sh
 swift run -c release --package-path Packages/CardScanner cardtool photos      # real camera frames; -v for each one
 swift run -c release --package-path Packages/CardScanner cardtool scan 100    # simulated scans; add a prefix such as svp for one set
+swift run -c release --package-path Packages/CardScanner cardtool scan 45 --each     # so many of every series
+swift run -c release --package-path Packages/CardScanner cardtool scan 400 --unknown # cards left out of the data: any accept is wrong
 swift run -c release --package-path Packages/CardScanner cardtool bench       # loading and search time
 ```
 
-Baseline for `photos`: 48 frames, 45 with the right card first by artwork, 43 decided or asked correctly, **0 wrong**, 5 undecided. It replays one
-saved frame per scan, so it is harsher than live scanning, where all 48 were identified. `scan 100`: 100 right. Simulated scans are easier than real
-ones and only good for catching regressions.
+Baseline for `photos`: 48 frames, 43 decided or asked correctly (31 of them by asking, mostly 30th Classic cards, which can't be told from
+their originals), **0 wrong**, 5 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 854
+scans, 741 right, 100 asked, 13 undecided, 0 wrong. `scan 400 --unknown`: about 1.5% accepted as another card, nearly all on a number
+shared with a card that looks faintly alike. Simulated scans are easier than real ones and only good for catching regressions, and there
+are no real photos of cards from before 2023.
+
+On a Mac: the cards load in about 60 ms, and a search takes about 1 ms.
 
 The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
 To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier

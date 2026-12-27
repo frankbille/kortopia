@@ -25,7 +25,7 @@
 {"id":"xy7-16","image":"https://assets.tcgdex.net/en/xy/xy7/16","name":"Larvesta","number":"16","printed":"16/98","refs":["xy7-16"],"versions":["normal"]},
 {"id":"xy7-17","image":"https://assets.tcgdex.net/en/xy/xy7/17","name":"Volcarona","number":"17","printed":"17/98","refs":["xy7-17"],"versions":["normal"]},
 {"id":"xy7-18","image":"https://assets.tcgdex.net/en/xy/xy7/18","name":"Volcarona","number":"18","printed":"18/98","refs":["xy7-18"],"versions":["normal"]},
-{"id":"xy7-19","image":"https://assets.tcgdex.net/en/xy/xy7/19","name":"Magikarp","number":"19","printed":"19/98","refs":["xy7-19"],"versions":["normal"]},
+{"id":"xy7-19","image":"https://assets.tcgdex.net/en/xy/xy7/19","name":"Magikarp","number":"19","printed":"19/98","refs":["xy7-19"],"reprinted":true,"versions":["normal"]},
 {"id":"xy7-20","image":"https://assets.tcgdex.net/en/xy/xy7/20","name":"Gyarados","number":"20","printed":"20/98","refs":["xy7-20"],"versions":["normal"]},
 {"id":"xy7-21","image":"https://assets.tcgdex.net/en/xy/xy7/21","name":"Gyarados","number":"21","printed":"21/98","refs":["xy7-21"],"versions":["normal"]},
 {"id":"xy7-22","image":"https://assets.tcgdex.net/en/xy/xy7/22","name":"Vaporeon","number":"22","printed":"22/98","refs":["xy7-22"],"versions":["normal"]},
@@ -67,7 +67,7 @@
 {"id":"xy7-58","image":"https://assets.tcgdex.net/en/xy/xy7/58","name":"Goomy","number":"58","printed":"58/98","refs":["xy7-58"],"versions":["normal"]},
 {"id":"xy7-59","image":"https://assets.tcgdex.net/en/xy/xy7/59","name":"Sliggoo","number":"59","printed":"59/98","refs":["xy7-59"],"versions":["normal"]},
 {"id":"xy7-60","image":"https://assets.tcgdex.net/en/xy/xy7/60","name":"Goodra","number":"60","printed":"60/98","refs":["xy7-60"],"versions":["normal"]},
-{"id":"xy7-61","image":"https://assets.tcgdex.net/en/xy/xy7/61","name":"Meowth","number":"61","printed":"61/98","refs":["xy7-61"],"versions":["normal"]},
+{"id":"xy7-61","image":"https://assets.tcgdex.net/en/xy/xy7/61","name":"Meowth","number":"61","printed":"61/98","refs":["xy7-61"],"reprinted":true,"versions":["normal"]},
 {"id":"xy7-62","image":"https://assets.tcgdex.net/en/xy/xy7/62","name":"Persian","number":"62","printed":"62/98","refs":["xy7-62"],"versions":["normal"]},
 {"id":"xy7-63","image":"https://assets.tcgdex.net/en/xy/xy7/63","name":"Eevee","number":"63","printed":"63/98","refs":["xy7-63"],"reprinted":true,"versions":["normal"]},
 {"id":"xy7-64","image":"https://assets.tcgdex.net/en/xy/xy7/64","name":"Porygon","number":"64","printed":"64/98","refs":["xy7-64"],"versions":["normal"]},
@@ -105,7 +105,7 @@
 {"id":"xy7-95","image":"https://assets.tcgdex.net/en/xy/xy7/95","name":"Steven","number":"95","printed":"95/98","refs":["xy7-95"],"versions":["normal"]},
 {"id":"xy7-96","image":"https://assets.tcgdex.net/en/xy/xy7/96","name":"Primal Kyogre EX","number":"96","printed":"96/98","refs":["xy7-96"],"versions":["normal"]},
 {"id":"xy7-97","image":"https://assets.tcgdex.net/en/xy/xy7/97","name":"Primal Groudon EX","number":"97","printed":"97/98","refs":["xy7-97"],"versions":["normal"]},
-{"id":"xy7-98","image":"https://assets.tcgdex.net/en/xy/xy7/98","name":"M Rayquaza EX","number":"98","printed":"98/98","refs":["xy7-98"],"versions":["normal"]},
+{"id":"xy7-98","image":"https://assets.tcgdex.net/en/xy/xy7/98","name":"M Rayquaza EX","number":"98","printed":"98/98","refs":["xy7-98"],"reprinted":true,"versions":["normal"]},
 {"id":"xy7-99","image":"https://assets.tcgdex.net/en/xy/xy7/99","name":"Energy Retrieval","number":"99","printed":"99/98","refs":["xy7-99"],"versions":["normal"]},
 {"id":"xy7-100","image":"https://assets.tcgdex.net/en/xy/xy7/100","name":"Trainers' Mail","number":"100","printed":"100/98","refs":["xy7-100"],"versions":["normal"]}
 ]

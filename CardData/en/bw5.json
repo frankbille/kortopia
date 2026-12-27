@@ -106,7 +106,7 @@
 {"id":"bw5-97","image":"https://assets.tcgdex.net/en/bw/bw5/97","name":"Old Amber Aerodactyl","number":"97","printed":"97/108","refs":["bw5-97"],"versions":["normal","reverse"]},
 {"id":"bw5-98","image":"https://assets.tcgdex.net/en/bw/bw5/98","name":"Professor Juniper","number":"98","printed":"98/108","refs":["bw5-98"],"versions":["normal","holo-professor-program","reverse"]},
 {"id":"bw5-99","image":"https://assets.tcgdex.net/en/bw/bw5/99","name":"Random Receiver","number":"99","printed":"99/108","refs":["bw5-99"],"versions":["normal","reverse"]},
-{"id":"bw5-100","image":"https://assets.tcgdex.net/en/bw/bw5/100","name":"Rare Candy","number":"100","printed":"100/108","refs":["bw5-100"],"versions":["normal","reverse"]},
+{"id":"bw5-100","image":"https://assets.tcgdex.net/en/bw/bw5/100","name":"Rare Candy","number":"100","printed":"100/108","refs":["bw5-100"],"reprinted":true,"versions":["normal","reverse"]},
 {"id":"bw5-101","image":"https://assets.tcgdex.net/en/bw/bw5/101","name":"Twist Mountain","number":"101","printed":"101/108","refs":["bw5-101"],"versions":["normal","reverse"]},
 {"id":"bw5-102","image":"https://assets.tcgdex.net/en/bw/bw5/102","name":"Ultra Ball","number":"102","printed":"102/108","refs":["bw5-102"],"versions":["normal","reverse"]},
 {"id":"bw5-103","image":"https://assets.tcgdex.net/en/bw/bw5/103","name":"Entei-EX","number":"103","printed":"103/108","refs":["bw5-103"],"versions":["holo"]},

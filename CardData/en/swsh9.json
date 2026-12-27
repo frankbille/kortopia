@@ -129,7 +129,7 @@
 {"id":"swsh9-120","image":"https://assets.tcgdex.net/en/swsh/swsh9/120","name":"Bidoof","number":"120","printed":"120/172","refs":["swsh9-120"],"versions":["normal","reverse"]},
 {"id":"swsh9-121","image":"https://assets.tcgdex.net/en/swsh/swsh9/121","name":"Bibarel","number":"121","printed":"121/172","refs":["swsh9-121"],"versions":["holo","reverse"]},
 {"id":"swsh9-122","image":"https://assets.tcgdex.net/en/swsh/swsh9/122","name":"Arceus V","number":"122","printed":"122/172","refs":["swsh9-122"],"versions":["holo"]},
-{"id":"swsh9-123","image":"https://assets.tcgdex.net/en/swsh/swsh9/123","name":"Arceus VSTAR","number":"123","printed":"123/172","refs":["swsh9-123"],"versions":["holo"]},
+{"id":"swsh9-123","image":"https://assets.tcgdex.net/en/swsh/swsh9/123","name":"Arceus VSTAR","number":"123","printed":"123/172","refs":["swsh9-123"],"reprinted":true,"versions":["holo"]},
 {"id":"swsh9-124","image":"https://assets.tcgdex.net/en/swsh/swsh9/124","name":"Minccino","number":"124","printed":"124/172","refs":["swsh9-124"],"versions":["normal","reverse"]},
 {"id":"swsh9-125","image":"https://assets.tcgdex.net/en/swsh/swsh9/125","name":"Cinccino","number":"125","printed":"125/172","refs":["swsh9-125"],"versions":["normal","reverse"]},
 {"id":"swsh9-126","image":"https://assets.tcgdex.net/en/swsh/swsh9/126","name":"Tornadus","number":"126","printed":"126/172","refs":["swsh9-126"],"versions":["normal","reverse"]},
@@ -182,7 +182,7 @@
 {"id":"swsh9-173","image":"https://assets.tcgdex.net/en/swsh/swsh9/173","name":"Shaymin VSTAR","number":"173","printed":"173/172","refs":["swsh9-173"],"versions":["holo-rainbow"]},
 {"id":"swsh9-174","image":"https://assets.tcgdex.net/en/swsh/swsh9/174","name":"Charizard VSTAR","number":"174","printed":"174/172","refs":["swsh9-174"],"versions":["holo-rainbow"]},
 {"id":"swsh9-175","image":"https://assets.tcgdex.net/en/swsh/swsh9/175","name":"Whimsicott VSTAR","number":"175","printed":"175/172","refs":["swsh9-175"],"versions":["holo-rainbow"]},
-{"id":"swsh9-176","image":"https://assets.tcgdex.net/en/swsh/swsh9/176","name":"Arceus VSTAR","number":"176","printed":"176/172","refs":["swsh9-176"],"versions":["holo-rainbow"]},
+{"id":"swsh9-176","image":"https://assets.tcgdex.net/en/swsh/swsh9/176","name":"Arceus VSTAR","number":"176","printed":"176/172","refs":["swsh9-176"],"reprinted":true,"versions":["holo-rainbow"]},
 {"id":"swsh9-177","image":"https://assets.tcgdex.net/en/swsh/swsh9/177","name":"Cheren's Care","number":"177","printed":"177/172","refs":["swsh9-177"],"versions":["holo-rainbow"]},
 {"id":"swsh9-178","image":"https://assets.tcgdex.net/en/swsh/swsh9/178","name":"Cynthia's Ambition","number":"178","printed":"178/172","refs":["swsh9-178"],"versions":["holo-rainbow"]},
 {"id":"swsh9-179","image":"https://assets.tcgdex.net/en/swsh/swsh9/179","name":"Kindler","number":"179","printed":"179/172","refs":["swsh9-179"],"versions":["holo-rainbow"]},
@@ -190,7 +190,7 @@
 {"id":"swsh9-181","image":"https://assets.tcgdex.net/en/swsh/swsh9/181","name":"Galarian Articuno V","number":"181","printed":"181/172","refs":["swsh9-181"],"versions":["holo-gold"]},
 {"id":"swsh9-182","image":"https://assets.tcgdex.net/en/swsh/swsh9/182","name":"Galarian Zapdos V","number":"182","printed":"182/172","refs":["swsh9-182"],"versions":["holo-gold"]},
 {"id":"swsh9-183","image":"https://assets.tcgdex.net/en/swsh/swsh9/183","name":"Galarian Moltres V","number":"183","printed":"183/172","refs":["swsh9-183"],"versions":["holo-gold"]},
-{"id":"swsh9-184","image":"https://assets.tcgdex.net/en/swsh/swsh9/184","name":"Arceus VSTAR","number":"184","printed":"184/172","refs":["swsh9-184"],"versions":["holo-gold"]},
+{"id":"swsh9-184","image":"https://assets.tcgdex.net/en/swsh/swsh9/184","name":"Arceus VSTAR","number":"184","printed":"184/172","refs":["swsh9-184"],"reprinted":true,"versions":["holo-gold"]},
 {"id":"swsh9-185","image":"https://assets.tcgdex.net/en/swsh/swsh9/185","name":"Magma Basin","number":"185","printed":"185/172","refs":["swsh9-185"],"versions":["holo-gold"]},
 {"id":"swsh9-186","image":"https://assets.tcgdex.net/en/swsh/swsh9/186","name":"Ultra Ball","number":"186","printed":"186/172","refs":["swsh9-186"],"versions":["holo-gold"]}
 ]

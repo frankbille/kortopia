@@ -49,7 +49,7 @@
 {"id":"xy10-40","image":"https://assets.tcgdex.net/en/xy/xy10/40","name":"Larvitar","number":"40","printed":"40/124","refs":["xy10-40"],"versions":["normal"]},
 {"id":"xy10-41","image":"https://assets.tcgdex.net/en/xy/xy10/41","name":"Larvitar","number":"41","printed":"41/124","refs":["xy10-41"],"versions":["normal"]},
 {"id":"xy10-42","image":"https://assets.tcgdex.net/en/xy/xy10/42","name":"Pupitar","number":"42","printed":"42/124","refs":["xy10-42"],"versions":["normal"]},
-{"id":"xy10-43","image":"https://assets.tcgdex.net/en/xy/xy10/43","name":"Regirock EX","number":"43","printed":"43/124","refs":["xy10-43"],"versions":["normal"]},
+{"id":"xy10-43","name":"Regirock EX","number":"43","printed":"43/124","refs":["xy10-43"],"versions":["normal"]},
 {"id":"xy10-43a","image":"https://assets.tcgdex.net/en/xy/xy10/43a","name":"Regirock EX","number":"43a","printed":"43a/124","refs":["xy10-43a"],"versions":["normal"]},
 {"id":"xy10-44","image":"https://assets.tcgdex.net/en/xy/xy10/44","name":"Wormadam","number":"44","printed":"44/124","refs":["xy10-44"],"versions":["normal"]},
 {"id":"xy10-45","image":"https://assets.tcgdex.net/en/xy/xy10/45","name":"Riolu","number":"45","printed":"45/124","refs":["xy10-45"],"versions":["normal"]},

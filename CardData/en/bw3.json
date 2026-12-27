@@ -12,7 +12,7 @@
 {"id":"bw3-3","image":"https://assets.tcgdex.net/en/bw/bw3/3","name":"Leavanny","number":"3","printed":"3/101","refs":["bw3-3"],"versions":["holo","reverse"]},
 {"id":"bw3-4","image":"https://assets.tcgdex.net/en/bw/bw3/4","name":"Petilil","number":"4","printed":"4/101","refs":["bw3-4"],"versions":["normal","reverse"]},
 {"id":"bw3-5","image":"https://assets.tcgdex.net/en/bw/bw3/5","name":"Lilligant","number":"5","printed":"5/101","refs":["bw3-5"],"versions":["normal","reverse"]},
-{"id":"bw3-6","image":"https://assets.tcgdex.net/en/bw/bw3/6","name":"Dwebble","number":"6","printed":"6/101","refs":["bw3-6"],"versions":["normal","reverse"]},
+{"id":"bw3-6","image":"https://assets.tcgdex.net/en/bw/bw3/6","name":"Dwebble","number":"6","printed":"6/101","refs":["bw3-6"],"reprinted":true,"versions":["normal","reverse"]},
 {"id":"bw3-7","image":"https://assets.tcgdex.net/en/bw/bw3/7","name":"Crustle","number":"7","printed":"7/101","refs":["bw3-7"],"versions":["normal","reverse"]},
 {"id":"bw3-8","image":"https://assets.tcgdex.net/en/bw/bw3/8","name":"Karrablast","number":"8","printed":"8/101","refs":["bw3-8"],"versions":["normal","holo-regional-championships","reverse"]},
 {"id":"bw3-9","image":"https://assets.tcgdex.net/en/bw/bw3/9","name":"Foongus","number":"9","printed":"9/101","refs":["bw3-9"],"versions":["normal","reverse"]},
@@ -92,13 +92,13 @@
 {"id":"bw3-83","image":"https://assets.tcgdex.net/en/bw/bw3/83","name":"Durant","number":"83","printed":"83/101","refs":["bw3-83"],"versions":["normal","reverse"]},
 {"id":"bw3-84","image":"https://assets.tcgdex.net/en/bw/bw3/84","name":"Cobalion","number":"84","printed":"84/101","refs":["bw3-84"],"versions":["holo","reverse"]},
 {"id":"bw3-85","image":"https://assets.tcgdex.net/en/bw/bw3/85","name":"Audino","number":"85","printed":"85/101","refs":["bw3-85"],"versions":["normal","reverse"]},
-{"id":"bw3-86","image":"https://assets.tcgdex.net/en/bw/bw3/86","name":"Axew","number":"86","printed":"86/101","refs":["bw3-86"],"versions":["normal","reverse"]},
+{"id":"bw3-86","image":"https://assets.tcgdex.net/en/bw/bw3/86","name":"Axew","number":"86","printed":"86/101","refs":["bw3-86"],"reprinted":true,"versions":["normal","reverse"]},
 {"id":"bw3-87","image":"https://assets.tcgdex.net/en/bw/bw3/87","name":"Fraxure","number":"87","printed":"87/101","refs":["bw3-87"],"versions":["normal","holo-player-rewards-program","reverse"]},
 {"id":"bw3-88","image":"https://assets.tcgdex.net/en/bw/bw3/88","name":"Haxorus","number":"88","printed":"88/101","refs":["bw3-88"],"versions":["holo","reverse"]},
 {"id":"bw3-89","image":"https://assets.tcgdex.net/en/bw/bw3/89","name":"Druddigon","number":"89","printed":"89/101","refs":["bw3-89"],"versions":["normal","reverse"]},
 {"id":"bw3-90","image":"https://assets.tcgdex.net/en/bw/bw3/90","name":"Cover Fossil","number":"90","printed":"90/101","refs":["bw3-90"],"versions":["normal","reverse"]},
 {"id":"bw3-91","image":"https://assets.tcgdex.net/en/bw/bw3/91","name":"Eviolite","number":"91","printed":"91/101","refs":["bw3-91"],"versions":["normal","holo-player-rewards-program","reverse"]},
-{"id":"bw3-92","image":"https://assets.tcgdex.net/en/bw/bw3/92","name":"N","number":"92","printed":"92/101","refs":["bw3-92"],"versions":["normal","reverse"]},
+{"id":"bw3-92","image":"https://assets.tcgdex.net/en/bw/bw3/92","name":"N","number":"92","printed":"92/101","refs":["bw3-92"],"reprinted":true,"versions":["normal","reverse"]},
 {"id":"bw3-93","image":"https://assets.tcgdex.net/en/bw/bw3/93","name":"Plume Fossil","number":"93","printed":"93/101","refs":["bw3-93"],"versions":["normal","reverse"]},
 {"id":"bw3-94","image":"https://assets.tcgdex.net/en/bw/bw3/94","name":"Rocky Helmet","number":"94","printed":"94/101","refs":["bw3-94"],"versions":["normal","reverse"]},
 {"id":"bw3-95","image":"https://assets.tcgdex.net/en/bw/bw3/95","name":"Super Rod","number":"95","printed":"95/101","refs":["bw3-95"],"versions":["normal","reverse"]},
@@ -107,7 +107,7 @@
 {"id":"bw3-98","image":"https://assets.tcgdex.net/en/bw/bw3/98","name":"Victini","number":"98","printed":"98/101","refs":["bw3-98"],"versions":["holo"]},
 {"id":"bw3-99","image":"https://assets.tcgdex.net/en/bw/bw3/99","name":"Terrakion","number":"99","printed":"99/101","refs":["bw3-99"],"versions":["holo"]},
 {"id":"bw3-100","image":"https://assets.tcgdex.net/en/bw/bw3/100","name":"Cobalion","number":"100","printed":"100/101","refs":["bw3-100"],"versions":["holo"]},
-{"id":"bw3-101","image":"https://assets.tcgdex.net/en/bw/bw3/101","name":"N","number":"101","printed":"101/101","refs":["bw3-101"],"versions":["holo"]},
+{"id":"bw3-101","image":"https://assets.tcgdex.net/en/bw/bw3/101","name":"N","number":"101","printed":"101/101","refs":["bw3-101"],"reprinted":true,"versions":["holo"]},
 {"id":"bw3-102","image":"https://assets.tcgdex.net/en/bw/bw3/102","name":"Meowth","number":"102","printed":"102/101","refs":["bw3-102"],"versions":["holo"]}
 ]
 }

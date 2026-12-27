@@ -18,8 +18,8 @@
 {"id":"xy2-9","image":"https://assets.tcgdex.net/en/xy/xy2/9","name":"Roserade","number":"9","printed":"9/106","refs":["xy2-9"],"versions":["normal"]},
 {"id":"xy2-10","image":"https://assets.tcgdex.net/en/xy/xy2/10","name":"Maractus","number":"10","printed":"10/106","refs":["xy2-10"],"versions":["normal"]},
 {"id":"xy2-11","image":"https://assets.tcgdex.net/en/xy/xy2/11","name":"Charizard EX","number":"11","printed":"11/106","refs":["xy2-11"],"versions":["normal"]},
-{"id":"xy2-12","image":"https://assets.tcgdex.net/en/xy/xy2/12","name":"Charizard EX","number":"12","printed":"12/106","refs":["xy2-12"],"versions":["normal"]},
-{"id":"xy2-13","image":"https://assets.tcgdex.net/en/xy/xy2/13","name":"M Charizard EX","number":"13","printed":"13/106","refs":["xy2-13"],"versions":["normal"]},
+{"id":"xy2-12","image":"https://assets.tcgdex.net/en/xy/xy2/12","name":"Charizard EX","number":"12","printed":"12/106","refs":["xy2-12"],"reprinted":true,"versions":["normal"]},
+{"id":"xy2-13","image":"https://assets.tcgdex.net/en/xy/xy2/13","name":"M Charizard EX","number":"13","printed":"13/106","refs":["xy2-13"],"reprinted":true,"versions":["normal"]},
 {"id":"xy2-14","image":"https://assets.tcgdex.net/en/xy/xy2/14","name":"Ponyta","number":"14","printed":"14/106","refs":["xy2-14"],"versions":["normal"]},
 {"id":"xy2-15","image":"https://assets.tcgdex.net/en/xy/xy2/15","name":"Rapidash","number":"15","printed":"15/106","refs":["xy2-15"],"versions":["normal"]},
 {"id":"xy2-16","image":"https://assets.tcgdex.net/en/xy/xy2/16","name":"Torkoal","number":"16","printed":"16/106","refs":["xy2-16"],"versions":["normal"]},
@@ -114,7 +114,7 @@
 {"id":"xy2-104","image":"https://assets.tcgdex.net/en/xy/xy2/104","name":"Lysandre","number":"104","printed":"104/106","refs":["xy2-104"],"versions":["normal"]},
 {"id":"xy2-105","image":"https://assets.tcgdex.net/en/xy/xy2/105","name":"Pokémon Center Lady","number":"105","printed":"105/106","refs":["xy2-105"],"versions":["normal"]},
 {"id":"xy2-106","image":"https://assets.tcgdex.net/en/xy/xy2/106","name":"Pokémon Fan Club","number":"106","printed":"106/106","refs":["xy2-106"],"versions":["normal"]},
-{"id":"xy2-107","image":"https://assets.tcgdex.net/en/xy/xy2/107","name":"M Charizard EX","number":"107","printed":"107/106","refs":["xy2-107"],"versions":["normal"]},
+{"id":"xy2-107","image":"https://assets.tcgdex.net/en/xy/xy2/107","name":"M Charizard EX","number":"107","printed":"107/106","refs":["xy2-107"],"reprinted":true,"versions":["normal"]},
 {"id":"xy2-108","image":"https://assets.tcgdex.net/en/xy/xy2/108","name":"M Charizard EX","number":"108","printed":"108/106","refs":["xy2-108"],"versions":["normal"]},
 {"id":"xy2-109","image":"https://assets.tcgdex.net/en/xy/xy2/109","name":"M Kangaskhan EX","number":"109","printed":"109/106","refs":["xy2-109"],"versions":["normal"]}
 ]

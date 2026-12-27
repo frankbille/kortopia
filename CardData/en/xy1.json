@@ -7,8 +7,8 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"xy1-1","image":"https://assets.tcgdex.net/en/xy/xy1/1","name":"Venusaur EX","number":"1","printed":"1/146","refs":["xy1-1"],"versions":["normal"]},
-{"id":"xy1-2","image":"https://assets.tcgdex.net/en/xy/xy1/2","name":"M Venusaur EX","number":"2","printed":"2/146","refs":["xy1-2"],"versions":["normal"]},
+{"id":"xy1-1","image":"https://assets.tcgdex.net/en/xy/xy1/1","name":"Venusaur EX","number":"1","printed":"1/146","refs":["xy1-1"],"reprinted":true,"versions":["normal"]},
+{"id":"xy1-2","image":"https://assets.tcgdex.net/en/xy/xy1/2","name":"M Venusaur EX","number":"2","printed":"2/146","refs":["xy1-2"],"reprinted":true,"versions":["normal"]},
 {"id":"xy1-3","image":"https://assets.tcgdex.net/en/xy/xy1/3","name":"Weedle","number":"3","printed":"3/146","refs":["xy1-3"],"versions":["normal"]},
 {"id":"xy1-4","image":"https://assets.tcgdex.net/en/xy/xy1/4","name":"Kakuna","number":"4","printed":"4/146","refs":["xy1-4"],"versions":["normal"]},
 {"id":"xy1-5","image":"https://assets.tcgdex.net/en/xy/xy1/5","name":"Beedrill","number":"5","printed":"5/146","refs":["xy1-5"],"versions":["normal"]},
@@ -30,13 +30,13 @@
 {"id":"xy1-21","image":"https://assets.tcgdex.net/en/xy/xy1/21","name":"Magcargo","number":"21","printed":"21/146","refs":["xy1-21"],"versions":["normal"]},
 {"id":"xy1-22","image":"https://assets.tcgdex.net/en/xy/xy1/22","name":"Pansear","number":"22","printed":"22/146","refs":["xy1-22"],"versions":["normal"]},
 {"id":"xy1-23","image":"https://assets.tcgdex.net/en/xy/xy1/23","name":"Simisear","number":"23","printed":"23/146","refs":["xy1-23"],"versions":["normal"]},
-{"id":"xy1-24","image":"https://assets.tcgdex.net/en/xy/xy1/24","name":"Fennekin","number":"24","printed":"24/146","refs":["xy1-24"],"versions":["normal"]},
+{"id":"xy1-24","image":"https://assets.tcgdex.net/en/xy/xy1/24","name":"Fennekin","number":"24","printed":"24/146","refs":["xy1-24"],"reprinted":true,"versions":["normal"]},
 {"id":"xy1-25","image":"https://assets.tcgdex.net/en/xy/xy1/25","name":"Braixen","number":"25","printed":"25/146","refs":["xy1-25"],"versions":["normal"]},
 {"id":"xy1-26","image":"https://assets.tcgdex.net/en/xy/xy1/26","name":"Delphox","number":"26","printed":"26/146","refs":["xy1-26"],"versions":["normal"]},
 {"id":"xy1-27","image":"https://assets.tcgdex.net/en/xy/xy1/27","name":"Fletchinder","number":"27","printed":"27/146","refs":["xy1-27"],"versions":["normal"]},
 {"id":"xy1-28","image":"https://assets.tcgdex.net/en/xy/xy1/28","name":"Talonflame","number":"28","printed":"28/146","refs":["xy1-28"],"versions":["normal"]},
-{"id":"xy1-29","image":"https://assets.tcgdex.net/en/xy/xy1/29","name":"Blastoise EX","number":"29","printed":"29/146","refs":["xy1-29"],"versions":["normal"]},
-{"id":"xy1-30","image":"https://assets.tcgdex.net/en/xy/xy1/30","name":"M Blastoise EX","number":"30","printed":"30/146","refs":["xy1-30"],"versions":["normal"]},
+{"id":"xy1-29","image":"https://assets.tcgdex.net/en/xy/xy1/29","name":"Blastoise EX","number":"29","printed":"29/146","refs":["xy1-29"],"reprinted":true,"versions":["normal"]},
+{"id":"xy1-30","image":"https://assets.tcgdex.net/en/xy/xy1/30","name":"M Blastoise EX","number":"30","printed":"30/146","refs":["xy1-30"],"reprinted":true,"versions":["normal"]},
 {"id":"xy1-31","image":"https://assets.tcgdex.net/en/xy/xy1/31","name":"Shellder","number":"31","printed":"31/146","refs":["xy1-31"],"versions":["normal"]},
 {"id":"xy1-32","image":"https://assets.tcgdex.net/en/xy/xy1/32","name":"Cloyster","number":"32","printed":"32/146","refs":["xy1-32"],"versions":["normal"]},
 {"id":"xy1-33","image":"https://assets.tcgdex.net/en/xy/xy1/33","name":"Staryu","number":"33","printed":"33/146","refs":["xy1-33"],"versions":["normal"]},
@@ -93,7 +93,7 @@
 {"id":"xy1-84","image":"https://assets.tcgdex.net/en/xy/xy1/84","name":"Doublade","number":"84","printed":"84/146","refs":["xy1-84"],"versions":["normal"]},
 {"id":"xy1-85","image":"https://assets.tcgdex.net/en/xy/xy1/85","name":"Aegislash","number":"85","printed":"85/146","refs":["xy1-85"],"versions":["normal"]},
 {"id":"xy1-86","image":"https://assets.tcgdex.net/en/xy/xy1/86","name":"Aegislash","number":"86","printed":"86/146","refs":["xy1-86"],"versions":["normal"]},
-{"id":"xy1-87","image":"https://assets.tcgdex.net/en/xy/xy1/87","name":"Jigglypuff","number":"87","printed":"87/146","refs":["xy1-87"],"versions":["normal"]},
+{"id":"xy1-87","image":"https://assets.tcgdex.net/en/xy/xy1/87","name":"Jigglypuff","number":"87","printed":"87/146","refs":["xy1-87"],"reprinted":true,"versions":["normal"]},
 {"id":"xy1-88","image":"https://assets.tcgdex.net/en/xy/xy1/88","name":"Jigglypuff","number":"88","printed":"88/146","refs":["xy1-88"],"versions":["normal"]},
 {"id":"xy1-89","image":"https://assets.tcgdex.net/en/xy/xy1/89","name":"Wigglytuff","number":"89","printed":"89/146","refs":["xy1-89"],"versions":["normal"]},
 {"id":"xy1-90","image":"https://assets.tcgdex.net/en/xy/xy1/90","name":"Wigglytuff","number":"90","printed":"90/146","refs":["xy1-90"],"versions":["normal"]},
@@ -103,7 +103,7 @@
 {"id":"xy1-94","image":"https://assets.tcgdex.net/en/xy/xy1/94","name":"Swirlix","number":"94","printed":"94/146","refs":["xy1-94"],"versions":["normal"]},
 {"id":"xy1-95","image":"https://assets.tcgdex.net/en/xy/xy1/95","name":"Slurpuff","number":"95","printed":"95/146","refs":["xy1-95"],"versions":["normal"]},
 {"id":"xy1-96","image":"https://assets.tcgdex.net/en/xy/xy1/96","name":"Xerneas","number":"96","printed":"96/146","refs":["xy1-96"],"versions":["normal"]},
-{"id":"xy1-97","image":"https://assets.tcgdex.net/en/xy/xy1/97","name":"Xerneas EX","number":"97","printed":"97/146","refs":["xy1-97"],"versions":["normal"]},
+{"id":"xy1-97","image":"https://assets.tcgdex.net/en/xy/xy1/97","name":"Xerneas EX","number":"97","printed":"97/146","refs":["xy1-97"],"reprinted":true,"versions":["normal"]},
 {"id":"xy1-98","image":"https://assets.tcgdex.net/en/xy/xy1/98","name":"Doduo","number":"98","printed":"98/146","refs":["xy1-98"],"versions":["normal"]},
 {"id":"xy1-99","image":"https://assets.tcgdex.net/en/xy/xy1/99","name":"Dodrio","number":"99","printed":"99/146","refs":["xy1-99"],"versions":["normal"]},
 {"id":"xy1-100","image":"https://assets.tcgdex.net/en/xy/xy1/100","name":"Tauros","number":"100","printed":"100/146","refs":["xy1-100"],"versions":["normal"]},
@@ -152,6 +152,6 @@
 {"id":"xy1-143","image":"https://assets.tcgdex.net/en/xy/xy1/143","name":"Emolga EX","number":"143","printed":"143/146","refs":["xy1-143"],"versions":["normal"]},
 {"id":"xy1-144","image":"https://assets.tcgdex.net/en/xy/xy1/144","name":"Yveltal EX","number":"144","printed":"144/146","refs":["xy1-144"],"versions":["normal"]},
 {"id":"xy1-145","image":"https://assets.tcgdex.net/en/xy/xy1/145","name":"Skarmory EX","number":"145","printed":"145/146","refs":["xy1-145"],"versions":["normal"]},
-{"id":"xy1-146","image":"https://assets.tcgdex.net/en/xy/xy1/146","name":"Xerneas EX","number":"146","printed":"146/146","refs":["xy1-146"],"versions":["normal"]}
+{"id":"xy1-146","image":"https://assets.tcgdex.net/en/xy/xy1/146","name":"Xerneas EX","number":"146","printed":"146/146","refs":["xy1-146"],"reprinted":true,"versions":["normal"]}
 ]
 }

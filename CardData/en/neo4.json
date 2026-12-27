@@ -112,7 +112,7 @@
 {"id":"neo4-103","image":"https://assets.tcgdex.net/en/neo/neo4/103","name":"Team Rocket's Evil Deeds","number":"103","printed":"103/105","refs":["neo4-103"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo4-104","image":"https://assets.tcgdex.net/en/neo/neo4/104","name":"Heal Powder","number":"104","printed":"104/105","refs":["neo4-104"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo4-105","image":"https://assets.tcgdex.net/en/neo/neo4/105","name":"Mail from Bill","number":"105","printed":"105/105","refs":["neo4-105"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo4-106","image":"https://assets.tcgdex.net/en/neo/neo4/106","name":"Shining Celebi","number":"106","printed":"106/105","refs":["neo4-106"],"versions":["holo","holo-1st-edition"]},
+{"id":"neo4-106","image":"https://assets.tcgdex.net/en/neo/neo4/106","name":"Shining Celebi","number":"106","printed":"106/105","refs":["neo4-106"],"reprinted":true,"versions":["holo","holo-1st-edition"]},
 {"id":"neo4-107","image":"https://assets.tcgdex.net/en/neo/neo4/107","name":"Shining Charizard","number":"107","printed":"107/105","refs":["neo4-107"],"versions":["holo","holo-1st-edition"]},
 {"id":"neo4-108","image":"https://assets.tcgdex.net/en/neo/neo4/108","name":"Shining Kabutops","number":"108","printed":"108/105","refs":["neo4-108"],"versions":["holo","holo-1st-edition"]},
 {"id":"neo4-109","image":"https://assets.tcgdex.net/en/neo/neo4/109","name":"Shining Mewtwo","number":"109","printed":"109/105","refs":["neo4-109"],"versions":["holo","holo-1st-edition"]},

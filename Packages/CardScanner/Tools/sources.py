@@ -24,8 +24,14 @@ CLASSICS = [
 ALTERNATES = {"24a": "xy4", "28a": "g1", "54a": "xy10", "55a": "xy3", "92a": "xy6", "107a": "xy9"}
 
 
+# TCGdex shows the alternate artwork ("28a") for these too.
+WRONG_PICTURES = {"g1-28", "g1-73", "xy4-65", "xy6-92", "xy8-146", "xy10-43"}
+
+
 def pokemontcg(set_id, number):
     """(set, number) at pokemontcg.io, or None."""
+    if f"{set_id}-{number}" in WRONG_PICTURES:
+        return set_id, number
     if set_id == "cel25cc":
         return "cel25c", CLASSICS[int(number[2:]) - 1][0]
     if set_id == "xya":

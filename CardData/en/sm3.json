@@ -7,7 +7,7 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"sm3-1","image":"https://assets.tcgdex.net/en/sm/sm3/1","name":"Caterpie","number":"1","printed":"1/147","refs":["sm3-1"],"versions":["normal","reverse"]},
+{"id":"sm3-1","image":"https://assets.tcgdex.net/en/sm/sm3/1","name":"Caterpie","number":"1","printed":"1/147","refs":["sm3-1"],"reprinted":true,"versions":["normal","reverse"]},
 {"id":"sm3-2","image":"https://assets.tcgdex.net/en/sm/sm3/2","name":"Metapod","number":"2","printed":"2/147","refs":["sm3-2"],"versions":["normal","reverse"]},
 {"id":"sm3-3","image":"https://assets.tcgdex.net/en/sm/sm3/3","name":"Butterfree","number":"3","printed":"3/147","refs":["sm3-3"],"versions":["normal","reverse"]},
 {"id":"sm3-4","image":"https://assets.tcgdex.net/en/sm/sm3/4","name":"Oddish","number":"4","printed":"4/147","refs":["sm3-4"],"versions":["normal","reverse"]},
@@ -24,7 +24,7 @@
 {"id":"sm3-15","image":"https://assets.tcgdex.net/en/sm/sm3/15","name":"Araquanid","number":"15","printed":"15/147","refs":["sm3-15"],"versions":["normal","reverse"]},
 {"id":"sm3-16","image":"https://assets.tcgdex.net/en/sm/sm3/16","name":"Wimpod","number":"16","printed":"16/147","refs":["sm3-16"],"versions":["normal","reverse"]},
 {"id":"sm3-17","image":"https://assets.tcgdex.net/en/sm/sm3/17","name":"Golisopod GX","number":"17","printed":"17/147","refs":["sm3-17"],"versions":["holo"]},
-{"id":"sm3-18","image":"https://assets.tcgdex.net/en/sm/sm3/18","name":"Charmander","number":"18","printed":"18/147","refs":["sm3-18"],"versions":["normal","holo","reverse"]},
+{"id":"sm3-18","image":"https://assets.tcgdex.net/en/sm/sm3/18","name":"Charmander","number":"18","printed":"18/147","refs":["sm3-18"],"reprinted":true,"versions":["normal","holo","reverse"]},
 {"id":"sm3-19","image":"https://assets.tcgdex.net/en/sm/sm3/19","name":"Charmeleon","number":"19","printed":"19/147","refs":["sm3-19"],"versions":["normal","holo","reverse"]},
 {"id":"sm3-20","image":"https://assets.tcgdex.net/en/sm/sm3/20","name":"Charizard GX","number":"20","printed":"20/147","refs":["sm3-20"],"versions":["holo"]},
 {"id":"sm3-21","image":"https://assets.tcgdex.net/en/sm/sm3/21","name":"Ho-Oh GX","number":"21","printed":"21/147","refs":["sm3-21"],"versions":["holo"]},

@@ -49,7 +49,7 @@
 {"id":"dp6-40","image":"https://assets.tcgdex.net/en/dp/dp6/40","name":"Shedinja","number":"40","printed":"40/146","refs":["dp6-40"],"versions":["normal","reverse"]},
 {"id":"dp6-41","image":"https://assets.tcgdex.net/en/dp/dp6/41","name":"Torkoal","number":"41","printed":"41/146","refs":["dp6-41"],"versions":["normal","reverse"]},
 {"id":"dp6-42","image":"https://assets.tcgdex.net/en/dp/dp6/42","name":"Unown !","number":"42","printed":"42/146","refs":["dp6-42"],"versions":["normal","reverse"]},
-{"id":"dp6-43","image":"https://assets.tcgdex.net/en/dp/dp6/43","name":"Uxie","number":"43","printed":"43/146","refs":["dp6-43"],"versions":["normal","reverse","holo-league","normal-tsubasa-nakamura","normal-jason-martinez","normal-david-cohen","normal-michael-pramawat","normal-mychael-bryan","normal-yuka-furusawa","normal-yuta-komatsuda"]},
+{"id":"dp6-43","image":"https://assets.tcgdex.net/en/dp/dp6/43","name":"Uxie","number":"43","printed":"43/146","refs":["dp6-43"],"reprinted":true,"versions":["normal","reverse","holo-league","normal-tsubasa-nakamura","normal-jason-martinez","normal-david-cohen","normal-michael-pramawat","normal-mychael-bryan","normal-yuka-furusawa","normal-yuta-komatsuda"]},
 {"id":"dp6-44","image":"https://assets.tcgdex.net/en/dp/dp6/44","name":"Victreebel","number":"44","printed":"44/146","refs":["dp6-44"],"versions":["normal","reverse"]},
 {"id":"dp6-45","image":"https://assets.tcgdex.net/en/dp/dp6/45","name":"Vileplume","number":"45","printed":"45/146","refs":["dp6-45"],"versions":["normal","reverse"]},
 {"id":"dp6-46","image":"https://assets.tcgdex.net/en/dp/dp6/46","name":"Anorith","number":"46","printed":"46/146","refs":["dp6-46"],"versions":["normal","reverse"]},

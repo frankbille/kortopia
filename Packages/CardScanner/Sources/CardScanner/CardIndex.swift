@@ -25,8 +25,8 @@ public final class CardIndex: Sendable {
     private let shared = Mutex<[Int: [Card]]>([:])
 
     /// Artwork this alike may be the same artwork, so that only the number says which card it is. Less is needed of two
-    /// cards with the same name, which are the likely reprints.
-    static let sameArtwork: Float = 0.90, sameArtworkAndName: Float = 0.80
+    /// cards with the same name, which are the likely reprints, and less still of two that are known to be printed again.
+    static let sameArtwork: Float = 0.90, sameArtworkAndName: Float = 0.80, sameReprint: Float = 0.65
     private static let pieceRows = 256
 
     /// - Parameter prints: the content of the `.prints` files, their rows in the order of the cards' `refs`.
@@ -176,9 +176,11 @@ public final class CardIndex: Sendable {
             query.withUnsafeMutableBufferPointer {
                 Prints.floats(p.data, from: (p.first + row - p.row) * dim * 2, count: dim, into: $0.baseAddress!)
             }
-            for (r, score) in scores(query).enumerated() where score >= Self.sameArtworkAndName && rowCard[r] != index
-                && (score >= Self.sameArtwork || names[rowCard[r]] == names[index]) {
-                found[rowCard[r]] = max(found[rowCard[r]] ?? 0, score)
+            for (r, score) in scores(query).enumerated() where score >= Self.sameReprint && rowCard[r] != index {
+                let other = rowCard[r], sameName = names[other] == names[index]
+                let needed = !sameName ? Self.sameArtwork
+                    : cards[index].reprinted && cards[other].reprinted ? Self.sameReprint : Self.sameArtworkAndName
+                if score >= needed { found[other] = max(found[other] ?? 0, score) }
             }
         }
         let result = found.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { cards[$0.key] }

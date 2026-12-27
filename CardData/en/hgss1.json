@@ -113,7 +113,7 @@
 {"id":"hgss1-104","image":"https://assets.tcgdex.net/en/hgss/hgss1/104","name":"Rainbow Energy","number":"104","printed":"104/123","refs":["hgss1-104"],"versions":["normal","reverse","holo-player-rewards-program","normal-ross-cawthorn"]},
 {"id":"hgss1-105","image":"https://assets.tcgdex.net/en/hgss/hgss1/105","name":"Ampharos","number":"105","printed":"105/123","refs":["hgss1-105"],"versions":["holo"]},
 {"id":"hgss1-106","image":"https://assets.tcgdex.net/en/hgss/hgss1/106","name":"Blissey","number":"106","printed":"106/123","refs":["hgss1-106"],"versions":["holo","normal-ross-cawthorn"]},
-{"id":"hgss1-107","image":"https://assets.tcgdex.net/en/hgss/hgss1/107","name":"Donphan","number":"107","printed":"107/123","refs":["hgss1-107"],"versions":["holo","normal-ross-cawthorn"]},
+{"id":"hgss1-107","image":"https://assets.tcgdex.net/en/hgss/hgss1/107","name":"Donphan","number":"107","printed":"107/123","refs":["hgss1-107"],"reprinted":true,"versions":["holo","normal-ross-cawthorn"]},
 {"id":"hgss1-108","image":"https://assets.tcgdex.net/en/hgss/hgss1/108","name":"Feraligatr","number":"108","printed":"108/123","refs":["hgss1-108"],"versions":["holo"]},
 {"id":"hgss1-109","image":"https://assets.tcgdex.net/en/hgss/hgss1/109","name":"Meganium","number":"109","printed":"109/123","refs":["hgss1-109"],"versions":["holo"]},
 {"id":"hgss1-110","image":"https://assets.tcgdex.net/en/hgss/hgss1/110","name":"Typhlosion","number":"110","printed":"110/123","refs":["hgss1-110"],"versions":["holo","normal-christopher-kan"]},

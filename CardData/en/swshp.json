@@ -7,9 +7,9 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"swshp-SWSH001","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH001","name":"Grookey","number":"SWSH001","printed":"SWSH 1","refs":["swshp-SWSH001"],"versions":["holo"]},
-{"id":"swshp-SWSH002","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH002","name":"Scorbunny","number":"SWSH002","printed":"SWSH 2","refs":["swshp-SWSH002"],"versions":["holo"]},
-{"id":"swshp-SWSH003","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH003","name":"Sobble","number":"SWSH003","printed":"SWSH 3","refs":["swshp-SWSH003"],"versions":["holo"]},
+{"id":"swshp-SWSH001","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH001","name":"Grookey","number":"SWSH001","printed":"SWSH 1","refs":["swshp-SWSH001"],"reprinted":true,"versions":["holo"]},
+{"id":"swshp-SWSH002","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH002","name":"Scorbunny","number":"SWSH002","printed":"SWSH 2","refs":["swshp-SWSH002"],"reprinted":true,"versions":["holo"]},
+{"id":"swshp-SWSH003","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH003","name":"Sobble","number":"SWSH003","printed":"SWSH 3","refs":["swshp-SWSH003"],"reprinted":true,"versions":["holo"]},
 {"id":"swshp-SWSH004","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH004","name":"Meowth V","number":"SWSH004","printed":"SWSH 4","refs":["swshp-SWSH004"],"versions":["holo"]},
 {"id":"swshp-SWSH005","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH005","name":"Meowth VMAX","number":"SWSH005","printed":"SWSH 5","refs":["swshp-SWSH005"],"versions":["holo"]},
 {"id":"swshp-SWSH006","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH006","name":"Rillaboom","number":"SWSH006","printed":"SWSH 6","refs":["swshp-SWSH006"],"versions":["holo-set-logo","holo-set-logo-staff"]},
@@ -24,7 +24,7 @@
 {"id":"swshp-SWSH015","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH015","name":"Cinderace V","number":"SWSH015","printed":"SWSH 15","refs":["swshp-SWSH015"],"versions":["holo"]},
 {"id":"swshp-SWSH016","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH016","name":"Inteleon V","number":"SWSH016","printed":"SWSH 16","refs":["swshp-SWSH016"],"versions":["holo"]},
 {"id":"swshp-SWSH017","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH017","name":"Toxtricity V","number":"SWSH017","printed":"SWSH 17","refs":["swshp-SWSH017"],"versions":["holo"]},
-{"id":"swshp-SWSH018","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH018","name":"Zacian V","number":"SWSH018","printed":"SWSH 18","refs":["swshp-SWSH018"],"versions":["holo"]},
+{"id":"swshp-SWSH018","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH018","name":"Zacian V","number":"SWSH018","printed":"SWSH 18","refs":["swshp-SWSH018"],"reprinted":true,"versions":["holo"]},
 {"id":"swshp-SWSH019","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH019","name":"Zamazenta V","number":"SWSH019","printed":"SWSH 19","refs":["swshp-SWSH019"],"versions":["holo"]},
 {"id":"swshp-SWSH020","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH020","name":"Pikachu","number":"SWSH020","printed":"SWSH 20","refs":["swshp-SWSH020"],"versions":["holo"]},
 {"id":"swshp-SWSH021","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH021","name":"Polteageist V","number":"SWSH021","printed":"SWSH 21","refs":["swshp-SWSH021"],"versions":["holo"]},
@@ -82,7 +82,7 @@
 {"id":"swshp-SWSH073","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH073","name":"Sobble","number":"SWSH073","printed":"SWSH 73","refs":["swshp-SWSH073"],"versions":["holo-cosmos"]},
 {"id":"swshp-SWSH074","name":"Special Delivery Pikachu","number":"SWSH074","printed":"SWSH 74","refs":["swshp-SWSH074"],"versions":["holo-cosmos"]},
 {"id":"swshp-SWSH075","name":"Special Delivery Charizard","number":"SWSH075","printed":"SWSH 75","refs":["swshp-SWSH075"],"versions":["holo-cosmos"]},
-{"id":"swshp-SWSH076","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH076","name":"Zacian V","number":"SWSH076","printed":"SWSH 76","refs":["swshp-SWSH076"],"versions":["holo"]},
+{"id":"swshp-SWSH076","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH076","name":"Zacian V","number":"SWSH076","printed":"SWSH 76","refs":["swshp-SWSH076"],"reprinted":true,"versions":["holo"]},
 {"id":"swshp-SWSH077","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH077","name":"Zamazenta V","number":"SWSH077","printed":"SWSH 77","refs":["swshp-SWSH077"],"versions":["holo"]},
 {"id":"swshp-SWSH078","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH078","name":"Orbeetle V","number":"SWSH078","printed":"SWSH 78","refs":["swshp-SWSH078"],"versions":["holo"]},
 {"id":"swshp-SWSH079","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH079","name":"Galarian Mr. Rime","number":"SWSH079","printed":"SWSH 79","refs":["swshp-SWSH079"],"versions":["holo-cosmos"]},
@@ -298,7 +298,7 @@
 {"id":"swshp-SWSH289","name":"Morpeko V-UNION","number":"SWSH289","printed":"SWSH 289","refs":["swshp-SWSH289"],"versions":["holo"]},
 {"id":"swshp-SWSH290","name":"Morpeko V-UNION","number":"SWSH290","printed":"SWSH 290","refs":["swshp-SWSH290"],"versions":["holo"]},
 {"id":"swshp-SWSH291","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH291","name":"Lucario VSTAR","number":"SWSH291","printed":"SWSH 291","refs":["swshp-SWSH291"],"versions":["holo"]},
-{"id":"swshp-SWSH292","name":"Zacian V","number":"SWSH292","printed":"SWSH 292","refs":["swshp-SWSH292"],"versions":["holo"]},
+{"id":"swshp-SWSH292","name":"Zacian V","number":"SWSH292","printed":"SWSH 292","refs":["swshp-SWSH292"],"reprinted":true,"versions":["holo"]},
 {"id":"swshp-SWSH293","name":"Zamazenta V","number":"SWSH293","printed":"SWSH 293","refs":["swshp-SWSH293"],"versions":["holo"]},
 {"id":"swshp-SWSH294","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH294","name":"Hisuian Electrode V","number":"SWSH294","printed":"SWSH 294","refs":["swshp-SWSH294"],"versions":["holo"]},
 {"id":"swshp-SWSH295","image":"https://assets.tcgdex.net/en/swsh/swshp/SWSH295","name":"Virizion V","number":"SWSH295","printed":"SWSH 295","refs":["swshp-SWSH295"],"versions":["holo"]},
@@ -313,6 +313,6 @@
 {"id":"swshp-SWSH304","name":"Arcanine","number":"SWSH304","printed":"SWSH 304","refs":["swshp-SWSH304"],"versions":["normal-illustration-contest-2022"]},
 {"id":"swshp-SWSH305","name":"Greninja","number":"SWSH305","printed":"SWSH 305","refs":["swshp-SWSH305"],"versions":["normal-illustration-contest-2022"]},
 {"id":"swshp-SWSH306","name":"Arceus V","number":"SWSH306","printed":"SWSH 306","refs":["swshp-SWSH306"],"versions":["holo"]},
-{"id":"swshp-SWSH307","name":"Arceus VSTAR","number":"SWSH307","printed":"SWSH 307","refs":["swshp-SWSH307"],"versions":["holo"]}
+{"id":"swshp-SWSH307","name":"Arceus VSTAR","number":"SWSH307","printed":"SWSH 307","refs":["swshp-SWSH307"],"reprinted":true,"versions":["holo"]}
 ]
 }

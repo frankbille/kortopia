@@ -117,17 +117,26 @@ def printed_key(set_, card):
     return None
 
 
-def reprinted(missing, cards, details):
-    """Marks the cards that one we have no picture of repeats: their artwork alone doesn't say which of the two it is."""
+def reprints(set_id):
+    """Sets that mostly repeat cards of other sets."""
+    return (set_id.startswith(("tk-", "pop")) or re.fullmatch(r"\d{4}[a-z]+", set_id) is not None
+            or set_id in ("mfb", "base4", "lc", "xy12", "cel25cc", "30th-c"))
+
+
+def reprinted(missing, sets, details):
+    """Marks the cards that are printed again, with the same name, text and illustrator, in a set of reprints or as a card we
+    have no picture of: their artwork alone doesn't say which of the two it is."""
     def key(card_id):
         d = details[card_id]
         if not d.get("illustrator"):
             return None
         return d["name"], d["illustrator"], d.get("hp"), tuple(a.get("name") for a in d.get("attacks") or [])
 
-    keys = {key(i) for i in missing} - {None}
-    for c in cards:
-        if c["refs"] and key(c["id"]) in keys:
+    cards = [(c, key(c["id"]), reprints(s["id"])) for s in sets for c in s["cards"]]
+    times = collections.Counter(k for _, k, _ in cards)
+    keys = {key(i) for i in missing} | {k for _, k, again in cards if again and times[k] > 1}
+    for c, k, _ in cards:
+        if c["refs"] and k is not None and k in keys:
             c["reprinted"] = True
 
 
@@ -183,7 +192,7 @@ def main(refresh):
             cards = []
             for c in s["cards"]:
                 refs, printed = [], printed_key(s, c)
-                if c.get("image"):
+                if c.get("image") and c["id"] not in sources.WRONG_PICTURES:
                     refs = [(c["id"], c["image"])]
                 elif s["id"] == "30th-c":
                     originals = [get("cards/" + o) for o in CLASSIC_ORIGINALS[c["localId"]]]
@@ -201,7 +210,8 @@ def main(refresh):
                     printed = printed_key(base, c)
                 jobs += [r for r in refs if r[1]]
                 cards.append({"id": c["id"], "name": c["name"], "number": c["localId"], "refs": [r for r, _ in refs],
-                              "printed": printed, "versions": versions(details[c["id"]]), "image": c.get("image")})
+                              "printed": printed, "versions": versions(details[c["id"]]),
+                              "image": None if c["id"] in sources.WRONG_PICTURES else c.get("image")})
             numberless = s["id"] in CODE_SETS or s["id"] in BARE_NUMBER_SETS
             catalog.append({"id": s["id"], "name": s["name"], "releaseDate": s["releaseDate"],
                             "official": 0 if numberless else s["cardCount"]["official"], "cards": cards})
@@ -222,7 +232,7 @@ def main(refresh):
                 left_out.append(c["id"])
         s["cards"] = kept
     catalog = [s for s in catalog if s["cards"]]
-    reprinted(left_out, [c for s in catalog for c in s["cards"]], details)
+    reprinted(left_out, catalog, details)
     write(os.path.join(SHARED, "catalog", LANGUAGE + ".json"),
           json.dumps({"language": LANGUAGE, "sets": catalog}, ensure_ascii=False, indent=1).encode())
     print(f"{sum(len(s['cards']) for s in catalog)} cards in {len(catalog)} sets")

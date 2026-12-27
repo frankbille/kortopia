@@ -209,7 +209,7 @@
 {"id":"sv02-200","image":"https://assets.tcgdex.net/en/sv/sv02/200","name":"Pyroar","number":"200","printed":"200/193","refs":["sv02-200"],"versions":["holo"]},
 {"id":"sv02-201","image":"https://assets.tcgdex.net/en/sv/sv02/201","name":"Fuecoco","number":"201","printed":"201/193","refs":["sv02-201"],"versions":["holo"]},
 {"id":"sv02-202","image":"https://assets.tcgdex.net/en/sv/sv02/202","name":"Crocalor","number":"202","printed":"202/193","refs":["sv02-202"],"versions":["holo"]},
-{"id":"sv02-203","image":"https://assets.tcgdex.net/en/sv/sv02/203","name":"Magikarp","number":"203","printed":"203/193","refs":["sv02-203"],"versions":["holo"]},
+{"id":"sv02-203","image":"https://assets.tcgdex.net/en/sv/sv02/203","name":"Magikarp","number":"203","printed":"203/193","refs":["sv02-203"],"reprinted":true,"versions":["holo"]},
 {"id":"sv02-204","image":"https://assets.tcgdex.net/en/sv/sv02/204","name":"Marill","number":"204","printed":"204/193","refs":["sv02-204"],"versions":["holo"]},
 {"id":"sv02-205","image":"https://assets.tcgdex.net/en/sv/sv02/205","name":"Eiscue","number":"205","printed":"205/193","refs":["sv02-205"],"versions":["holo"]},
 {"id":"sv02-206","image":"https://assets.tcgdex.net/en/sv/sv02/206","name":"Quaxly","number":"206","printed":"206/193","refs":["sv02-206"],"versions":["holo"]},

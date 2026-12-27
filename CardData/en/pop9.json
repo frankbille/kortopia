@@ -20,7 +20,7 @@
 {"id":"pop9-11","image":"https://assets.tcgdex.net/en/pop/pop9/11","name":"Pichu","number":"11","printed":"11/17","refs":["pop9-11"],"versions":["normal"]},
 {"id":"pop9-12","image":"https://assets.tcgdex.net/en/pop/pop9/12","name":"Buneary","number":"12","printed":"12/17","refs":["pop9-12"],"versions":["normal"]},
 {"id":"pop9-13","image":"https://assets.tcgdex.net/en/pop/pop9/13","name":"Chimchar","number":"13","printed":"13/17","refs":["pop9-13"],"versions":["normal"]},
-{"id":"pop9-14","image":"https://assets.tcgdex.net/en/pop/pop9/14","name":"Gible","number":"14","printed":"14/17","refs":["pop9-14"],"versions":["normal"]},
+{"id":"pop9-14","image":"https://assets.tcgdex.net/en/pop/pop9/14","name":"Gible","number":"14","printed":"14/17","refs":["pop9-14"],"reprinted":true,"versions":["normal"]},
 {"id":"pop9-15","image":"https://assets.tcgdex.net/en/pop/pop9/15","name":"Pikachu","number":"15","printed":"15/17","refs":["pop9-15"],"versions":["normal","normal-pokemon-day"]},
 {"id":"pop9-16","image":"https://assets.tcgdex.net/en/pop/pop9/16","name":"Piplup","number":"16","printed":"16/17","refs":["pop9-16"],"versions":["normal"]},
 {"id":"pop9-17","image":"https://assets.tcgdex.net/en/pop/pop9/17","name":"Turtwig","number":"17","printed":"17/17","refs":["pop9-17"],"versions":["normal"]}

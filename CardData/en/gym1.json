@@ -24,7 +24,7 @@
 {"id":"gym1-15","image":"https://assets.tcgdex.net/en/gym/gym1/15","name":"Brock","number":"15","printed":"15/132","refs":["gym1-15"],"versions":["holo","holo-1st-edition"]},
 {"id":"gym1-16","image":"https://assets.tcgdex.net/en/gym/gym1/16","name":"Erika","number":"16","printed":"16/132","refs":["gym1-16"],"versions":["holo","holo-1st-edition"]},
 {"id":"gym1-17","image":"https://assets.tcgdex.net/en/gym/gym1/17","name":"Lt. Surge","number":"17","printed":"17/132","refs":["gym1-17"],"versions":["holo","holo-1st-edition"]},
-{"id":"gym1-18","image":"https://assets.tcgdex.net/en/gym/gym1/18","name":"Misty","number":"18","printed":"18/132","refs":["gym1-18"],"versions":["holo","holo-1st-edition"]},
+{"id":"gym1-18","image":"https://assets.tcgdex.net/en/gym/gym1/18","name":"Misty","number":"18","printed":"18/132","refs":["gym1-18"],"reprinted":true,"versions":["holo","holo-1st-edition"]},
 {"id":"gym1-19","image":"https://assets.tcgdex.net/en/gym/gym1/19","name":"The Rocket's Trap","number":"19","printed":"19/132","refs":["gym1-19"],"versions":["holo","holo-1st-edition"]},
 {"id":"gym1-20","image":"https://assets.tcgdex.net/en/gym/gym1/20","name":"Brock's Golem","number":"20","printed":"20/132","refs":["gym1-20"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-21","image":"https://assets.tcgdex.net/en/gym/gym1/21","name":"Brock's Onix","number":"21","printed":"21/132","refs":["gym1-21"],"versions":["normal","normal-1st-edition"]},
@@ -108,7 +108,7 @@
 {"id":"gym1-99","image":"https://assets.tcgdex.net/en/gym/gym1/99","name":"Charity","number":"99","printed":"99/132","refs":["gym1-99"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-100","image":"https://assets.tcgdex.net/en/gym/gym1/100","name":"Erika","number":"100","printed":"100/132","refs":["gym1-100"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-101","image":"https://assets.tcgdex.net/en/gym/gym1/101","name":"Lt. Surge","number":"101","printed":"101/132","refs":["gym1-101"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym1-102","image":"https://assets.tcgdex.net/en/gym/gym1/102","name":"Misty","number":"102","printed":"102/132","refs":["gym1-102"],"versions":["normal","normal-1st-edition"]},
+{"id":"gym1-102","image":"https://assets.tcgdex.net/en/gym/gym1/102","name":"Misty","number":"102","printed":"102/132","refs":["gym1-102"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-103","image":"https://assets.tcgdex.net/en/gym/gym1/103","name":"No Removal Gym","number":"103","printed":"103/132","refs":["gym1-103"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-104","image":"https://assets.tcgdex.net/en/gym/gym1/104","name":"The Rocket's Training Gym","number":"104","printed":"104/132","refs":["gym1-104"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-105","image":"https://assets.tcgdex.net/en/gym/gym1/105","name":"Blaine's Last Resort","number":"105","printed":"105/132","refs":["gym1-105"],"versions":["normal","normal-1st-edition"]},
@@ -133,11 +133,11 @@
 {"id":"gym1-124","image":"https://assets.tcgdex.net/en/gym/gym1/124","name":"Narrow Gym","number":"124","printed":"124/132","refs":["gym1-124"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-125","image":"https://assets.tcgdex.net/en/gym/gym1/125","name":"Sabrina's Gaze","number":"125","printed":"125/132","refs":["gym1-125"],"versions":["normal","normal-1st-edition"]},
 {"id":"gym1-126","image":"https://assets.tcgdex.net/en/gym/gym1/126","name":"Trash Exchange","number":"126","printed":"126/132","refs":["gym1-126"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym1-127","image":"https://assets.tcgdex.net/en/gym/gym1/127","name":"Fighting Energy","number":"127","printed":"127/132","refs":["gym1-127"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym1-128","image":"https://assets.tcgdex.net/en/gym/gym1/128","name":"Fire Energy","number":"128","printed":"128/132","refs":["gym1-128"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym1-129","image":"https://assets.tcgdex.net/en/gym/gym1/129","name":"Grass Energy","number":"129","printed":"129/132","refs":["gym1-129"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym1-130","image":"https://assets.tcgdex.net/en/gym/gym1/130","name":"Lightning Energy","number":"130","printed":"130/132","refs":["gym1-130"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym1-131","image":"https://assets.tcgdex.net/en/gym/gym1/131","name":"Psychic Energy","number":"131","printed":"131/132","refs":["gym1-131"],"versions":["normal","normal-1st-edition"]},
-{"id":"gym1-132","image":"https://assets.tcgdex.net/en/gym/gym1/132","name":"Water Energy","number":"132","printed":"132/132","refs":["gym1-132"],"versions":["normal","normal-1st-edition"]}
+{"id":"gym1-127","image":"https://assets.tcgdex.net/en/gym/gym1/127","name":"Fighting Energy","number":"127","printed":"127/132","refs":["gym1-127"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym1-128","image":"https://assets.tcgdex.net/en/gym/gym1/128","name":"Fire Energy","number":"128","printed":"128/132","refs":["gym1-128"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym1-129","image":"https://assets.tcgdex.net/en/gym/gym1/129","name":"Grass Energy","number":"129","printed":"129/132","refs":["gym1-129"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym1-130","image":"https://assets.tcgdex.net/en/gym/gym1/130","name":"Lightning Energy","number":"130","printed":"130/132","refs":["gym1-130"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym1-131","image":"https://assets.tcgdex.net/en/gym/gym1/131","name":"Psychic Energy","number":"131","printed":"131/132","refs":["gym1-131"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"gym1-132","image":"https://assets.tcgdex.net/en/gym/gym1/132","name":"Water Energy","number":"132","printed":"132/132","refs":["gym1-132"],"reprinted":true,"versions":["normal","normal-1st-edition"]}
 ]
 }

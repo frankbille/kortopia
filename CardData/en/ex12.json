@@ -94,7 +94,7 @@
 {"id":"ex12-85","image":"https://assets.tcgdex.net/en/ex/ex12/85","name":"Banette ex","number":"85","printed":"85/92","refs":["ex12-85"],"versions":["holo","holo-jeremy-scharff-kim"]},
 {"id":"ex12-86","image":"https://assets.tcgdex.net/en/ex/ex12/86","name":"Dustox ex","number":"86","printed":"86/92","refs":["ex12-86"],"versions":["holo"]},
 {"id":"ex12-87","image":"https://assets.tcgdex.net/en/ex/ex12/87","name":"Flygon ex","number":"87","printed":"87/92","refs":["ex12-87"],"versions":["holo"]},
-{"id":"ex12-88","image":"https://assets.tcgdex.net/en/ex/ex12/88","name":"Mew ex","number":"88","printed":"88/92","refs":["ex12-88"],"versions":["holo","holo-jason-klaczynski","holo-tom-roos"]},
+{"id":"ex12-88","image":"https://assets.tcgdex.net/en/ex/ex12/88","name":"Mew ex","number":"88","printed":"88/92","refs":["ex12-88"],"reprinted":true,"versions":["holo","holo-jason-klaczynski","holo-tom-roos"]},
 {"id":"ex12-89","image":"https://assets.tcgdex.net/en/ex/ex12/89","name":"Walrein ex","number":"89","printed":"89/92","refs":["ex12-89"],"versions":["holo"]},
 {"id":"ex12-90","image":"https://assets.tcgdex.net/en/ex/ex12/90","name":"Regice ☆","number":"90","printed":"90/92","refs":["ex12-90"],"versions":["holo"]},
 {"id":"ex12-91","image":"https://assets.tcgdex.net/en/ex/ex12/91","name":"Regirock ☆","number":"91","printed":"91/92","refs":["ex12-91"],"versions":["holo"]},

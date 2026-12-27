@@ -26,12 +26,12 @@
 {"id":"neo1-17","image":"https://assets.tcgdex.net/en/neo/neo1/17","name":"Typhlosion","number":"17","printed":"17/111","refs":["neo1-17"],"versions":["holo","holo-1st-edition"]},
 {"id":"neo1-18","image":"https://assets.tcgdex.net/en/neo/neo1/18","name":"Typhlosion","number":"18","printed":"18/111","refs":["neo1-18"],"versions":["holo","holo-1st-edition"]},
 {"id":"neo1-19","image":"https://assets.tcgdex.net/en/neo/neo1/19","name":"Metal Energy","number":"19","printed":"19/111","refs":["neo1-19"],"versions":["holo","holo-1st-edition"]},
-{"id":"neo1-20","image":"https://assets.tcgdex.net/en/neo/neo1/20","name":"Cleffa","number":"20","printed":"20/111","refs":["neo1-20"],"versions":["normal","normal-1st-edition"]},
+{"id":"neo1-20","image":"https://assets.tcgdex.net/en/neo/neo1/20","name":"Cleffa","number":"20","printed":"20/111","refs":["neo1-20"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-21","image":"https://assets.tcgdex.net/en/neo/neo1/21","name":"Donphan","number":"21","printed":"21/111","refs":["neo1-21"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-22","image":"https://assets.tcgdex.net/en/neo/neo1/22","name":"Elekid","number":"22","printed":"22/111","refs":["neo1-22"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-23","image":"https://assets.tcgdex.net/en/neo/neo1/23","name":"Magby","number":"23","printed":"23/111","refs":["neo1-23"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-24","image":"https://assets.tcgdex.net/en/neo/neo1/24","name":"Murkrow","number":"24","printed":"24/111","refs":["neo1-24"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo1-25","image":"https://assets.tcgdex.net/en/neo/neo1/25","name":"Sneasel","number":"25","printed":"25/111","refs":["neo1-25"],"versions":["normal","normal-1st-edition"]},
+{"id":"neo1-25","image":"https://assets.tcgdex.net/en/neo/neo1/25","name":"Sneasel","number":"25","printed":"25/111","refs":["neo1-25"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-26","image":"https://assets.tcgdex.net/en/neo/neo1/26","name":"Aipom","number":"26","printed":"26/111","refs":["neo1-26"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-27","image":"https://assets.tcgdex.net/en/neo/neo1/27","name":"Ariados","number":"27","printed":"27/111","refs":["neo1-27"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-28","image":"https://assets.tcgdex.net/en/neo/neo1/28","name":"Bayleef","number":"28","printed":"28/111","refs":["neo1-28"],"versions":["normal","normal-1st-edition"]},
@@ -112,11 +112,11 @@
 {"id":"neo1-103","image":"https://assets.tcgdex.net/en/neo/neo1/103","name":"Super Rod","number":"103","printed":"103/111","refs":["neo1-103"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-104","image":"https://assets.tcgdex.net/en/neo/neo1/104","name":"Darkness Energy","number":"104","printed":"104/111","refs":["neo1-104"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo1-105","image":"https://assets.tcgdex.net/en/neo/neo1/105","name":"Recycle Energy","number":"105","printed":"105/111","refs":["neo1-105"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo1-106","image":"https://assets.tcgdex.net/en/neo/neo1/106","name":"Fighting Energy","number":"106","printed":"106/111","refs":["neo1-106"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo1-107","image":"https://assets.tcgdex.net/en/neo/neo1/107","name":"Fire Energy","number":"107","printed":"107/111","refs":["neo1-107"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo1-108","image":"https://assets.tcgdex.net/en/neo/neo1/108","name":"Grass Energy","number":"108","printed":"108/111","refs":["neo1-108"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo1-109","image":"https://assets.tcgdex.net/en/neo/neo1/109","name":"Lightning Energy","number":"109","printed":"109/111","refs":["neo1-109"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo1-110","image":"https://assets.tcgdex.net/en/neo/neo1/110","name":"Psychic Energy","number":"110","printed":"110/111","refs":["neo1-110"],"versions":["normal","normal-1st-edition"]},
-{"id":"neo1-111","image":"https://assets.tcgdex.net/en/neo/neo1/111","name":"Water Energy","number":"111","printed":"111/111","refs":["neo1-111"],"versions":["normal","normal-1st-edition"]}
+{"id":"neo1-106","image":"https://assets.tcgdex.net/en/neo/neo1/106","name":"Fighting Energy","number":"106","printed":"106/111","refs":["neo1-106"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"neo1-107","image":"https://assets.tcgdex.net/en/neo/neo1/107","name":"Fire Energy","number":"107","printed":"107/111","refs":["neo1-107"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"neo1-108","image":"https://assets.tcgdex.net/en/neo/neo1/108","name":"Grass Energy","number":"108","printed":"108/111","refs":["neo1-108"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"neo1-109","image":"https://assets.tcgdex.net/en/neo/neo1/109","name":"Lightning Energy","number":"109","printed":"109/111","refs":["neo1-109"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"neo1-110","image":"https://assets.tcgdex.net/en/neo/neo1/110","name":"Psychic Energy","number":"110","printed":"110/111","refs":["neo1-110"],"reprinted":true,"versions":["normal","normal-1st-edition"]},
+{"id":"neo1-111","image":"https://assets.tcgdex.net/en/neo/neo1/111","name":"Water Energy","number":"111","printed":"111/111","refs":["neo1-111"],"reprinted":true,"versions":["normal","normal-1st-edition"]}
 ]
 }

@@ -72,6 +72,6 @@
 {"id":"neo3-63","image":"https://assets.tcgdex.net/en/neo/neo3/63","name":"Rocket's Hideout","number":"63","printed":"63/64","refs":["neo3-63"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo3-64","image":"https://assets.tcgdex.net/en/neo/neo3/64","name":"Old Rod","number":"64","printed":"64/64","refs":["neo3-64"],"versions":["normal","normal-1st-edition"]},
 {"id":"neo3-65","image":"https://assets.tcgdex.net/en/neo/neo3/65","name":"Shining Gyarados","number":"65","printed":"65/64","refs":["neo3-65"],"versions":["holo","holo-1st-edition"]},
-{"id":"neo3-66","image":"https://assets.tcgdex.net/en/neo/neo3/66","name":"Shining Magikarp","number":"66","printed":"66/64","refs":["neo3-66"],"versions":["holo","holo-1st-edition"]}
+{"id":"neo3-66","image":"https://assets.tcgdex.net/en/neo/neo3/66","name":"Shining Magikarp","number":"66","printed":"66/64","refs":["neo3-66"],"reprinted":true,"versions":["holo","holo-1st-edition"]}
 ]
 }

@@ -19,18 +19,25 @@ enum CardNumberParser {
         var found: [String] = []
         func add(_ s: String) { if !found.contains(s) { found.append(s) } }
         for (i, o) in texts.enumerated() {
-            for t in o.strings {
-                for m in t.matches(of: plain) {
-                    if let n = Int(m.1), let total = Int(m.3) { add("\(n)\(m.2.map(String.init) ?? "")/\(total)") }
+            for t in o.strings where t.utf8.contains(where: { (48...57).contains($0) }) {
+                // Each form is only looked for where it can be: the matching is slow, and runs on every frame.
+                if t.contains("/") || t.contains("|") {
+                    for m in t.matches(of: plain) {
+                        if let n = Int(m.1), let total = Int(m.3) { add("\(n)\(m.2.map(String.init) ?? "")/\(total)") }
+                    }
+                    for m in t.matches(of: lettered) where m.1 == m.3 {
+                        if let n = Int(m.2), let total = Int(m.4) { add("\(m.1)\(n)/\(m.3)\(total)") }
+                    }
                 }
-                for m in t.matches(of: lettered) where m.1 == m.3 {
-                    if let n = Int(m.2), let total = Int(m.4) { add("\(m.1)\(n)/\(m.3)\(total)") }
+                if ["SL", "SH", "AR", "RT"].contains(where: t.contains) {
+                    for m in t.matches(of: letters) {
+                        if let n = Int(m.2) { add("\(m.1)\(n)") }
+                    }
                 }
-                for m in t.matches(of: letters) {
-                    if let n = Int(m.2) { add("\(m.1)\(n)") }
-                }
-                for m in t.matches(of: promo) {
-                    if let n = Int(m.2) { add("\(m.1) \(n)\(m.3.map(String.init) ?? "")") }
+                if ["SWSH", "HGSS", "SM", "XY", "BW", "DP"].contains(where: t.contains) {
+                    for m in t.matches(of: promo) {
+                        if let n = Int(m.2) { add("\(m.1) \(n)\(m.3.map(String.init) ?? "")") }
+                    }
                 }
             }
             // The boxed code and the number next to it usually come back as separate pieces.

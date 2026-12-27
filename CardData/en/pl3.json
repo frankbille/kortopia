@@ -151,7 +151,7 @@
 {"id":"pl3-142","image":"https://assets.tcgdex.net/en/pl/pl3/142","name":"Blaziken FB LV.X","number":"142","printed":"142/147","refs":["pl3-142"],"versions":["holo"]},
 {"id":"pl3-143","image":"https://assets.tcgdex.net/en/pl/pl3/143","name":"Charizard G LV.X","number":"143","printed":"143/147","refs":["pl3-143"],"versions":["holo"]},
 {"id":"pl3-144","image":"https://assets.tcgdex.net/en/pl/pl3/144","name":"Electivire FB LV.X","number":"144","printed":"144/147","refs":["pl3-144"],"versions":["holo"]},
-{"id":"pl3-145","image":"https://assets.tcgdex.net/en/pl/pl3/145","name":"Garchomp C LV.X","number":"145","printed":"145/147","refs":["pl3-145"],"versions":["holo","holo-yuta-komatsuda"]},
+{"id":"pl3-145","image":"https://assets.tcgdex.net/en/pl/pl3/145","name":"Garchomp C LV.X","number":"145","printed":"145/147","refs":["pl3-145"],"reprinted":true,"versions":["holo","holo-yuta-komatsuda"]},
 {"id":"pl3-146","image":"https://assets.tcgdex.net/en/pl/pl3/146","name":"Rayquaza C LV.X","number":"146","printed":"146/147","refs":["pl3-146"],"versions":["holo"]},
 {"id":"pl3-147","image":"https://assets.tcgdex.net/en/pl/pl3/147","name":"Staraptor FB LV.X","number":"147","printed":"147/147","refs":["pl3-147"],"versions":["holo"]},
 {"id":"pl3-148","image":"https://assets.tcgdex.net/en/pl/pl3/148","name":"Articuno","number":"148","printed":"148/147","refs":["pl3-148"],"versions":["holo"]},

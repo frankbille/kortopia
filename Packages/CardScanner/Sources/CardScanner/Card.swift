@@ -19,7 +19,7 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
     /// Image base URL; append "/low.webp" or "/high.webp".
     public let image: String?
 
-    /// A card without a picture repeats this one, so the artwork alone doesn't say that it is this one.
+    /// Another card, maybe one without a picture, prints this one again, so the artwork alone doesn't say that it is this one.
     public let reprinted: Bool
     /// The number is printed bottom right, as before 2017, not bottom left. Says which corner to read first.
     public let numberOnRight: Bool

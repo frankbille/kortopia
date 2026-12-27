@@ -98,7 +98,9 @@ public final class CardRecognizer: Sendable {
     /// The card whose number was read, if its artwork is not too far behind the best match, or the same as the best match's.
     static func confirm(_ r: FrameResult) -> Card? {
         guard let top = r.candidates.first else { return nil }
-        func read(_ card: Card) -> Bool { card.printed.map(r.printed.contains) == true }
+        // The reader can lose a first digit: "14/130" read on "114/130" is not the card numbered 14.
+        let numbers = r.printed.filter { n in top.card.printed.map { $0.count > n.count && $0.hasSuffix(n) } != true }
+        func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
         return r.candidates.first { $0.similarity > top.similarity - 0.2 && read($0.card) }?.card ?? r.sharing.first(where: read)
     }
 

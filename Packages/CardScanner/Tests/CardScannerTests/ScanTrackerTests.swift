@@ -43,6 +43,13 @@ struct AcceptByNumber {
         #expect(run.events(frame([(a, 0.80), (b, 0.61)], read: ["2/198"])) == [.accept(b, how: .number)])
     }
 
+    @Test func aNumberThatLostItsFirstDigitConfirmsNothing() {
+        let long = card("long", printed: "114/130"), short = card("short", printed: "14/130")
+        #expect(frame([(long, 0.8), (short, 0.75)], read: ["14/130"]).confirmed == nil)
+        #expect(frame([(long, 0.8), (short, 0.75)], read: ["14/130", "114/130"]).confirmed == long)
+        #expect(frame([(short, 0.8), (long, 0.75)], read: ["14/130"]).confirmed == short)
+    }
+
     @Test func cardMustBeWithin20OfTheBest() {
         #expect(frame([(a, 0.81), (b, 0.60)], read: ["2/198"]).confirmed == nil)
         #expect(frame([(a, 0.79), (b, 0.60)], read: ["2/198"]).confirmed == b)

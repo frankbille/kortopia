@@ -36,6 +36,6 @@
 {"id":"swsh11tg-TG27","name":"Nessa","number":"TG27","printed":"TG27/TG30","refs":["swsh11tg-TG27"],"versions":["holo"]},
 {"id":"swsh11tg-TG28","name":"Opal","number":"TG28","printed":"TG28/TG30","refs":["swsh11tg-TG28"],"versions":["holo"]},
 {"id":"swsh11tg-TG29","name":"Pikachu VMAX","number":"TG29","printed":"TG29/TG30","refs":["swsh11tg-TG29"],"versions":["holo-gold"]},
-{"id":"swsh11tg-TG30","name":"Mew VMAX","number":"TG30","printed":"TG30/TG30","refs":["swsh11tg-TG30"],"versions":["holo-gold"]}
+{"id":"swsh11tg-TG30","name":"Mew VMAX","number":"TG30","printed":"TG30/TG30","refs":["swsh11tg-TG30"],"reprinted":true,"versions":["holo-gold"]}
 ]
 }

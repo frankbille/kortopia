@@ -8,7 +8,7 @@
 "visionRevision": 2,
 "cards": [
 {"id":"sm6-1","image":"https://assets.tcgdex.net/en/sm/sm6/1","name":"Exeggcute","number":"1","printed":"1/131","refs":["sm6-1"],"versions":["normal","reverse"]},
-{"id":"sm6-2","image":"https://assets.tcgdex.net/en/sm/sm6/2","name":"Alolan Exeggutor","number":"2","printed":"2/131","refs":["sm6-2"],"versions":["normal"]},
+{"id":"sm6-2","image":"https://assets.tcgdex.net/en/sm/sm6/2","name":"Alolan Exeggutor","number":"2","printed":"2/131","refs":["sm6-2"],"reprinted":true,"versions":["normal"]},
 {"id":"sm6-3","image":"https://assets.tcgdex.net/en/sm/sm6/3","name":"Snover","number":"3","printed":"3/131","refs":["sm6-3"],"versions":["normal"]},
 {"id":"sm6-4","image":"https://assets.tcgdex.net/en/sm/sm6/4","name":"Abomasnow","number":"4","printed":"4/131","refs":["sm6-4"],"versions":["normal"]},
 {"id":"sm6-5","image":"https://assets.tcgdex.net/en/sm/sm6/5","name":"Scatterbug","number":"5","printed":"5/131","refs":["sm6-5"],"versions":["normal"]},
