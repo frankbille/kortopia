@@ -15,13 +15,22 @@ enum DebugScreens {
         let cards = sampleCards()
         let model = scanner.model
         /// By name, or by the id after the language.
+        func sample(_ name: String) -> Card? { cards.first { $0.name == name || $0.id == "en/\(name)" } }
         func found(_ name: String) {
-            guard let card = cards.first(where: { $0.name == name || $0.id == "en/\(name)" }) else { return }
+            guard let card = sample(name) else { return }
             model.receive(ScanUpdate(event: .accept(card, how: .number), present: true))
         }
+        let choices = cards.filter { ["Charizard ex", "Pikachu"].contains($0.name) }
         switch DebugLaunch.screen {
         case "choose":
-            model.receive(ScanUpdate(event: .choose(cards.filter { ["Charizard ex", "Pikachu"].contains($0.name) }), present: true))
+            model.receive(ScanUpdate(event: .choose(choices), present: true))
+        case "choose-preview":
+            let wanted = DebugLaunch.card.flatMap(sample)
+            let offered = choices + (wanted.map { choices.contains($0) ? [] : [$0] } ?? [])
+            model.receive(ScanUpdate(event: .choose(offered), present: true))
+            guard let shown = wanted ?? offered.first else { break }
+            model.preview(shown)
+            if DebugLaunch.add { model.addPreviewed(version: shown.versions.first ?? "") }
         case "choose-many":
             var seen = Set<String>()
             model.receive(ScanUpdate(event: .choose(Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))), present: true))

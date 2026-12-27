@@ -18,9 +18,16 @@ struct ScanView: View {
         }
         .sheet(isPresented: $showRecent) { RecentView(model: scanner.model) }
         .onChange(of: showRecent, initial: true) { scanner.covered = showRecent }
-        .saveFailedAlert(scanner.model.portfolio, active: !showRecent)
+        .sheet(item: previewed) { ChoicePreview(model: scanner.model, card: $0) }
+        .saveFailedAlert(scanner.model.portfolio, active: !showRecent && scanner.model.previewed == nil)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)
         .onChange(of: scanner.model.foundCount) { announce() }
+        .sensoryFeedback(.success, trigger: scanner.model.chosenCount)
+        .onChange(of: scanner.model.chosenCount) { announceAdded() }
+    }
+
+    private var previewed: Binding<Card?> {
+        Binding(get: { scanner.model.previewed }, set: { if $0 == nil { scanner.model.closePreview() } })
     }
 
     private var denied: some View {
@@ -107,6 +114,11 @@ struct ScanView: View {
         guard case .found(let result) = scanner.model.state else { return }
         let price = PriceText.text(result.prices, version: result.version)
         AccessibilityNotification.Announcement("\(result.card.name), \(result.card.setName), \(result.card.displayNumber), \(price)").post()
+    }
+
+    private func announceAdded() {
+        guard case .found(let result) = scanner.model.state else { return }
+        AccessibilityNotification.Announcement("\(String(localized: "Added (\(result.addedCount))")), \(result.card.name)").post()
     }
 }
 

@@ -59,19 +59,24 @@ final class ScanModel {
     private(set) var recent: [RecentScan] = []
     /// Rises with every found card: for the haptic and the announcement.
     private(set) var foundCount = 0
+    /// The choice that is looked at closely. Only while asking.
+    private(set) var previewed: Card?
+    /// Rises with every card added from the preview: for the haptic and the announcement.
+    private(set) var chosenCount = 0
 
     @ObservationIgnored private var others = 0
     @ObservationIgnored private var absences = 0
     @ObservationIgnored private var chooseStamp: String?
     let portfolio: Portfolio
     @ObservationIgnored private let log: ScanLog?
-    @ObservationIgnored private let picked: (Card) -> Void
+    @ObservationIgnored private let answered: (Card?) -> Void
 
-    /// - Parameter picked: tells the recogniser which of the offered cards it was.
-    init(portfolio: Portfolio, log: ScanLog? = nil, picked: @escaping (Card) -> Void = { _ in }) {
+    /// - Parameter answered: tells the recogniser which of the offered cards it was, nil if the user left without saying.
+    ///   Either way it goes on scanning.
+    init(portfolio: Portfolio, log: ScanLog? = nil, answered: @escaping (Card?) -> Void = { _ in }) {
         self.portfolio = portfolio
         self.log = log
-        self.picked = picked
+        self.answered = answered
     }
 
     var state: State {
@@ -90,6 +95,8 @@ final class ScanModel {
     }
 
     func receive(_ update: ScanUpdate) {
+        // Nothing the camera sees changes the choices: the user leaves them.
+        if case .choose = phase { return }
         if let message = update.failure {
             phase = .failed(message)
             return
@@ -99,6 +106,7 @@ final class ScanModel {
         switch update.event {
         case .accept(let card, let how):
             found(card, numberOnly: how == .numberOnly, stamp: update.stamp)
+            foundCount += 1
         case .choose(let cards):
             others = 0
             chooseStamp = update.stamp
@@ -110,7 +118,7 @@ final class ScanModel {
             switch phase {
             // A result stays when its card is gone, but not while another card is being held up:
             // nobody must add the previous one by mistake.
-            case .found, .choose:
+            case .found:
                 if others >= Self.otherUpdates { phase = seeing }
             default:
                 if update.present { phase = seeing } else if absences >= Self.goneUpdates { phase = .idle }
@@ -129,16 +137,46 @@ final class ScanModel {
         }
         if recent.first?.card.id != card.id { recent.insert(RecentScan(card: card, version: current!.version), at: 0) }
         phase = .found
-        foundCount += 1
+        showPrices(card)
+    }
+
+    /// The stored price at once, then a fresh one if it is old.
+    private func showPrices(_ card: Card) {
         portfolio.prices.load([card.id])
         Task { await portfolio.prices.refresh([card.id], olderThan: PriceBook.scanAge) }
     }
 
-    func pick(_ card: Card) {
-        guard case .choose = phase else { return }
-        picked(card)
+    /// Looking at a choice doesn't choose it: that happens when it is added.
+    func preview(_ card: Card) {
+        guard case .choose(let cards) = phase, cards.contains(card) else { return }
+        previewed = card
+        showPrices(card)
+    }
+
+    func closePreview() { previewed = nil }
+
+    /// The card in the preview is the one: it is saved and shown as the result. False if it was not saved; the preview then stays.
+    @discardableResult
+    func addPreviewed(version: String) -> Bool {
+        guard let card = previewed, portfolio.add(card, version: version) != nil else { return false }
+        answered(card)
         log?.picked(card, stamp: chooseStamp)
+        previewed = nil
         found(card, numberOnly: false, stamp: chooseStamp)
+        select(version: version)
+        current?.added[version, default: 0] += 1
+        chosenCount += 1
+        return true
+    }
+
+    /// Back to scanning without saying which card it was.
+    func leaveChoices() {
+        guard case .choose = phase else { return }
+        previewed = nil
+        others = 0
+        absences = 0
+        phase = .idle
+        answered(nil)
     }
 
     /// The user says it is the wrong card. Copies already added from it are taken away again.

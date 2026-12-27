@@ -32,11 +32,16 @@ struct ResultPanel: View {
 
     private func chooser(_ cards: [Card]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Which one is it?").font(.headline).padding(.horizontal, 16)
+            HStack(spacing: 8) {
+                Text("Which one is it?").font(.headline).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                leaveButton
+            }
+            .padding(.horizontal, 16)
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(cards) { card in
-                        Button { model.pick(card) } label: {
+                        Button { model.preview(card) } label: {
                             VStack(spacing: 3) {
                                 CardImageView(card).frame(width: 90, height: 126)
                                 Text(card.displayNumber).font(.caption.bold())
@@ -46,6 +51,7 @@ struct ResultPanel: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text(verbatim: "\(card.name), \(card.setName), \(card.displayNumber)"))
+                        .accessibilityHint(Text("Shows a larger picture"))
                     }
                 }
                 .padding(.horizontal, 16)
@@ -53,6 +59,20 @@ struct ResultPanel: View {
             .scrollIndicators(.hidden)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The way out of the choices, which nothing the camera sees takes away.
+    private var leaveButton: some View {
+        Button("Keep scanning") { model.leaveChoices() }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            // Easy to hit: taps just above and below count too, without a taller header.
+            .background {
+                Color.clear.frame(height: 44).contentShape(.rect).onTapGesture { model.leaveChoices() }.accessibilityHidden(true)
+            }
     }
 
     /// The number as printed on cards: "12/86" is "012/086".

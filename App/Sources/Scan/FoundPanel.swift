@@ -17,7 +17,7 @@ struct FoundPanel: View {
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
                     note
                     Spacer(minLength: 0)
-                    VersionChips(result: result) { model.select(version: $0) }
+                    VersionChips(card: result.card, version: result.version, prices: result.prices) { model.select(version: $0) }
                 }
             }
             buttons
@@ -59,7 +59,7 @@ struct FoundPanel: View {
             } label: {
                 Group {
                     if !model.portfolio.available {
-                        Label("Portfolio can't be opened", systemImage: "exclamationmark.triangle")
+                        PortfolioUnavailableLabel()
                     } else if result.addedCount > 0 {
                         Label("Added (\(result.addedCount))", systemImage: "checkmark")
                     } else {
@@ -86,41 +86,49 @@ struct FoundPanel: View {
     }
 }
 
+/// What the Add button says when there is nowhere to add to.
+struct PortfolioUnavailableLabel: View {
+    var body: some View { Label("Portfolio can't be opened", systemImage: "exclamationmark.triangle") }
+}
+
 /// The card's versions, each with its price.
-private struct VersionChips: View {
-    let result: ScanResult
+struct VersionChips: View {
+    let card: Card
+    let version: String
+    let prices: CardPrices?
+    var height: CGFloat = 46
     let select: (String) -> Void
 
     var body: some View {
-        let names = VersionName.names(result.card.versions)
+        let names = VersionName.names(card.versions)
         ScrollViewReader { scroll in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    if result.card.versions.isEmpty {
-                        Text(verbatim: PriceText.text(result.prices, version: "")).font(.headline)
+                    if card.versions.isEmpty {
+                        Text(verbatim: PriceText.text(prices, version: "")).font(.headline)
                     }
-                    ForEach(result.card.versions, id: \.self) { version in
+                    ForEach(card.versions, id: \.self) { version in
                         chip(version, name: names[version] ?? version).id(version)
                     }
                 }
             }
             .scrollIndicators(.hidden)
-            .onChange(of: result.version, initial: true) { scroll.scrollTo(result.version) }
+            .onChange(of: version, initial: true) { scroll.scrollTo(version) }
         }
-        .frame(height: 46)
+        .frame(height: height)
     }
 
-    private func chip(_ version: String, name: String) -> some View {
-        let selected = version == result.version
-        return Button { select(version) } label: {
+    private func chip(_ chip: String, name: String) -> some View {
+        let selected = chip == version
+        return Button { select(chip) } label: {
             VStack(spacing: 1) {
                 Text(verbatim: name).font(.caption)
-                Text(verbatim: PriceText.text(result.prices, version: version)).font(.subheadline.bold()).monospacedDigit()
+                Text(verbatim: PriceText.text(prices, version: chip)).font(.subheadline.bold()).monospacedDigit()
             }
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 12)
-            .frame(height: 46)
+            .frame(height: height)
             .foregroundStyle(selected ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
             .background(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 12))
         }
