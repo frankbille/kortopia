@@ -232,7 +232,7 @@ def main(refresh):
                     base = by_id[sources.ALTERNATES[c["localId"]]]
                     printed = printed_key(base, c)
                 jobs += [r for r in refs if r[1]]
-                cards.append({"id": c["id"], "name": c["name"], "number": c["localId"], "refs": [r for r, _ in refs],
+                cards.append({"id": c["id"], "name": c["name"], "number": urllib.parse.unquote(c["localId"]), "refs": [r for r, _ in refs],
                               "printed": printed, "versions": versions(details[c["id"]]),
                               "image": None if c["id"] in sources.WRONG_PICTURES else c.get("image")})
             numberless = s["id"] in CODE_SETS or s["id"] in BARE_NUMBER_SETS

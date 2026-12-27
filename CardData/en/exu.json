@@ -7,7 +7,8 @@
 "geometry": 1,
 "visionRevision": 2,
 "cards": [
-{"id":"exu-!","illustrator":"Kyoko Koizumi","name":"Unown","number":"!","refs":["exu-!"],"reprinted":true,"versions":["holo"]},
+{"id":"exu-!","illustrator":"Kyoko Koizumi","name":"Unown","number":"!","refs":["exu-!"],"versions":["holo"]},
+{"id":"exu-%3F","illustrator":"Kyoko Koizumi","name":"Unown","number":"?","refs":["exu-%3F"],"versions":["holo"]},
 {"id":"exu-A","illustrator":"Shin-ichi Yoshikawa","name":"Unown","number":"A","refs":["exu-A"],"versions":["holo"]},
 {"id":"exu-B","illustrator":"Shin-ichi Yoshikawa","name":"Unown","number":"B","refs":["exu-B"],"versions":["holo"]},
 {"id":"exu-C","illustrator":"Shin-ichi Yoshikawa","name":"Unown","number":"C","refs":["exu-C"],"versions":["holo"]},
@@ -23,16 +24,16 @@
 {"id":"exu-M","illustrator":"Nakaoka","name":"Unown","number":"M","refs":["exu-M"],"versions":["holo"]},
 {"id":"exu-N","illustrator":"Nakaoka","name":"Unown","number":"N","refs":["exu-N"],"versions":["holo"]},
 {"id":"exu-O","illustrator":"Nakaoka","name":"Unown","number":"O","refs":["exu-O"],"versions":["holo"]},
-{"id":"exu-P","illustrator":"Kyoko Koizumi","name":"Unown","number":"P","refs":["exu-P"],"reprinted":true,"versions":["holo"]},
+{"id":"exu-P","illustrator":"Kyoko Koizumi","name":"Unown","number":"P","refs":["exu-P"],"versions":["holo"]},
 {"id":"exu-Q","illustrator":"Nakaoka","name":"Unown","number":"Q","refs":["exu-Q"],"versions":["holo"]},
 {"id":"exu-R","illustrator":"Nakaoka","name":"Unown","number":"R","refs":["exu-R"],"versions":["holo"]},
 {"id":"exu-S","illustrator":"Nakaoka","name":"Unown","number":"S","refs":["exu-S"],"versions":["holo"]},
-{"id":"exu-T","illustrator":"Kyoko Koizumi","name":"Unown","number":"T","refs":["exu-T"],"reprinted":true,"versions":["holo"]},
-{"id":"exu-U","illustrator":"Kyoko Koizumi","name":"Unown","number":"U","refs":["exu-U"],"reprinted":true,"versions":["holo"]},
-{"id":"exu-V","illustrator":"Kyoko Koizumi","name":"Unown","number":"V","refs":["exu-V"],"reprinted":true,"versions":["holo"]},
-{"id":"exu-W","illustrator":"Kyoko Koizumi","name":"Unown","number":"W","refs":["exu-W"],"reprinted":true,"versions":["holo"]},
-{"id":"exu-X","illustrator":"Kyoko Koizumi","name":"Unown","number":"X","refs":["exu-X"],"reprinted":true,"versions":["holo"]},
-{"id":"exu-Y","illustrator":"Kyoko Koizumi","name":"Unown","number":"Y","refs":["exu-Y"],"reprinted":true,"versions":["holo"]},
-{"id":"exu-Z","illustrator":"Kyoko Koizumi","name":"Unown","number":"Z","refs":["exu-Z"],"reprinted":true,"versions":["holo"]}
+{"id":"exu-T","illustrator":"Kyoko Koizumi","name":"Unown","number":"T","refs":["exu-T"],"versions":["holo"]},
+{"id":"exu-U","illustrator":"Kyoko Koizumi","name":"Unown","number":"U","refs":["exu-U"],"versions":["holo"]},
+{"id":"exu-V","illustrator":"Kyoko Koizumi","name":"Unown","number":"V","refs":["exu-V"],"versions":["holo"]},
+{"id":"exu-W","illustrator":"Kyoko Koizumi","name":"Unown","number":"W","refs":["exu-W"],"versions":["holo"]},
+{"id":"exu-X","illustrator":"Kyoko Koizumi","name":"Unown","number":"X","refs":["exu-X"],"versions":["holo"]},
+{"id":"exu-Y","illustrator":"Kyoko Koizumi","name":"Unown","number":"Y","refs":["exu-Y"],"versions":["holo"]},
+{"id":"exu-Z","illustrator":"Kyoko Koizumi","name":"Unown","number":"Z","refs":["exu-Z"],"versions":["holo"]}
 ]
 }

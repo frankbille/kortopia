@@ -109,12 +109,12 @@ ImageMagick (`brew install imagemagick`). `Packages/CardScanner/Tools/tcgdex.py`
 jumbo cards and the digital game (`tcgp`). That tool writes a catalog that doesn't say where it came from, and `cardtool` reads only that.
 A new source needs a tool that writes the same.
 
-20,882 cards, 20,708 reference images: `CardData` is 66 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
+20,883 cards, 20,709 reference images: `CardData` is 66 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
 older series were added, 245 px before).
 
-**Second source.** Where TCGdex has no picture, or a wrong one, `Tools/sources.py` names the card at images.pokemontcg.io (872 cards). The
+**Second source.** Where TCGdex has no picture, or a wrong one, `Tools/sources.py` names the card at images.pokemontcg.io (873 cards). The
 pairing was checked by name. Those cards have no `image` address, so the app only shows the bundled thumbnail. Still without a picture
-(`catalog/missing-images.txt` in the shared folder, 733 cards): most trainer kits, McDonald's 2014, 2015, 2017, 2018, 2023 and 2024,
+(`catalog/missing-images.txt` in the shared folder, 732 cards): most trainer kits, McDonald's 2014, 2015, 2017, 2018, 2023 and 2024,
 "My First Battle", many MEP promos and some SVP promos, the newer basic energies, and a handful of others. They are recognised by their
 number when it is a code no other card has, and otherwise not at all.
 
