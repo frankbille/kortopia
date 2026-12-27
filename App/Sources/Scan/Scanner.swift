@@ -26,7 +26,7 @@ final class Scanner {
     init(portfolio: Portfolio, log: ScanLog?) {
         let pipeline = ScanPipeline(log: log)
         self.pipeline = pipeline
-        model = ScanModel(portfolio: portfolio, log: log) { pipeline.picked($0) }
+        model = ScanModel(portfolio: portfolio, log: log) { pipeline.answered($0) }
         if still { camera = .running }
     }
 

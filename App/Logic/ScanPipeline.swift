@@ -40,6 +40,9 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     private var tracker = ScanTracker()
     private var lastSeen: CIImage?
     private var errors = 0
+    /// The user is asked which card it is. No frames are recognised meanwhile: a card recognised while the choices are shown
+    /// would count as reported, and never be reported again.
+    private var asking = false
 
     init(log: ScanLog? = nil) { self.log = log }
 
@@ -75,7 +78,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     func process(_ frame: CIImage, guide: CGRect? = nil) {
         dispatchPrecondition(condition: .onQueue(queue))
         let (active, area) = settings.withLock { $0 }
-        guard active, let recognizer, let index = recognizer.index,
+        guard active, !asking, let recognizer, let index = recognizer.index,
               let guide = guide ?? area?.guide(in: frame.extent.size) else { return }
         let result: FrameResult
         do {
@@ -98,6 +101,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
             log?.scan(card, how: how, ms: tracker.lastAttempt.ms + result.totalMs, frames: tracker.lastAttempt.frames,
                       similarity: result.candidates.first?.similarity ?? 0, margin: result.margin, stamp: update.stamp!, frame: frame)
         case .choose(let cards):
+            asking = true
             update.stamp = ScanLog.stamp()
             log?.choose(cards, stamp: update.stamp!, frame: frame)
         case .abandoned:
@@ -108,9 +112,12 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         send(update)
     }
 
-    /// The user answered which card it is.
-    func picked(_ card: Card) {
-        queue.async { [self] in tracker.picked(card) }
+    /// The user answered which card it is, or left the question: nil.
+    func answered(_ card: Card?) {
+        queue.async { [self] in
+            if let card { tracker.picked(card) }
+            asking = false
+        }
     }
 
     private func send(_ update: ScanUpdate) {

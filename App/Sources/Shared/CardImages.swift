@@ -48,8 +48,9 @@ struct CardImageView: View {
     @Environment(CardImages.self) private var images
     @State private var loaded: (id: String, image: UIImage)?
 
-    init(_ card: Card) {
+    init(_ card: Card, size: CardImageSize = .low) {
         (cardID, image, name, number) = (card.id, card.image, card.name, card.displayNumber)
+        self.size = size
     }
 
     init(_ card: SavedCard, size: CardImageSize = .low) {

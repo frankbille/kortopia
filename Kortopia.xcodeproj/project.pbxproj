@@ -21,6 +21,7 @@
 		7A48F7EC87DB426CC0B9616E /* PriceBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647D21C8E46BD447551F6B84 /* PriceBook.swift */; };
 		94E5E7910029F4EB6AB05065 /* PortfolioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7F5285908C668B43F374819 /* PortfolioView.swift */; };
 		97C5F66C0D1A4F4A693820F2 /* FrameFeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73F29EB02106C0D6FF6DD1C1 /* FrameFeeder.swift */; };
+		9C55056C59F9EF18B59594A4 /* ChoicePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA89FDCFAB3C2E68AAFEE4E1 /* ChoicePreview.swift */; };
 		9FB0B9B05C39FB47B627B75C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 01A24C876A6759C9404634FE /* Localizable.xcstrings */; };
 		A4B1EA688C649A4BE49ACBDD /* ReturnToScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */; };
 		AFB54A2F777BCFC54E34E59A /* ScanPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B4A5469ADE4B2FB6614E0B3 /* ScanPipeline.swift */; };
@@ -62,6 +63,7 @@
 		A22D0729FB84D4D674C3B6BC /* KortopiaKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = KortopiaKit; path = Packages/KortopiaKit; sourceTree = SOURCE_ROOT; };
 		A6C249FB2970EA190693AD1D /* VersionName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionName.swift; sourceTree = "<group>"; };
 		AA28EF0243659B28F51BD7D5 /* ResultPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultPanel.swift; sourceTree = "<group>"; };
+		AA89FDCFAB3C2E68AAFEE4E1 /* ChoicePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoicePreview.swift; sourceTree = "<group>"; };
 		AD313D153A14B5F44A37C59A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1B75F1078139DD508FA5BFB /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		B1F3DB239B1BFBA69031EC09 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
@@ -187,6 +189,7 @@
 		D04BC5221B70F99AA6F340BB /* Scan */ = {
 			isa = PBXGroup;
 			children = (
+				AA89FDCFAB3C2E68AAFEE4E1 /* ChoicePreview.swift */,
 				743BB528E11E230C616FCC50 /* FoundPanel.swift */,
 				73F29EB02106C0D6FF6DD1C1 /* FrameFeeder.swift */,
 				C3213242DFCD2E72A253D068 /* GuideOverlay.swift */,
@@ -308,6 +311,7 @@
 				D07C588A575E2A8901DDD339 /* CardCell.swift in Sources */,
 				5B33541BC8740C29589AA702 /* CardDetailView.swift in Sources */,
 				D44304F89AF2E453C0BE9352 /* CardImages.swift in Sources */,
+				9C55056C59F9EF18B59594A4 /* ChoicePreview.swift in Sources */,
 				11A2964C660B9210747D18FC /* DebugLaunch.swift in Sources */,
 				DC5780367B0C2EBE045382FA /* DebugScreens.swift in Sources */,
 				77378B11FF7B52C30EC8A32C /* FoundPanel.swift in Sources */,

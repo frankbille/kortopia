@@ -49,6 +49,7 @@ look() {
 
 look scan -preview
 look choose -preview -screen choose
+look choose-preview -preview -screen choose-preview
 look recent -preview -screen recent
 look portfolio -preview -screen portfolio
 look card -preview -screen card

@@ -191,6 +191,16 @@
         }
       }
     },
+    "Keep scanning" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan videre"
+          }
+        }
+      }
+    },
     "Kortopia needs a camera to scan cards." : {
       "localizations" : {
         "da" : {
@@ -467,6 +477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sæt"
+          }
+        }
+      }
+    },
+    "Shows a larger picture" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viser et større billede"
           }
         }
       }

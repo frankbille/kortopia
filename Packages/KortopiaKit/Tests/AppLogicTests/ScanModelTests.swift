@@ -65,24 +65,6 @@ struct ScanStates {
         #expect(!model.add())
     }
 
-    @Test func choosing() {
-        var told: Card?
-        let model = ScanModel(portfolio: portfolio()) { told = $0 }
-        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
-        model.receive(nothing, times: 10)
-        #expect(model.state == .choose([pineco, eevee]))
-        model.pick(eevee)
-        #expect(model.result?.card == eevee)
-        #expect(told == eevee)
-        #expect(model.recent.map(\.card) == [eevee])
-    }
-
-    @Test func choicesGoForAnotherCard() {
-        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
-        model.receive(another, times: 2)
-        #expect(model.state == .looking)
-    }
-
     @Test func recoversWhenFramesAreRecognisedAgain() {
         model.receive(ScanUpdate(failure: "no graphics"))
         model.receive(ScanUpdate())
@@ -94,6 +76,137 @@ struct ScanStates {
     @Test func failure() {
         model.receive(ScanUpdate(failure: "no cards"))
         #expect(model.state == .failed("no cards"))
+    }
+}
+
+struct ScanChoosing {
+    /// What the recogniser was told.
+    private final class Answers { var all: [Card?] = [] }
+
+    private let owned = portfolio()
+    private let log = ScanLog(directory: .temporaryDirectory.appending(path: UUID().uuidString))
+    private let answers = Answers()
+    private let model: ScanModel
+    private let choose = ScanUpdate(event: .choose([pineco, eevee]), present: true, stamp: "2")
+
+    init() {
+        model = ScanModel(portfolio: owned, log: log) { [answers] in answers.all.append($0) }
+        model.receive(choose)
+    }
+
+    private var logged: [String] {
+        log.flush()
+        let text = (try? String(contentsOf: log.directory.appending(path: "log.jsonl"), encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init)
+    }
+
+    @Test func previewingChoosesNothing() {
+        model.preview(eevee)
+        #expect(model.previewed == eevee)
+        #expect(answers.all.isEmpty)
+        #expect(logged.isEmpty)
+        #expect(model.recent.isEmpty)
+        #expect(owned.entries.isEmpty)
+        #expect(model.foundCount == 0)
+        model.closePreview()
+        #expect(model.previewed == nil)
+        #expect(model.state == .choose([pineco, eevee]))
+        model.preview(pineco)
+        #expect(model.previewed == pineco)
+    }
+
+    @Test func onlyAnOfferedCardCanBePreviewed() {
+        model.preview(card("sv01-002", name: "Heracross"))
+        #expect(model.previewed == nil)
+    }
+
+    @Test func nothingTheCameraSeesChangesTheChoices() {
+        model.preview(eevee)
+        model.receive(another, times: 5)
+        model.receive(nothing, times: 30)
+        model.receive(accept(card("sv01-002")))
+        model.receive(ScanUpdate(event: .choose([eevee]), present: true))
+        model.receive(ScanUpdate(failure: "no graphics"))
+        #expect(model.state == .choose([pineco, eevee]))
+        #expect(model.previewed == eevee)
+        #expect(model.foundCount == 0)
+    }
+
+    @Test func addingChooses() {
+        model.preview(eevee)
+        #expect(model.addPreviewed(version: "reverse"))
+        #expect(model.previewed == nil)
+        #expect(answers.all == [eevee])
+        #expect(logged.count == 1)
+        #expect(logged.first?.contains("picked") == true)
+        #expect(owned.owned(eevee.id) == ["reverse": 1])
+        #expect(model.result?.card == eevee)
+        #expect(model.result?.version == "reverse")
+        #expect(model.result?.addedCount == 1)
+        #expect(model.recent.map(\.card) == [eevee])
+        #expect(model.recent.first?.version == "reverse")
+        #expect(model.chosenCount == 1)
+        #expect(model.foundCount == 0)
+        model.undo()
+        #expect(owned.entries.isEmpty)
+    }
+
+    @Test func theNextCardTakesTheAddedOneAway() {
+        model.preview(eevee)
+        model.addPreviewed(version: "normal")
+        model.receive(another, times: 2)
+        #expect(model.state == .looking)
+        #expect(!model.add())
+        model.receive(accept(pineco))
+        #expect(model.result?.card == pineco)
+        #expect(model.result?.addedCount == 0)
+    }
+
+    @Test func addingTwiceInARowSavesOneCopy() {
+        model.preview(eevee)
+        #expect(model.addPreviewed(version: "normal"))
+        #expect(!model.addPreviewed(version: "normal"))
+        #expect(owned.owned(eevee.id) == ["normal": 1])
+        #expect(answers.all.count == 1)
+    }
+
+    @Test func aFailedSaveKeepsThePreview() {
+        var told = false
+        let model = ScanModel(portfolio: Portfolio(source: NoPrices()) { throw PortfolioError.damaged }, log: log) { _ in told = true }
+        model.receive(choose)
+        model.preview(eevee)
+        #expect(!model.addPreviewed(version: "normal"))
+        #expect(model.previewed == eevee)
+        #expect(model.state == .choose([pineco, eevee]))
+        #expect(!told)
+        #expect(logged.isEmpty)
+        #expect(model.recent.isEmpty)
+        #expect(model.chosenCount == 0)
+    }
+
+    @Test func leaving() {
+        model.preview(eevee)
+        model.leaveChoices()
+        #expect(model.state == .idle)
+        #expect(model.previewed == nil)
+        #expect(answers.all == [nil])
+        #expect(logged.isEmpty)
+        #expect(model.recent.isEmpty)
+        #expect(owned.entries.isEmpty)
+        model.leaveChoices()
+        #expect(answers.all.count == 1)
+        model.receive(accept(pineco))
+        #expect(model.result?.card == pineco)
+    }
+
+    @Test func previewingLoadsThePrice() async throws {
+        let price = VersionPrice(version: "normal", eur: 2)
+        let owned = Portfolio(source: FixedPrices(prices: [eevee.id: price])) { try .inMemory() }
+        let model = ScanModel(portfolio: owned)
+        model.receive(choose)
+        model.preview(eevee)
+        for _ in 0..<100 where owned.prices[eevee.id] == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(owned.prices[eevee.id]?.prices == [price])
     }
 }
 

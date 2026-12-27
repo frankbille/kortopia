@@ -26,7 +26,11 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) {
             app.scanner.phase = scenePhase
             if scenePhase == .background { returnToScanner.enteredBackground(at: .now) }
-            if scenePhase == .active, returnToScanner.becameActive(at: .now) { tab = .scan }
+            if scenePhase == .active, returnToScanner.becameActive(at: .now) {
+                tab = .scan
+                // Ready to scan, not waiting for an answer about an old card.
+                app.scanner.model.leaveChoices()
+            }
         }
     }
 

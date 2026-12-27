@@ -184,6 +184,10 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - **The guide is where nothing covers the preview** (`CardGeometry.guide(in:view:clear:)`), and the panel has a fixed height, so the guide
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
 - **A found card stays** after it has left the view, and goes when another card has been in view for two updates.
+- **Choices stay** until the user adds one from its preview or leaves them; nothing the camera sees changes them. The pipeline pauses
+  itself meanwhile, because a card recognised then would count as reported and never be reported again. Looking at a card in the preview
+  chooses nothing: the recogniser, the log and the recent scans only hear of it when it is added. The choices are also left when the app
+  returns to the scanner after 5 minutes away.
 - The camera starts at launch, side by side with loading the cards. It stops in the background, and 10 seconds after leaving the tab.
 - The scan screen is always dark, and so is the app around it while it shows (`preferredColorScheme` in `RootView`).
 - **The guide is smaller than the prototype's** (62% of the picture's width on an iPhone, not 72%), to make room for the panel. Replaying the
@@ -224,13 +228,15 @@ GitHub starts the app.
 ## Launch arguments
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no network.
-- DEBUG: `-screen scan|choose|choose-many|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`. Without `-preview`
-  it uses the real data.
+- DEBUG: `-screen scan|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`.
+  Without `-preview` it uses the real data.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan` and `-screen card` show: `base1-4` has editions, `sm12-66` an
-  uncertain price. Without it, Eevee.
+  uncertain price. Without it, Eevee. With `-screen choose-preview` it is the card whose preview is open, added to the choices if it
+  isn't among them; without it, the first choice.
 - DEBUG: `-frames <file or folder>` scans JPEG frames from the Mac instead of the camera, 4 seconds each. **Not in the simulator**,
   see below; it is for a device or a Mac that can run Vision.
-- DEBUG: `-add YES` adds every found card. `-screen scan -add YES`, then `-screen portfolio`, shows that adding is saved.
+- DEBUG: `-add YES` adds every found card, and the one in the preview of `-screen choose-preview`. `-screen scan -add YES`, then
+  `-screen portfolio`, shows that adding is saved.
 
 ## Pitfalls
 
