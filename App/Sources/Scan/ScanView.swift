@@ -57,10 +57,6 @@ struct ScanView: View {
                         .glassEffect(.regular, in: .rect(cornerRadius: 28))
                         .position(x: layout.panel.midX, y: layout.panel.midY)
                 }
-                // A camera screen is dark, whatever the rest of the app is.
-                .environment(\.colorScheme, .dark)
-                // The bright accent: what the app's accent is on dark.
-                .tint(Color(red: 0.31, green: 0.78, blue: 0.78))
                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isFound)
                 .onChange(of: layout.area, initial: true) { scanner.pipeline.area = layout.area }
             }
@@ -95,6 +91,7 @@ struct ScanView: View {
                 .accessibilityLabel(Text("Scanned cards"))
             }
             .font(.title3)
+            .foregroundStyle(.white)
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
         }

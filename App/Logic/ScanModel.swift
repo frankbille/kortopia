@@ -90,11 +90,12 @@ final class ScanModel {
     }
 
     func receive(_ update: ScanUpdate) {
-        if case .failed = phase { return }
         if let message = update.failure {
             phase = .failed(message)
             return
         }
+        // Frames are recognised again.
+        if case .failed = phase { phase = .idle }
         switch update.event {
         case .accept(let card, let how):
             found(card, numberOnly: how == .numberOnly, stamp: update.stamp)

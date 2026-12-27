@@ -83,6 +83,14 @@ struct ScanStates {
         #expect(model.state == .looking)
     }
 
+    @Test func recoversWhenFramesAreRecognisedAgain() {
+        model.receive(ScanUpdate(failure: "no graphics"))
+        model.receive(ScanUpdate())
+        #expect(model.state == .idle)
+        model.receive(ScanUpdate(present: true))
+        #expect(model.state == .looking)
+    }
+
     @Test func failure() {
         model.receive(ScanUpdate(failure: "no cards"))
         model.receive(accept(pineco))

@@ -19,6 +19,8 @@ struct RootView: View {
                 PortfolioView(portfolio: app.portfolio) { tab = .scan }
             }
         }
+        // A camera screen is dark, whatever the rest of the app is.
+        .preferredColorScheme(tab == .scan ? .dark : nil)
         .onChange(of: tab, initial: true) { app.scanner.visible = tab == .scan }
         .onChange(of: scenePhase, initial: true) {
             app.scanner.phase = scenePhase

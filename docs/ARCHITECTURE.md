@@ -112,9 +112,37 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
 - **A found card stays** after it has left the view, and goes when another card has been in view for two updates.
 - The camera starts at launch, side by side with loading the cards. It stops in the background, and 10 seconds after leaving the tab.
-- The scan screen is always dark, with the bright accent colour.
+- The scan screen is always dark, and so is the app around it while it shows (`preferredColorScheme` in `RootView`).
+- **The guide is smaller than the prototype's** (62% of the picture's width on an iPhone, not 72%), to make room for the panel. Replaying the
+  real photos shrunk to that size gave the same result: none wrong.
+- When recognising fails ten frames in a row the panel says so, and scanning goes on by itself as soon as a frame works again.
 
 Prices are refreshed when a scanned card's are an hour old, when the portfolio is shown and they are a day old, and on pull to refresh.
+
+## Development
+
+Needs Xcode and XcodeGen (`brew install xcodegen`). Create your own simulators, `xcrun simctl create "Kortopia iPhone" "iPhone 17 Pro"` and the same
+for an iPad, boot them, and delete them afterwards. The scripts take the simulator's id.
+
+- `scripts/test_changed.sh [simulator]` runs what covers the changes since `main`, and nothing else:
+
+| Changed | What runs |
+|---|---|
+| Only `CardData` | The card data's own tests, and that no card id is gone |
+| `Packages/CardScanner` | The scanner's tests; also the app logic's and the app if the library itself changed |
+| `Packages/KortopiaKit` | Its tests, the app logic's, the app |
+| `App/Logic` | The app logic's tests, the app |
+| `App/Sources`, `project.yml` | The app |
+
+- "The app" is `scripts/build.sh <simulator>` and `scripts/smoke.sh <simulator> <output>`, which opens the main screens on sample data, fails if one
+  stays empty or the app stops, and leaves pictures in `.build/ui/<output>`. It taps nothing.
+- `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
+- `swift scripts/make_icon.swift` draws the app icon.
+
+GitHub Actions (`.github/workflows/pull-request.yml`) runs the same package tests, and the Release build with the Danish check when the app changed, on
+every pull request, drafts included, in about 6 minutes at most. Started by hand it runs everything. It uses Intel Macs (`macos-26-intel`), because for the other
+free ones a job can wait longer than it runs. They only have Xcode 26, so Xcode 27, which the app is installed with, is only tested here. Nothing on
+GitHub starts the app.
 
 ## Launch arguments
 
@@ -129,6 +157,14 @@ Prices are refreshed when a scanned card's are an hour old, when the portfolio i
 
 - **Vision's feature print does not work in the simulator** (iOS 26.5): "Failed to create espresso context", on the GPU too, and on the
   CPU it gives the same vector for every picture. The app then says that the scanner couldn't start. Try the recogniser on the Mac.
+
+- Vision can also fail on a Mac when several programs use it at once. Run one `cardtool` at a time.
+- Card images are copied into the app by a build phase that Xcode doesn't follow, so `copy_card_images.sh` touches `Info.plist` to make it sign again.
+- An object that does something when it is created (`AppModel`) belongs in `KortopiaApp`, not in a view's `@State`. Built with Xcode 26, that makes
+  and discards one on every re-render; Xcode 27 makes only one, which hides the mistake.
+- Run one build at a time in a checkout. After one build, `smoke.sh` can run on two simulators at the same time.
+- Xcode may rewrite the `.xcstrings` files when building. If only their formatting changed, that is harmless; commit it.
+- After merging branches that both added files, run `xcodegen generate` rather than merging `project.pbxproj` by hand.
 
 ## Not covered by tests
 
