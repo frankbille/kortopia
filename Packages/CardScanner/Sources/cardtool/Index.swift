@@ -3,7 +3,7 @@ import CoreImage
 import Foundation
 import Synchronization
 
-/// What a card source writes to `catalog/<language>.json`.
+/// What a card source writes to `.build/catalog/<language>.json`.
 struct Catalog: Decodable {
     struct Set: Decodable {
         let id, name, releaseDate: String
@@ -42,7 +42,7 @@ func fingerprints(_ refs: [String]) throws -> [String: [Float]] {
 
 func index(allowRemoval: Bool, force: Bool) throws {
     let files = FileManager.default
-    let folder = shared.appendingPathComponent("catalog")
+    let folder = cardData.deletingLastPathComponent().appendingPathComponent(".build/catalog")
     let catalogs = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "json" }.sorted { $0.path < $1.path }
         .map { try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: $0)) }

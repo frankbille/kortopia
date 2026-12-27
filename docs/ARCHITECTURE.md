@@ -17,7 +17,7 @@ Both packages also build for macOS, so that `swift test` runs without a simulato
 
 1. **Everything is local and fast.** The app opens on the scanner. Screens show stored data at once, without spinners; prices and images are
    refreshed behind them. Nothing about scanning waits for the network.
-2. **Never lose the owner's data.** The device has the only copy. A new version of the app must open data saved by an older one: the
+2. **Never lose the owner's data.** (Not in force yet: before the release a wipe is accepted when a change needs it, see `CLAUDE.md`.) The device has the only copy. A new version of the app must open data saved by an older one: the
    database has named migrations that are never edited, and a saved file from every version in the tests. Never solve a storage error by
    deleting data; a file that can't be opened is left untouched and the app says so.
 3. **A wrong card is worse than no card.** When the scanner can't tell, it asks or keeps looking.
@@ -104,25 +104,52 @@ when its cards are printed again). `stamped` marks the cards with the anniversar
 `tcgdex.py`, and `illustrator` is there for cards whose name another card has too. The fingerprints stay in half precision in memory too: the files are mapped, and converted a
 few rows at a time while searching.
 
-`scripts/update_cards.sh` downloads what is new from TCGdex, makes the fingerprints and thumbnails, and says what was added. It needs
-ImageMagick (`brew install imagemagick`). `Packages/CardScanner/Tools/tcgdex.py` lists the series: every English one since 1999, without
-jumbo cards and the digital game (`tcgp`). That tool writes a catalog that doesn't say where it came from, and `cardtool` reads only that.
-A new source needs a tool that writes the same.
+Together, the lists and fingerprints are the **card index**, and it is in git: a new worktree has it, and nothing has to be made again.
+What is in it is English cards since 1999, without jumbo cards and the digital game (`tcgp`).
+
+### Adding cards
+
+When a new set is out, or TCGdex has got pictures it lacked:
+
+1. `scripts/update_cards.sh`. It needs ImageMagick (`brew install imagemagick`). It downloads what is new, makes the missing fingerprints and
+   thumbnails, and says what was added; without news it takes half a minute and changes nothing.
+2. Check the scanner, see below: also cards that were there before can now have a lookalike.
+3. Commit the changes in `CardData`, and update the counts here.
+
+- `--refresh` fetches the details of every card again (over 20,000 requests). Otherwise versions and illustrators stay as they were first fetched.
+- `--force` makes every fingerprint again. Needed when a picture in `images` was replaced under the same name.
+- `Packages/CardScanner/Tools/tcgdex.py` lists the series. It writes a catalog, `.build/catalog/<language>.json`, that doesn't say where it came
+  from, and `cardtool` reads only that. A new source needs a tool that writes the same.
+- **Before adding another language**, make the names of its pictures its own: `images`, `thumbs` and `cards` have no folder per language, the
+  names are TCGdex ids, and the Japanese ones may be the same as English ones. The app finds a thumbnail by the card id without its language
+  (`CardImages`).
 
 20,883 cards, 20,709 reference images: `CardData` is 66 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
 older series were added, 245 px before).
 
 **Second source.** Where TCGdex has no picture, or a wrong one, `Tools/sources.py` names the card at images.pokemontcg.io (873 cards). The
 pairing was checked by name. Those cards have no `image` address, so the app only shows the bundled thumbnail. Still without a picture
-(`catalog/missing-images.txt` in the shared folder, 732 cards): most trainer kits, McDonald's 2014, 2015, 2017, 2018, 2023 and 2024,
+(listed in `.build/catalog/missing-images.txt` after an update, 732 cards): most trainer kits, McDonald's 2014, 2015, 2017, 2018, 2023 and 2024,
 "My First Battle", many MEP promos and some SVP promos, the newer basic energies, and a handful of others. They are recognised by their
 number when it is a code no other card has, and otherwise not at all.
 
 Cards with neither an image nor a usable number are left out. The 30th Classic Collection uses the images of the original printings.
 
-`~/Library/Application Support/Kortopia` on the owner's Mac is shared by all worktrees: `images` (reference images), `thumbs` (small ones for the
-app), `cards` and `catalog` (answers from TCGdex), and `scan-photos`, real camera frames with the right answers. **Never delete or change
-`scan-photos`**: they can't be made again, and they are the best test there is.
+### The shared folder
+
+`~/Library/Application Support/Kortopia` on the owner's Mac is the cache for what can't be in the repo, shared by all worktrees:
+
+| Folder | What | If it is lost |
+|---|---|---|
+| `images` | Reference images, 1.6 GB | `update_cards.sh` downloads them again |
+| `thumbs` | Small ones, which the build copies into the app | `update_cards.sh` makes them again |
+| `cards` | TCGdex's details of each card | `update_cards.sh` downloads them again |
+| `scan-photos` | Real camera frames with the right answers | **Gone.** Never delete or change them: they can't be made again, and are the best test there is |
+
+- Files are only added, so a branch can add cards without disturbing the others. Never delete or replace any while another session may be working.
+- `update_cards.sh` and `cardtool` take turns between worktrees, with a lock on the folder: "waiting for another worktree" is not an error.
+- The app only gets the thumbnails of the cards in its own `CardData`.
+- `KORTOPIA_SHARED` points the scripts to another folder, to try something out.
 
 ### Checking the scanner
 
@@ -179,6 +206,10 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
 
 - "The app" is `scripts/build.sh <simulator>` and `scripts/smoke.sh <simulator> <output>`, which opens the main screens on sample data, fails if one
   stays empty or the app stops, and leaves pictures in `.build/ui/<output>`. It taps nothing.
+- **On the owner's iPhone**, only when they offer it: find it with `xcrun devicectl list devices`, build with `xcodebuild -project Kortopia.xcodeproj
+  -scheme Kortopia -configuration Release -destination 'platform=iOS,id=<id>' -derivedDataPath .build/dd-phone -allowProvisioningUpdates build`, and
+  install with `xcrun devicectl device install app --device <id> .build/dd-phone/Build/Products/Release-iphoneos/Kortopia.app`. That keeps the portfolio.
+  Uninstalling the app deletes it, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -203,7 +234,8 @@ GitHub starts the app.
 - **Vision's feature print does not work in the simulator** (iOS 26.5): "Failed to create espresso context", on the GPU too, and on the
   CPU it gives the same vector for every picture. The app then says that the scanner couldn't start. Try the recogniser on the Mac.
 
-- Vision can also fail on a Mac when several programs use it at once. Run one `cardtool` at a time.
+- Vision can also fail on a Mac when several programs use it at once. `cardtool` waits for its turn; don't work around that.
+- A simulator that was just created may refuse the first install while the Mac is busy ("Failed to create promise"). Try again.
 - As many Vision requests at once as there are cores hang forever, seen on GitHub's 4-core Macs. The app recognises one frame at a time, and
   tests that use Vision belong in a `.serialized` suite.
 - The tab bar's glass takes its shade from what is behind it. Coming from the black scan screen to a screen that scrolls but has

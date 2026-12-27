@@ -1,4 +1,4 @@
-// cardtool index [--allow-removal] [--force]   write CardData from the catalog and images in the shared folder
+// cardtool index [--allow-removal] [--force]   write CardData from .build/catalog and the images in the shared folder
 // cardtool photos [dir] [-v]                   replay saved camera frames through the recogniser
 // cardtool scan [n] [prefix] [--no-art]        simulated scans, frame by frame, of random cards
 //               [--each]                       n cards of each series
@@ -26,10 +26,21 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+/// Waits until no other worktree uses the shared folder: Vision fails or hangs when several programs use it at once.
+/// The lock goes when the process ends.
+func waitForTurn() {
+    let lock = open(shared.appendingPathComponent(".lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+    guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) != 0 else { return }
+    print("waiting for another worktree to finish with the cards")
+    fflush(stdout)
+    flock(lock, LOCK_EX)
+}
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 let flags = Set(arguments.filter { $0.hasPrefix("-") }), values = arguments.filter { !$0.hasPrefix("-") }
 
 do {
+    if values.first != nil { waitForTurn() }
     switch values.first {
     case "index": try index(allowRemoval: flags.contains("--allow-removal"), force: flags.contains("--force"))
     case "photos": try photos(values.count > 1 ? URL(fileURLWithPath: values[1]) : shared.appendingPathComponent("scan-photos"), verbose: flags.contains("-v"))
