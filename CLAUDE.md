@@ -38,6 +38,18 @@ name, and no official logos or characters in the icon or branding.
 - **Report briefly and plainly**: what changed as seen in the app, what was tested, and what was not. A simulator has no camera, so
   always say when something has not been tried with real cards on a real phone.
 
+## Worktrees
+
+Each feature is made in a worktree of its own, often several at the same time.
+
+- **A new worktree needs no setup.** Start the branch from an up-to-date `origin/main`. What the scanner knows about the cards is in git (`CardData`).
+- **Card images and test photos are in `~/Library/Application Support/Kortopia`**, shared by all worktrees and never in git: they are
+  copyrighted. It is a cache; scripts and builds find it by themselves. Read "The shared folder" in `docs/ARCHITECTURE.md` before changing
+  anything in it, and never touch `scan-photos` there: it is the only copy.
+- New cards: `scripts/update_cards.sh`, see "Adding cards" in the same file. Not needed for anything else.
+- Changes in `CardData` from two branches: don't merge the files by hand. Take `main`'s, then run `scripts/update_cards.sh` again.
+- What a later session needs to know goes in these files, not in Claude's own memory: that belongs to one folder.
+
 ## Pull requests
 
 The result of every piece of work is a pull request to `main`, tested and ready to review. The owner decides about merging.

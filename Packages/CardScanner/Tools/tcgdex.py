@@ -3,10 +3,10 @@
 
   tcgdex.py [--refresh]
 
-Writes catalog/en.json, which is what `cardtool index` reads; any other source can write the same shape.
+Writes .build/catalog/en.json, which is what `cardtool index` reads; any other source can write the same shape.
 Card details are cached in cards/; --refresh fetches them again.
 """
-import collections, concurrent.futures as cf, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import collections, concurrent.futures as cf, fcntl, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # -I leaves it out
 import sources
@@ -50,6 +50,19 @@ CLASSIC_NUMBERED_AS = {"021": "bw3-101"}
 API = f"https://api.tcgdex.net/v2/{LANGUAGE}/"
 UA = {"User-Agent": "card-index-builder"}
 SHARED = os.environ.get("KORTOPIA_SHARED") or os.path.expanduser("~/Library/Application Support/Kortopia")
+# What this checkout's version of the tool makes of the answers. Not shared, so that a branch with other cards doesn't disturb the rest.
+CATALOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.build/catalog")
+
+
+def alone():
+    """Waits until no other worktree uses the shared folder. cardtool takes the same lock."""
+    lock = open(os.path.join(SHARED, ".lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("waiting for another worktree to finish with the cards", flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock  # held until the process ends
 
 
 def fetch(url):
@@ -192,8 +205,9 @@ def pictures(jobs, path):
 
 def main(refresh):
     images = os.path.join(SHARED, "images")
-    for folder in ("images", "cards", "catalog"):
-        os.makedirs(os.path.join(SHARED, folder), exist_ok=True)
+    for folder in (os.path.join(SHARED, "cards"), images, CATALOG):
+        os.makedirs(folder, exist_ok=True)
+    lock = alone()
     path = lambda ref: os.path.join(images, f"{ref}.high.webp")
 
     def download(job):
@@ -257,12 +271,12 @@ def main(refresh):
     catalog = [s for s in catalog if s["cards"]]
     reprinted(left_out, catalog, details)
     marks(catalog, details)
-    write(os.path.join(SHARED, "catalog", LANGUAGE + ".json"),
+    write(os.path.join(CATALOG, LANGUAGE + ".json"),
           json.dumps({"language": LANGUAGE, "sets": catalog}, ensure_ascii=False, indent=1).encode())
     print(f"{sum(len(s['cards']) for s in catalog)} cards in {len(catalog)} sets")
     print("left out (no image, no usable number):", dict(skipped) or "none")
-    write(os.path.join(SHARED, "catalog", "missing-images.txt"), "".join(i + "\n" for i in sorted(missing)).encode())
-    print(f"{len(missing)} cards without an image, listed in catalog/missing-images.txt")
+    write(os.path.join(CATALOG, "missing-images.txt"), "".join(i + "\n" for i in sorted(missing)).encode())
+    print(f"{len(missing)} cards without an image, listed in .build/catalog/missing-images.txt")
 
 
 if __name__ == "__main__":
