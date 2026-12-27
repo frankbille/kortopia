@@ -18,6 +18,12 @@ SERIES = ["sv", "me", "swsh", "sm", "mc", "xy", "bw", "col", "hgss", "pl", "dp",
 SKIPPED_SETS = {"jumbo"}  # another size
 LANGUAGE = "en"
 
+# Every card of these carries the anniversary stamp (the mouse head with "25" or "30"), and these single cards too.
+# Elsewhere TCGdex says so itself, but for these it doesn't.
+STAMPED_SETS = {"cel25", "cel25cc", "30th-c"}
+STAMPED_CARDS = {"swshp-SWSH167"}
+STAMPS = {"25th-celebration", "30th-anniversary"}
+
 # These print a code and number ("SVP EN 045", "SWSH045") instead of "045/198".
 CODE_SETS = {"svp": "SVP", "mep": "MEP", "sve": "SVE", "mee": "MEE", "swshp": "SWSH", "smp": "SM", "xyp": "XY",
              "bwp": "BW", "hgssp": "HGSS", "dpp": "DP"}
@@ -95,6 +101,23 @@ def versions(card):
         if key not in keys:
             keys.append(key)
     return keys
+
+
+def stamped(card):
+    """Whether every printing of the card carries the anniversary stamp."""
+    found = [v for v in card.get("variants_detailed") or [] if v.get("size", "standard") == "standard"]
+    return (card["set"]["id"] in STAMPED_SETS or card["id"] in STAMPED_CARDS
+            or bool(found) and all(STAMPS & set(v.get("stamp") or []) for v in found))
+
+
+def marks(catalog, details):
+    """Who drew each card whose name another card has too, and which cards are stamped."""
+    times = collections.Counter(c["name"] for s in catalog for c in s["cards"])
+    for c in (c for s in catalog for c in s["cards"]):
+        if times[c["name"]] > 1 and (illustrator := details[c["id"]].get("illustrator")):
+            c["illustrator"] = illustrator
+        if stamped(details[c["id"]]):
+            c["stamped"] = True
 
 
 def printed_key(set_, card):
@@ -233,6 +256,7 @@ def main(refresh):
         s["cards"] = kept
     catalog = [s for s in catalog if s["cards"]]
     reprinted(left_out, catalog, details)
+    marks(catalog, details)
     write(os.path.join(SHARED, "catalog", LANGUAGE + ".json"),
           json.dumps({"language": LANGUAGE, "sets": catalog}, ensure_ascii=False, indent=1).encode())
     print(f"{sum(len(s['cards']) for s in catalog)} cards in {len(catalog)} sets")

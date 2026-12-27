@@ -247,3 +247,56 @@ struct CardsWithTheSameArtwork {
         #expect(run.events(frame([(bare, 0.9), (b, 0.6)], read: ["5/102"]), times: 10) == [])
     }
 }
+
+struct TheStamp {
+    private func copy(_ id: String, stamped: Bool, printed: String = "4/102") -> Card {
+        Card(id: "en/\(id)", name: "z", number: id, setID: "s", setName: "Set", official: 102, refs: [id], printed: printed, stamped: stamped)
+    }
+
+    private var original: Card { copy("o", stamped: false) }
+    private var reprint: Card { copy("r", stamped: true) }
+    private var later: Card { copy("l", stamped: true) }
+
+    private func seen(_ cards: [Card], stamp: Bool, read: [String] = []) -> FrameResult {
+        var r = frame(cards.map { ($0, 0.9) }, read: read)
+        r.stamped = stamp
+        r.sharing = Array(cards.dropFirst())
+        return r
+    }
+
+    @Test(arguments: [["4/102"], []])
+    func seenTwiceItAcceptsTheReprint(read: [String]) {
+        var run = Run()
+        let events = run.feed(seen([original, reprint], stamp: true, read: read), times: 20)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.accept(reprint, how: read.isEmpty ? .artwork : .number)])
+    }
+
+    @Test func notSeenNeverAcceptsTheOriginal() {
+        var run = Run()
+        #expect(run.events(seen([original, reprint], stamp: false, read: ["4/102"]), times: 20) == [.choose([original, reprint])])
+        run = Run()
+        #expect(run.events(seen([original, reprint], stamp: false), times: 20) == [.choose([original, reprint])])
+    }
+
+    @Test func seenOnceItStillAsks() {
+        var run = Run()
+        #expect(run.events(seen([original, reprint], stamp: true, read: ["4/102"])) == [])
+        #expect(run.events(seen([original, reprint], stamp: false, read: ["4/102"])) == [.choose([original, reprint])])
+    }
+
+    @Test func asksBetweenTwoStampedCards() {
+        var run = Run()
+        #expect(run.events(seen([original, reprint, later], stamp: true, read: ["4/102"]), times: 20) == [.choose([reprint, later])])
+        run = Run()
+        #expect(run.events(seen([original, reprint, later], stamp: true), times: 20) == [.choose([reprint, later])])
+    }
+
+    @Test func anotherCardsStampDoesNotCount() {
+        let other = copy("x", stamped: false, printed: "5/102"), again = copy("y", stamped: true, printed: "5/102")
+        var run = Run()
+        #expect(run.events(seen([original, reprint], stamp: true)) == [])
+        #expect(run.events(seen([other, again], stamp: true, read: ["5/102"])) == [])
+        #expect(run.events(seen([other, again], stamp: true, read: ["5/102"])) == [.accept(again, how: .number)])
+    }
+}

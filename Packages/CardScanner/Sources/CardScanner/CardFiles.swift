@@ -22,8 +22,11 @@ package struct CardEntry: Codable, Equatable, Sendable {
     package var image: String?
     /// Left out of the file when false.
     package var reprinted: Bool?
+    /// Left out of the file when false.
+    package var stamped: Bool?
+    package var illustrator: String?
 
-    package init(id: String, name: String, number: String, refs: [String], printed: String?, versions: [String] = [], image: String? = nil, reprinted: Bool? = nil) {
+    package init(id: String, name: String, number: String, refs: [String], printed: String?, versions: [String] = [], image: String? = nil, reprinted: Bool? = nil, stamped: Bool? = nil, illustrator: String? = nil) {
         self.id = id
         self.name = name
         self.number = number
@@ -32,6 +35,8 @@ package struct CardEntry: Codable, Equatable, Sendable {
         self.versions = versions
         self.image = image
         self.reprinted = reprinted
+        self.stamped = stamped
+        self.illustrator = illustrator
     }
 }
 
@@ -65,6 +70,7 @@ package struct CardSet: Codable, Equatable, Sendable {
     package func card(_ e: CardEntry) -> Card {
         Card(id: "\(language)/\(e.id)", name: e.name, number: e.number, setID: id, setName: name, official: official,
              refs: e.refs, printed: e.printed, versions: e.versions, image: e.image, reprinted: e.reprinted ?? false,
+             stamped: e.stamped ?? false, illustrator: e.illustrator,
              numberOnRight: releaseDate < "2017-01-01")
     }
 
