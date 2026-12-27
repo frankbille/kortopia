@@ -48,6 +48,8 @@ struct ScanView: View {
                     picture(guide: guide)
                     GuideOverlay(rect: guide, found: isFound)
                     controls
+                        // Larger icons don't fit in the round buttons.
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .padding(.top, insets.top + 4)
                         .padding(.trailing, insets.trailing + 16)

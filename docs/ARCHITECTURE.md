@@ -40,6 +40,11 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   worktrees; a build phase copies the small ones into the app. Without them, as on GitHub, the app downloads an image when it is shown and keeps it.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer. TCGplayer's dollars are only shown when there is no euro price, and never
   added to euros. The last known price stays when a new one can't be fetched.
+  - In older sets several versions often share one Cardmarket or TCGplayer product. Its price is then shown only on the most ordinary of
+    them, and the others have none: a 1st Edition or Shadowless card never shows the ordinary card's price (`TCGdexOlderPrices.swift`).
+  - A price is **uncertain** when Cardmarket and TCGplayer are more than five times apart and the higher one is at least 5
+    (`VersionPrice.isUncertain`; the two currencies are compared as they are). The scan result and the card detail then show both, and
+    the euro price still counts in the portfolio's total.
 
 ## Recognising a card
 
