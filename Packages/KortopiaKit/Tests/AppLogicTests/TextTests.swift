@@ -38,13 +38,47 @@ struct VersionNames {
 }
 
 struct PriceTexts {
-    let english = Locale(identifier: "en_US"), danish = Locale(identifier: "da_DK")
+    let english = Locale(identifier: "en_US"), danish = Locale(identifier: "da_DK"), danishInGermany = Locale(identifier: "da_DE")
 
     @Test func euroBeforeDollars() {
         #expect(PriceText.amount(VersionPrice(version: "holo", eur: 2.5, usd: 9), locale: english) == "€2.50")
         #expect(PriceText.amount(VersionPrice(version: "holo", eurLow: 1, usd: 9), locale: english) == "€1.00")
         #expect(PriceText.amount(VersionPrice(version: "holo", usd: 9), locale: english) == "$9.00")
-        #expect(PriceText.amount(VersionPrice(version: "holo", eur: 1234.5), locale: danish) == "1.234,50\u{a0}€")
+        #expect(PriceText.amount(VersionPrice(version: "holo", eur: 1234.5), locale: danishInGermany) == "1.234,50\u{a0}€")
+    }
+
+    /// The last ones are what iOS makes of a language that belongs to one country and a region that is another.
+    @Test(arguments: ["da_DK", "en_DK", "en_US@rg=dkzzzz", "en_GB@rg=dkzzzz"])
+    func kronerInDenmarkInAnyLanguage(locale: String) {
+        let locale = Locale(identifier: locale)
+        #expect(PriceText.amount(VersionPrice(version: "holo", eur: 100, usd: 9), locale: locale) == "747,00\u{a0}kr.")
+        #expect(PriceText.amount(VersionPrice(version: "holo", eurLow: 1000), locale: locale) == "7.470,00\u{a0}kr.")
+        #expect(PriceText.euro(0, locale: locale) == "0,00\u{a0}kr.")
+    }
+
+    @Test(arguments: ["da_DE", "en_DE", "da_DK@rg=dezzzz", "sv_SE", "nb_NO", "en_US"])
+    func euroOutsideDenmarkInAnyLanguage(locale: String) {
+        let locale = Locale(identifier: locale)
+        #expect(ShownCurrency.of(locale) == .euro)
+        #expect(PriceText.euro(100, locale: locale).contains("€"))
+        #expect(PriceText.euro(100, locale: locale).contains("100"))
+    }
+
+    @Test func dollarsStayDollarsInDenmark() {
+        #expect(PriceText.amount(VersionPrice(version: "holo", usd: 9), locale: danish) == "9,00\u{a0}US$")
+    }
+
+    @Test func uncertainIsDecidedFromTheOriginalPrices() throws {
+        let both = try #require(PriceText.uncertain(VersionPrice(version: "holo", eur: 100, usd: 2), locale: danish))
+        #expect(both.cardmarket == "747,00\u{a0}kr.")
+        #expect(both.tcgplayer == "2,00\u{a0}US$")
+        // In kroner these two would be far apart...
+        #expect(PriceText.uncertain(VersionPrice(version: "holo", eur: 1, usd: 1), locale: danish) == nil)
+        // ...and these two the same.
+        #expect(PriceText.uncertain(VersionPrice(version: "holo", eur: 2, usd: 15), locale: danish) != nil)
+        let abroad = try #require(PriceText.uncertain(VersionPrice(version: "holo", eur: 100, usd: 2), locale: english))
+        #expect(abroad.cardmarket == "€100.00")
+        #expect(abroad.tcgplayer == "$2.00")
     }
 
     @Test func noPrice() {
