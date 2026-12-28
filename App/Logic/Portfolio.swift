@@ -7,7 +7,6 @@ import Observation
 @Observable
 final class Portfolio {
     enum Problem: Equatable { case newerVersion, damaged, unreadable }
-    enum Sort: String, CaseIterable { case newest, name, value, set }
 
     struct Addition: Equatable {
         let cardID: String
@@ -123,28 +122,6 @@ final class Portfolio {
             totals.cards += entry.quantity
             if let value = value(of: entry) { totals.value += value } else { totals.unpriced += entry.quantity }
         }
-    }
-
-    func list(sortedBy sort: Sort, matching search: String = "") -> [PortfolioEntry] {
-        let words = Self.fold(search).split(separator: " ")
-        let found = words.isEmpty ? entries : entries.filter { entry in
-            let text = Self.fold("\(entry.card.name) \(entry.card.number) \(entry.card.setName)")
-            return words.allSatisfy { text.contains($0) }
-        }
-        func before(_ a: String, _ b: String) -> Bool { a.localizedStandardCompare(b) == .orderedAscending }
-        // `entries` is newest first, and sorting keeps that order among equals.
-        switch sort {
-        case .newest: return found
-        case .name: return found.sorted { before($0.card.name, $1.card.name) }
-        case .value: return found.sorted { (value(of: $0) ?? -1) > (value(of: $1) ?? -1) }
-        case .set: return found.sorted {
-            $0.card.setName == $1.card.setName ? before($0.card.number, $1.card.number) : before($0.card.setName, $1.card.setName)
-        }
-        }
-    }
-
-    private static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     // MARK: Prices

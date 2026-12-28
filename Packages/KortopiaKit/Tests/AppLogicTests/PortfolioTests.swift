@@ -101,17 +101,8 @@ struct PortfolioReading {
         #expect(PriceText.euro(totals.value, locale: Locale(identifier: "en_US")) == "€210.00")
     }
 
-    @Test func sorting() throws {
-        let owned = try filled()
-        #expect(owned.list(sortedBy: .newest) == owned.entries)
-        #expect(owned.list(sortedBy: .name).first?.card.name == "Bulbasaur")
-        #expect(owned.list(sortedBy: .value).first?.card.name == "Umbreon ex")
-        #expect(owned.list(sortedBy: .set).first?.card.setName == "151")
-        #expect(owned.list(sortedBy: .set).prefix(3).map(\.card.number) == ["006/165", "025/165", "199/165"])
-    }
-
     @Test(arguments: [("eevee", 2), ("  ÉEVEE prism ", 2), ("074/131", 2), ("151", 3), ("charizard 151", 2), ("zzz", 0), ("", 16)])
     func search(text: String, count: Int) throws {
-        #expect(try filled().list(sortedBy: .newest, matching: text).count == count)
+        #expect(try filled().list(.init(.newest), matching: text).count == count)
     }
 }

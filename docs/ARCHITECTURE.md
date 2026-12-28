@@ -179,7 +179,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 ## The app
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
-  `PriceBook` (prices in memory, shared by both screens), `VersionName` and `PriceText`.
+  `PortfolioOrder` (sorting, searching and the sets), `PriceBook` (prices in memory, shared by both screens), `VersionName` and `PriceText`.
 - `App/Sources`: `AppModel` puts it together; `Scan/Scanner` decides when the camera and the recogniser run.
 - **The guide is where nothing covers the preview** (`CardGeometry.guide(in:view:clear:)`), and the panel has a fixed height, so the guide
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
@@ -197,6 +197,11 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - **The guide is smaller than the prototype's** (62% of the picture's width on an iPhone, not 72%), to make room for the panel. Replaying the
   real photos shrunk to that size gave the same result: none wrong.
 - When recognising fails ten frames in a row the panel says so, and scanning goes on by itself as soon as a frame works again.
+- **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
+  sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards with
+  only a dollar price come after those in euro, and cards without a price last, in both directions.
+- **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
+  "2 of 6 cards" while a search hides some of them.
 
 Prices are refreshed when a scanned card's are an hour old, when the portfolio is shown and they are a day old, and on pull to refresh.
 
