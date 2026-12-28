@@ -60,7 +60,10 @@ struct Tally {
 func scan(_ n: Int, prefix: String, noArt: Bool, each: Bool, unknown: Bool) throws {
     let index = try loadIndex(), recognizer = CardRecognizer(index: index), ci = CIContext()
     var g = RNG(s: 42)
+    // A card that is compared with the picture of another can't be scanned from it when the number on it is the other's.
+    let printed = Dictionary(uniqueKeysWithValues: index.cards.map { ($0.id, $0.printed) })
     var picked = index.cards.filter { !$0.refs.isEmpty }.shuffled(using: &g)
+        .filter { card in card.refs.first.map { (printed["\(card.language)/\($0)"] ?? card.printed) == card.printed } ?? false }
         .filter { $0.id.hasPrefix(prefix) || $0.id.dropFirst($0.language.count + 1).hasPrefix(prefix) }
     if each {
         picked = Dictionary(grouping: picked) { series($0.setID) }.sorted { $0.key < $1.key }.flatMap { $0.value.prefix(n) }

@@ -277,6 +277,8 @@ def main(refresh):
         ids = [s["id"] for series in SERIES for s in get("series/" + series)["sets"] if s["id"] not in SKIPPED_SETS]
         sets = [s for s in pool.map(lambda i: get("sets/" + i), ids) if s["cards"]]
         details = dict(pool.map(lambda i: (i, card_details(i, refresh)), [c["id"] for s in sets for c in s["cards"]]))
+        for card_id in sources.ILLUSTRATORS.keys() & details.keys():
+            details[card_id]["illustrator"] = sources.ILLUSTRATORS[card_id]
         addresses = unlisted(sets, before)
         catalog, jobs, wanted = [], [], {}
         by_id = {s["id"]: s for s in sets}

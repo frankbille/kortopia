@@ -34,6 +34,10 @@ WRONG_PICTURES = {"g1-28", "g1-73", "xy4-65", "xy6-92", "xy8-146", "xy10-43"}
 # that tells them apart. Without it the other card would be taken for this one. The app shows no picture.
 SAME_ARTWORK = {"mep-120": "mep-028"}
 
+# TCGdex names somebody else than the card itself does. It matters here: the card has the artwork of DP 93, and the scanner takes two cards by
+# different people for different artwork.
+ILLUSTRATORS = {"tk-dp-m-5": "Ken Sugimori"}
+
 
 def pokemontcg(set_id, number):
     """(set, number) at pokemontcg.io, or None."""
