@@ -101,6 +101,46 @@
         }
       }
     },
+    "%lld cards removed from the list" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card removed from the list"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards removed from the list"
+                }
+              }
+            }
+          }
+        },
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kort fjernet fra listen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kort fjernet fra listen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld cards, counting every copy" : {
       "localizations" : {
         "da" : {
@@ -211,6 +251,26 @@
         }
       }
     },
+    "Add one more" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj et mere"
+          }
+        }
+      }
+    },
+    "Added" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføjet"
+          }
+        }
+      }
+    },
     "Added (%lld)" : {
       "localizations" : {
         "da" : {
@@ -221,12 +281,12 @@
         }
       }
     },
-    "Adds one more" : {
+    "Added cards (%lld)" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tilføjer et mere"
+            "value" : "Tilføjede kort (%lld)"
           }
         }
       }
@@ -237,6 +297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle kort"
+          }
+        }
+      }
+    },
+    "All cards (%lld)" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle kort (%lld)"
           }
         }
       }
@@ -277,6 +347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tjek nummeret: kortet har intet billede at sammenligne med"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ryd"
           }
         }
       }
@@ -451,22 +531,22 @@
         }
       }
     },
+    "No scanned cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen scannede kort"
+          }
+        }
+      }
+    },
     "Not saved" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ikke gemt"
-          }
-        }
-      }
-    },
-    "Nothing scanned yet" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Intet scannet endnu"
           }
         }
       }
@@ -631,6 +711,16 @@
         }
       }
     },
+    "Remove from list" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern fra listen"
+          }
+        }
+      }
+    },
     "Remove from portfolio" : {
       "localizations" : {
         "da" : {
@@ -781,6 +871,16 @@
         }
       }
     },
+    "Undone" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortrudt"
+          }
+        }
+      }
+    },
     "Value" : {
       "localizations" : {
         "da" : {
@@ -837,6 +937,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du har %lld"
+          }
+        }
+      }
+    },
+    "You have %lld in total" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har %lld i alt"
           }
         }
       }

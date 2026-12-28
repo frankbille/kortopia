@@ -8,10 +8,11 @@ import Testing
 struct PortfolioChanges {
     @Test func addingIsSavedAndCounted() throws {
         let database = try PortfolioDatabase.inMemory(), owned = portfolio(database)
-        let first = owned.add(card(), version: "normal")
+        let scan = UUID()
+        #expect(owned.add(card(), version: "normal", scan: scan))
         owned.add(card(), version: "normal")
         owned.add(card(), version: "reverse")
-        #expect(first == Portfolio.Addition(cardID: "en/sv01-001", version: "normal"))
+        #expect(owned.additions == [Portfolio.Addition(scan: scan, cardID: "en/sv01-001", version: "normal")])
         #expect(owned.owned("en/sv01-001") == ["normal": 2, "reverse": 1])
         #expect(try database.entries().map(\.quantity).sorted() == [1, 2])
         #expect(owned.entries.first?.card.number == "001/198")
@@ -19,14 +20,16 @@ struct PortfolioChanges {
     }
 
     @Test func undoTakesAwayOneCopy() {
-        let owned = portfolio()
-        let addition = owned.add(card(), version: "normal")!
-        owned.add(card(), version: "normal")
-        #expect(owned.undoAdd(addition))
-        #expect(owned.owned(addition.cardID) == ["normal": 1])
-        #expect(owned.undoAdd(addition))
+        let owned = portfolio(), scan = UUID()
+        owned.add(card(), version: "normal", scan: scan)
+        owned.add(card(), version: "normal", scan: scan)
+        #expect(!owned.undo(scan: UUID(), version: "normal"))
+        #expect(!owned.undo(scan: scan, version: "reverse"))
+        #expect(owned.undo(scan: scan, version: "normal"))
+        #expect(owned.owned(card().id) == ["normal": 1])
+        #expect(owned.undo(scan: scan, version: "normal"))
         #expect(owned.entries.isEmpty)
-        #expect(!owned.undoAdd(addition))
+        #expect(!owned.undo(scan: scan, version: "normal"))
     }
 
     @Test func quantityVersionAndRemove() {
@@ -47,9 +50,10 @@ struct PortfolioChanges {
         let owned = Portfolio(source: NoPrices()) { throw error }
         #expect(owned.problem == (error == .newerVersion ? .newerVersion : error == .damaged ? .damaged : .unreadable))
         #expect(!owned.available)
-        #expect(owned.add(card(), version: "normal") == nil)
+        #expect(!owned.add(card(), version: "normal", scan: UUID()))
         #expect(owned.saveFailed)
         #expect(owned.entries.isEmpty)
+        #expect(owned.additions.isEmpty)
     }
 
     @Test func aFailedWriteIsReported() throws {
@@ -59,9 +63,10 @@ struct PortfolioChanges {
         // A rule added from outside makes every insert fail.
         try DatabaseQueue(path: url.path).write { try $0.execute(sql: "CREATE TRIGGER no BEFORE INSERT ON entry BEGIN SELECT RAISE(ABORT, 'no'); END") }
         let owned = portfolio(database)
-        #expect(owned.add(card(), version: "normal") == nil)
+        #expect(!owned.add(card(), version: "normal", scan: UUID()))
         #expect(owned.saveFailed)
         #expect(owned.entries.isEmpty)
+        #expect(owned.additions.isEmpty)
     }
 }
 

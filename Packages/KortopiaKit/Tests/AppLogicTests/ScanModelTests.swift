@@ -90,7 +90,7 @@ struct ScanChoosing {
     private let choose = ScanUpdate(event: .choose([pineco, eevee]), present: true, stamp: "2")
 
     init() {
-        model = ScanModel(portfolio: owned, log: log) { [answers] in answers.all.append($0) }
+        model = ScanModel(portfolio: owned, log: log, answered: { [answers] in answers.all.append($0) }, now: stepping())
         model.receive(choose)
     }
 
@@ -273,9 +273,11 @@ struct ScanDiscarding {
         #expect(model.result?.addedCount == 0)
         #expect(model.result?.ownedCount == 1)
         #expect(model.result?.version == "normal")
-        #expect(model.recent.map(\.version) == ["normal"])
+        // What was added stays marked on its own row.
+        #expect(model.recent.map(\.version) == ["normal", "reverse"])
+        #expect(model.recent.map { model.lines($0).map(\.added) } == [[0], [1]])
         #expect(model.foundCount == 2)
-        model.undo()
+        #expect(!model.undo())
         #expect(owned.owned(pineco.id) == ["reverse": 1])
     }
 
@@ -317,7 +319,7 @@ struct ScanAdding {
     var model: ScanModel { _model }
     private let _model: ScanModel
 
-    init() { _model = ScanModel(portfolio: owned) }
+    init() { _model = ScanModel(portfolio: owned, now: stepping()) }
 
     @Test func addAndUndo() {
         model.receive(accept(pineco))

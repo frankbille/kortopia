@@ -22,6 +22,15 @@ func portfolio(_ database: PortfolioDatabase? = nil) -> Portfolio {
     Portfolio(source: NoPrices()) { try database ?? .inMemory() }
 }
 
+/// A second has passed every time it is asked, so that no two taps are a double tap.
+func stepping() -> () -> Date {
+    var time = Date(timeIntervalSince1970: 0)
+    return {
+        time += 1
+        return time
+    }
+}
+
 extension Portfolio {
     /// The cards in the order they are shown, without the headers.
     func list(_ order: Order, matching search: String = "") -> [PortfolioEntry] { groups(order, matching: search).flatMap(\.entries) }

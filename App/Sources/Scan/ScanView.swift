@@ -6,6 +6,7 @@ struct ScanView: View {
     @State private var showRecent = DebugLaunch.screen == "recent"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var panelHeight = 220.0
+    @Environment(\.returns) private var returns
 
     var body: some View {
         Group {
@@ -18,6 +19,7 @@ struct ScanView: View {
         }
         .sheet(isPresented: $showRecent) { RecentView(model: scanner.model) }
         .onChange(of: showRecent, initial: true) { scanner.covered = showRecent }
+        .onChange(of: returns) { showRecent = false }
         .sheet(item: previewed) { ChoicePreview(model: scanner.model, card: $0) }
         .saveFailedAlert(scanner.model.portfolio, active: !showRecent && scanner.model.previewed == nil)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)

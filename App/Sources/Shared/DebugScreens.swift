@@ -20,6 +20,37 @@ enum DebugScreens {
             guard let card = sample(name) else { return }
             model.receive(ScanUpdate(event: .accept(card, how: .number), present: true))
         }
+        /// Past the pause after a tap, which a launch doesn't wait for.
+        func add(_ version: String? = nil) {
+            guard case .found(let result) = model.state else { return }
+            portfolio.add(result.card, version: version ?? result.version, scan: result.scan)
+        }
+        // A card that isn't in the portfolio.
+        let mew = Card(id: "en/sv03.5-151", name: "Mew ex", number: "151", setID: "sv03.5", setName: "151", official: 165,
+                       refs: ["sv03.5-151"], printed: nil, versions: ["holo"], image: nil)
+        func recent() {
+            guard DebugLaunch.add else {
+                found("Charizard ex")
+                model.receive(ScanUpdate(event: .accept(mew, how: .number), present: true))
+                found("sv03.5-025")
+                found("Umbreon ex")
+                found("Eevee")
+                return
+            }
+            // Two versions from one scan.
+            found("svp-044")
+            add("holo")
+            add("holo-pokemon-center")
+            // The same card twice: one added, one not.
+            found("sv03.5-025")
+            add()
+            model.receive(ScanUpdate(event: .accept(mew, how: .number), present: true))
+            add()
+            add()
+            found("sv03.5-025")
+            found("Eevee")
+            add()
+        }
         let choices = cards.filter { ["Charizard ex", "Pikachu"].contains($0.name) }
         switch DebugLaunch.screen {
         case "choose":
@@ -38,10 +69,7 @@ enum DebugScreens {
         case "unknown-set": model.receive(ScanUpdate(present: true, unknownNumber: "12/86"))
         case "denied": scanner.camera = .denied
         case "recent":
-            found("Charizard ex")
-            found("Pikachu")
-            found("Umbreon ex")
-            found("Eevee")
+            recent()
         case nil, "scan":
             found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
