@@ -181,7 +181,7 @@ artwork itself, which belongs to The Pokémon Company; that is also so for the t
 **Why CardCorpus**: it has nearly all of them, and it is the only one that says itself that its pictures are there to be fetched by programs, for identifying
 cards. Our script fetches one a second and only those we lack, because CardCorpus asks not to be crawled for every picture.
 
-What is weak about it: it is new (the project is from the autumn of 2026), nobody says who is behind it, and it doesn't say where its pictures come
+What is weak about it: it is new (the project is from 2026), nobody says who is behind it, and it doesn't say where its pictures come
 from. A holder of rights can have a picture removed. It can disappear, but then we still have what we fetched, and the fingerprints are in git.
 
 ### The shared folder
