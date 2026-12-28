@@ -50,6 +50,15 @@ struct IndexFiles {
         #expect(zip(index.values, oldValues + newValues).allSatisfy { abs($0 - $1) < 0.001 })
     }
 
+    @Test func knowsItsSets() throws {
+        let index = try CardIndex(directory: try folder([(new, newValues), (old, oldValues)]))
+        #expect(index.sets.map(\.id) == ["en/zz", "en/aa"])
+        #expect(index.sets.map(\.name) == ["Old", "New"])
+        #expect(index.sets.map(\.releaseDate) == ["2023-01-01", "2025-01-01"])
+        #expect(index.sets.map(\.official) == [0, 198])
+        #expect(index.sets.map { $0.cards.map(\.id) } == [["en/zz-1"], ["en/aa-1", "en/aa-2"]])
+    }
+
     @Test func halfPrecisionKeepsValues() throws {
         let values = (0..<dim * 2 * 3).map { Float(sin(Double($0))) / 3 }
         let back = try Prints.decode(Prints.encode(values, dim: dim), file: "t")

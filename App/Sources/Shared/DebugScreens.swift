@@ -5,7 +5,7 @@ import KortopiaKit
 enum DebugScreens {
     static var tab: AppTab {
         switch DebugLaunch.screen {
-        case "portfolio", "card", "portfolio-empty", "database-error": .portfolio
+        case "portfolio", "set", "set-card", "set-unknown", "card", "portfolio-empty", "database-error": .portfolio
         default: .scan
         }
     }

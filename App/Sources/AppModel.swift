@@ -7,6 +7,7 @@ final class AppModel {
     let portfolio: Portfolio
     let images: CardImages
     let scanner: Scanner
+    let cardList = CardList()
 
     init() {
         let sample = DebugLaunch.preview
@@ -20,7 +21,7 @@ final class AppModel {
         }
         images = CardImages(directory: support.appending(path: "CardImages"), offline: sample)
         let log = sample ? nil : ScanLog(directory: URL.documentsDirectory.appending(path: "scans"))
-        scanner = Scanner(portfolio: portfolio, log: log)
+        scanner = Scanner(portfolio: portfolio, log: log, cardList: cardList)
         DebugScreens.prepare(portfolio: portfolio, scanner: scanner)
         scanner.begin()
     }

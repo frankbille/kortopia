@@ -52,9 +52,7 @@ final class Portfolio {
 
     /// Nil if the card was not saved.
     func add(_ card: Card, version: String) -> Addition? {
-        let saved = SavedCard(id: card.id, name: card.name, number: card.displayNumber, setID: card.setID,
-                              setName: card.setName, image: card.image, versions: card.versions)
-        guard save({ try $0.add(saved, version: version) }) != nil else { return nil }
+        guard save({ try $0.add(SavedCard(card), version: version) }) != nil else { return nil }
         prices.load([card.id])
         return Addition(cardID: card.id, version: version)
     }
@@ -117,7 +115,15 @@ final class Portfolio {
         prices[entry.card.id]?.value(for: entry.version).map { $0 * Double(entry.quantity) }
     }
 
-    var totals: Totals {
+    /// Of all copies of an entry, in euro and in dollars, for sorting and showing.
+    func amount(of entry: PortfolioEntry) -> CardSorting.Amount {
+        CardSorting.Amount(eur: value(of: entry),
+                           usd: prices[entry.card.id]?.usdValue(for: entry.version).map { $0 * Double(entry.quantity) })
+    }
+
+    var totals: Totals { totals(of: entries) }
+
+    func totals(of entries: [PortfolioEntry]) -> Totals {
         entries.reduce(into: Totals()) { totals, entry in
             totals.cards += entry.quantity
             if let value = value(of: entry) { totals.value += value } else { totals.unpriced += entry.quantity }
@@ -130,4 +136,15 @@ final class Portfolio {
     func refreshPrices(olderThan age: TimeInterval = PriceBook.portfolioAge) async {
         await prices.refresh(entries.map(\.card.id), olderThan: age)
     }
+}
+
+extension SavedCard {
+    /// A card of the scanner's list, as the portfolio saves it.
+    init(_ card: Card) {
+        self.init(id: card.id, name: card.name, number: card.displayNumber, setID: card.setID,
+                  setName: card.setName, image: card.image, versions: card.versions)
+    }
+
+    /// Language and set id: two languages can have the same set id.
+    var setKey: String { "\(id.prefix { $0 != "/" })/\(setID)" }
 }
