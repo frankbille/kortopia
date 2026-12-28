@@ -12,7 +12,27 @@ public enum SampleData {
                                                 addedAt: added, updatedAt: added))
             try database.store(CardPrices(cardID: sample.card.id, fetchedAt: now, prices: sample.prices))
         }
+        for (ref, prices) in missing {
+            try database.store(CardPrices(cardID: "en/\(ref)", fetchedAt: now, prices: prices))
+        }
         return database
+    }
+
+    /// Prices of cards of 151 that the sample doesn't own, so that the set screen shows some.
+    static var missing: [(String, [VersionPrice])] {
+        func both(_ normal: (Double, Double, Double), _ reverse: (Double, Double, Double)) -> [VersionPrice] {
+            [price("normal", normal.0, normal.1, normal.2), price("reverse", reverse.0, reverse.1, reverse.2)]
+        }
+        return [
+            ("sv03.5-001", both((0.14, 0.02, 0.27), (0.38, 0.05, 0.5))),
+            ("sv03.5-002", both((0.19, 0.02, 0.27), (0.5, 0.02, 0.48))),
+            ("sv03.5-003", [price("holo", 2.51, 0.6, 1.01)]),
+            ("sv03.5-004", both((0.13, 0.02, 0.21), (0.5, 0.02, 0.43))),
+            ("sv03.5-005", both((0.14, 0.02, 0.25), (0.45, 0.02, 0.35))),
+            ("sv03.5-007", both((0.16, 0.02, 0.22), (0.45, 0.02, 0.4))),
+            ("sv03.5-009", [price("holo", 3.17, 1, 2.46)]),
+            ("sv03.5-151", [price("holo", 7.58, 2.9, 7.35)]),
+        ]
     }
 
     struct Sample {

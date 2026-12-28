@@ -3,17 +3,22 @@ import SwiftUI
 
 struct PortfolioView: View {
     let portfolio: Portfolio
+    let cardList: CardList
     let scan: () -> Void
 
     @AppStorage("portfolioSort") private var order = Portfolio.Order(.newest)
     @State private var search = ""
     @State private var open: PortfolioEntry?
+    @State private var openSet: SetModel?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.returns) private var returns
 
     var body: some View {
         NavigationStack {
             content
                 .navigationTitle("Portfolio")
+                // Here and not on the grid: the set stays when its last card was the last of the portfolio.
+                .navigationDestination(item: $openSet) { SetView(portfolio: portfolio, model: $0) }
         }
         .onAppear {
             portfolio.prices.load(portfolio.entries.map(\.card.id))
@@ -21,10 +26,19 @@ struct PortfolioView: View {
                 let id = "en/\(DebugLaunch.card ?? "sv08.5-074")"
                 open = portfolio.entries.first { $0.card.id == id }
             }
+            if let screen = DebugLaunch.screen, ["set", "set-card", "set-unknown"].contains(screen) {
+                let id = "en/\(DebugLaunch.set ?? "sv03.5")"
+                openSet = setModel(id, name: portfolio.entries.first { $0.card.setKey == id }?.card.setName ?? id)
+            }
         }
         .task { await portfolio.refreshPrices() }
         .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id) }
-        .saveFailedAlert(portfolio, active: open == nil)
+        .onChange(of: returns) { open = nil }
+        .saveFailedAlert(portfolio, active: open == nil && openSet == nil)
+    }
+
+    private func setModel(_ id: String, name: String) -> SetModel {
+        SetModel(id: id, name: name, portfolio: portfolio, list: cardList)
     }
 
     @ViewBuilder private var content: some View {
@@ -60,10 +74,7 @@ struct PortfolioView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PortfolioSummary(portfolio: portfolio)
-                // Wider cards with the largest text sizes, so that names and prices have room.
-                let width: (min: CGFloat, max: CGFloat) = typeSize.isAccessibilitySize ? (260, 340) : (150, 220)
-                let columns = [GridItem(.adaptive(minimum: width.min, maximum: width.max), spacing: 14, alignment: .top)]
-                LazyVGrid(columns: columns, spacing: 20, pinnedViews: [.sectionHeaders]) {
+                LazyVGrid(columns: CardCell.columns(typeSize), spacing: 20, pinnedViews: [.sectionHeaders]) {
                     ForEach(groups) { group in
                         Section {
                             ForEach(group.entries) { entry in
@@ -71,7 +82,9 @@ struct PortfolioView: View {
                                     .buttonStyle(.plain)
                             }
                         } header: {
-                            if let name = group.setName { SetHeader(name: name, shown: group.shown, total: group.total) }
+                            if let name = group.setName {
+                                SetHeader(name: name, shown: group.shown, total: group.total) { openSet = setModel(group.id, name: name) }
+                            }
                         }
                     }
                 }
@@ -86,26 +99,11 @@ struct PortfolioView: View {
         }
         .searchable(text: $search, prompt: Text("Name, number or set"))
         .refreshable { await portfolio.refreshPrices(olderThan: PriceBook.pullAge) }
-        .toolbar { sortMenu }
-    }
-
-    private var sortMenu: some View {
-        Menu("Sort", systemImage: "arrow.up.arrow.down") {
-            Picker("Sort", selection: $order.sort) {
-                ForEach(Portfolio.Sort.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.inline)
-            Picker("Order", selection: $order.reversed) {
-                ForEach([false, true], id: \.self) { Text(order.sort.direction(reversed: $0)).tag($0) }
-            }
-            .pickerStyle(.inline)
-        }
-        .accessibilityValue(Text(verbatim: [order.sort.title, order.sort.direction(reversed: order.reversed)]
-            .map { String(localized: $0) }.joined(separator: ", ")))
+        .toolbar { SortMenu(order: $order) }
     }
 }
 
-private extension Portfolio.Sort {
+extension Portfolio.Sort: SortChoice {
     var title: LocalizedStringResource {
         switch self {
         case .newest: "Date added"
@@ -129,18 +127,6 @@ private struct PortfolioSummary: View {
 
     var body: some View {
         let totals = portfolio.totals
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: PriceText.euro(totals.value)).font(.largeTitle.bold()).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.5)
-            HStack(spacing: 4) {
-                Text("\(totals.cards) cards")
-                if totals.unpriced > 0 {
-                    Text(verbatim: "·")
-                    Text("\(totals.unpriced) without a price")
-                }
-            }
-            .font(.subheadline).foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
+        ValueSummary(totals: totals, font: .largeTitle.bold(), counted: Text("\(totals.cards) cards"))
     }
 }

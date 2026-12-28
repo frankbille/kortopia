@@ -52,6 +52,8 @@ look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
 look recent -preview -screen recent
 look portfolio -preview -screen portfolio
+look set -preview -screen set
+look set-card -preview -screen set-card
 look card -preview -screen card
 look portfolio-empty -preview -screen portfolio-empty
 look database-error -preview -screen database-error

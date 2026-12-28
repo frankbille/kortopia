@@ -101,12 +101,82 @@
         }
       }
     },
-    "%lld of %lld cards" : {
+    "%lld cards, counting every copy" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld af %2$lld kort"
+            "value" : "%lld kort, når alle eksemplarer tælles med"
+          }
+        }
+      }
+    },
+    "%lld different cards" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld different cards"
+                }
+              }
+            }
+          }
+        },
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kort"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld forskellige kort"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld different cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af %2$lld forskellige kort"
+          }
+        }
+      }
+    },
+    "%lld of your %lld cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af dine %2$lld kort"
+          }
+        }
+      }
+    },
+    "%lld versions" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld versioner"
           }
         }
       }
@@ -161,6 +231,16 @@
         }
       }
     },
+    "All cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle kort"
+          }
+        }
+      }
+    },
     "Allow the camera in Settings to scan cards." : {
       "localizations" : {
         "da" : {
@@ -177,6 +257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annuller"
+          }
+        }
+      }
+    },
+    "Cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kort"
           }
         }
       }
@@ -271,12 +361,32 @@
         }
       }
     },
+    "Missing" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangler"
+          }
+        }
+      }
+    },
     "More" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mere"
+          }
+        }
+      }
+    },
+    "My cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mine kort"
           }
         }
       }
@@ -461,6 +571,16 @@
         }
       }
     },
+    "Price not fetched yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prisen er ikke hentet endnu"
+          }
+        }
+      }
+    },
     "Price per card" : {
       "localizations" : {
         "da" : {
@@ -477,6 +597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antal"
+          }
+        }
+      }
+    },
+    "Released %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udgivet %@"
           }
         }
       }
@@ -681,6 +811,16 @@
         }
       }
     },
+    "Which version?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvilken version?"
+          }
+        }
+      }
+    },
     "Wrong card" : {
       "localizations" : {
         "da" : {
@@ -697,6 +837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du har %lld"
+          }
+        }
+      }
+    },
+    "You have no cards from this set" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har ingen kort fra dette sæt"
           }
         }
       }

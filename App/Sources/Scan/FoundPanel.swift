@@ -17,7 +17,7 @@ struct FoundPanel: View {
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
                     note
                     Spacer(minLength: 0)
-                    VersionChips(card: result.card, version: result.version, prices: result.prices) { model.select(version: $0) }
+                    VersionChips(versions: result.card.versions, version: result.version, prices: result.prices) { model.select(version: $0) }
                 }
             }
             buttons
@@ -94,21 +94,22 @@ struct PortfolioUnavailableLabel: View {
 
 /// The card's versions, each with its price.
 struct VersionChips: View {
-    let card: Card
+    let versions: [String]
     let version: String
     let prices: CardPrices?
     var height: CGFloat = 46
     let select: (String) -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let names = VersionName.names(card.versions)
+        let names = VersionName.names(versions)
         ScrollViewReader { scroll in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    if card.versions.isEmpty {
+                    if versions.isEmpty {
                         Text(verbatim: PriceText.text(prices, version: "")).font(.headline)
                     }
-                    ForEach(card.versions, id: \.self) { version in
+                    ForEach(versions, id: \.self) { version in
                         chip(version, name: names[version] ?? version).id(version)
                     }
                 }
@@ -130,7 +131,8 @@ struct VersionChips: View {
             .fixedSize()
             .padding(.horizontal, 12)
             .frame(height: height)
-            .foregroundStyle(selected ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+            // The tint is light on a dark screen and dark on a light one.
+            .foregroundStyle(selected ? AnyShapeStyle(colorScheme == .dark ? .black : .white) : AnyShapeStyle(.primary))
             .background(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 12))
         }
         .buttonStyle(.plain)

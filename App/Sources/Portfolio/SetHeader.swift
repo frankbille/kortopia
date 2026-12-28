@@ -1,31 +1,33 @@
 import SwiftUI
 
-/// The header of a set in the portfolio. Nothing happens when it is tapped, so it doesn't look as if something would.
+/// The header of a set in the portfolio. It opens the set.
 struct SetHeader: View {
     let name: String
     /// Copies shown, and copies owned of the set: more than are shown while searching.
     let shown: Int, total: Int
+    let open: () -> Void
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                title.lineLimit(1)
-                count
+        // The whole row is the button, so a tap on a pinned header never opens the card hidden under it.
+        Button(action: open) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    title.lineLimit(1)
+                    count
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    title.lineLimit(2).minimumScaleFactor(0.5)
+                    count
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                title.lineLimit(2).minimumScaleFactor(0.5)
-                count
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
+            .contentShape(.rect)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
+        .buttonStyle(.plain)
         // VoiceOver's frame is the whole row. Before the backdrop, or it would be as large as that.
         .contentShape(.accessibility, .rect)
-        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-        // A tap on a pinned header must not open the card hidden under it, and a shape without a gesture lets it through.
-        // Behind the text, so that VoiceOver doesn't take the header for a button.
-        .background { Color.clear.contentShape(.rect).onTapGesture {}.accessibilityHidden(true) }
         .background { backdrop.accessibilityHidden(true) }
         // Closer to its own cards than to those of the set above.
         .padding(.bottom, -8)
@@ -34,8 +36,12 @@ struct SetHeader: View {
     private var title: some View { Text(verbatim: name).font(.headline) }
 
     private var count: some View {
-        (shown < total ? Text("\(shown) of \(total) cards") : Text("\(total) cards"))
-            .font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            (shown < total ? Text("\(shown) of your \(total) cards") : Text("\(total) cards"))
+                .monospacedDigit().lineLimit(1)
+            Image(systemName: "chevron.forward").imageScale(.small).accessibilityHidden(true)
+        }
+        .font(.subheadline).foregroundStyle(.secondary)
     }
 
     /// Hides the cards that scroll under the header, also behind the navigation bar. Only while it is pinned at the top:

@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Rises every time the app goes back to the scanner after being away: sheets close then, so that none covers it.
+    @Entry var returns = 0
+}
+
 enum AppTab: String {
     case scan, portfolio
 }
@@ -9,6 +14,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = DebugScreens.tab
     @State private var returnToScanner = ReturnToScanner()
+    @State private var returns = 0
 
     var body: some View {
         TabView(selection: $tab) {
@@ -16,9 +22,10 @@ struct RootView: View {
                 ScanView(scanner: app.scanner)
             }
             Tab("Portfolio", systemImage: "square.stack", value: .portfolio) {
-                PortfolioView(portfolio: app.portfolio) { tab = .scan }
+                PortfolioView(portfolio: app.portfolio, cardList: app.cardList) { tab = .scan }
             }
         }
+        .environment(\.returns, returns)
         // A camera screen is dark, whatever the rest of the app is.
         .preferredColorScheme(tab == .scan ? .dark : nil)
         .onChange(of: tab, initial: true) { app.scanner.visible = tab == .scan }
@@ -28,6 +35,7 @@ struct RootView: View {
             if scenePhase == .background { returnToScanner.enteredBackground(at: .now) }
             if scenePhase == .active, returnToScanner.becameActive(at: .now) {
                 tab = .scan
+                returns += 1
                 // Ready to scan, not waiting for an answer about an old card.
                 app.scanner.model.leaveChoices()
             }

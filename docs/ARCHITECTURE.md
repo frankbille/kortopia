@@ -179,7 +179,8 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 ## The app
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
-  `PortfolioOrder` (sorting, searching and the sets), `PriceBook` (prices in memory, shared by both screens), `VersionName` and `PriceText`.
+  `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList`, `PriceBook`
+  (prices in memory, shared by the screens), `VersionName` and `PriceText`.
 - `App/Sources`: `AppModel` puts it together; `Scan/Scanner` decides when the camera and the recogniser run.
 - **The guide is where nothing covers the preview** (`CardGeometry.guide(in:view:clear:)`), and the panel has a fixed height, so the guide
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
@@ -201,9 +202,20 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards with
   only a dollar price come after those in euro, and cards without a price last, in both directions.
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
-  "2 of 6 cards" while a search hides some of them.
+  "2 of your 6 cards" while a search hides some of them. It opens the set screen.
+- **The set screen** shows our cards of a set, or all its cards, one for each card whatever the number of versions.
+  - The card list is the scanner's, loaded once: the pipeline hands its sets to `CardList`. Until it is there, and for a set it doesn't
+    have, our own cards show, from the portfolio's copies.
+  - The set's total is the number of different cards, ours that aren't in the list included, or the printed set size if that is larger.
+    Never fewer than we have.
+  - A card we don't have shows the price of one copy of its first version, never another version's.
+  - **Sorted by value, the order is frozen** (`SetModel.settle`): cards don't move while prices come in or a quantity changes, only
+    when the sorting, the choice of cards or the card list changes, and on pull to refresh.
+  - Opening a set fetches no prices. Those of missing cards are fetched for the cards on screen once scrolling rests, and for the one
+    that is opened.
 
-Prices are refreshed when a scanned card's are an hour old, when the portfolio is shown and they are a day old, and on pull to refresh.
+Prices are refreshed when a scanned card's (or an opened missing card's) are an hour old, when the portfolio is shown or a missing card
+is on the set screen and they are a day old, and on pull to refresh.
 
 ## Development
 
@@ -237,8 +249,10 @@ GitHub starts the app.
 ## Launch arguments
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no network.
-- DEBUG: `-screen scan|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|card|portfolio-empty|database-error`.
-  Without `-preview` it uses the real data.
+- DEBUG: `-screen scan|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+  `portfolio-empty|database-error`. Without `-preview` it uses the real data.
+- DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
+  `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan` and `-screen card` show: `base1-4` has editions, `sm12-66` an
   uncertain price. Without it, Eevee. With `-screen choose-preview` it is the card whose preview is open, added to the choices if it
   isn't among them; without it, the first choice.
