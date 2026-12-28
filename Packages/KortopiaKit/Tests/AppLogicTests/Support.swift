@@ -21,3 +21,8 @@ func card(_ ref: String = "sv01-001", name: String = "Pineco", set: String = "Sc
 func portfolio(_ database: PortfolioDatabase? = nil) -> Portfolio {
     Portfolio(source: NoPrices()) { try database ?? .inMemory() }
 }
+
+extension Portfolio {
+    /// The cards in the order they are shown, without the headers.
+    func list(_ order: Order, matching search: String = "") -> [PortfolioEntry] { groups(order, matching: search).flatMap(\.entries) }
+}

@@ -101,12 +101,32 @@
         }
       }
     },
+    "%lld of %lld cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af %2$lld kort"
+          }
+        }
+      }
+    },
     "%lld without a price" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld uden pris"
+          }
+        }
+      }
+    },
+    "A to Z" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A til Å"
           }
         }
       }
@@ -171,12 +191,32 @@
         }
       }
     },
+    "Date added" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dato tilføjet"
+          }
+        }
+      }
+    },
     "Fetched %@" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hentet %@"
+          }
+        }
+      }
+    },
+    "Highest first" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Højeste først"
           }
         }
       }
@@ -221,6 +261,16 @@
         }
       }
     },
+    "Lowest first" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laveste først"
+          }
+        }
+      }
+    },
     "More" : {
       "localizations" : {
         "da" : {
@@ -251,12 +301,12 @@
         }
       }
     },
-    "Newest" : {
+    "Newest first" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nyeste"
+            "value" : "Nyeste først"
           }
         }
       }
@@ -341,6 +391,16 @@
         }
       }
     },
+    "Oldest first" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ældste først"
+          }
+        }
+      }
+    },
     "On" : {
       "localizations" : {
         "da" : {
@@ -357,6 +417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Åbn Indstillinger"
+          }
+        }
+      }
+    },
+    "Order" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rækkefølge"
           }
         }
       }
@@ -673,6 +743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usikker: %@ på TCGplayer"
+          }
+        }
+      }
+    },
+    "Z to A" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Å til A"
           }
         }
       }
