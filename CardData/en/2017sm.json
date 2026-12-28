@@ -1,0 +1,23 @@
+{
+"id": "2017sm",
+"name": "McDonald's Collection 2017",
+"releaseDate": "2017-08-03",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"2017sm-1","illustrator":"Megumi Mizutani","name":"Rowlet","number":"1","printed":"1/12","refs":["2017sm-1.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-2","illustrator":"Akira Komayama","name":"Grubbin","number":"2","printed":"2/12","refs":["2017sm-2.cardcorpus"],"versions":["holo"]},
+{"id":"2017sm-3","illustrator":"Akira Komayama","name":"Litten","number":"3","printed":"3/12","refs":["2017sm-3.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-4","illustrator":"Kouki Saitou","name":"Popplio","number":"4","printed":"4/12","refs":["2017sm-4.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-5","illustrator":"kirisAki","name":"Pikachu","number":"5","printed":"5/12","refs":["2017sm-5.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-6","illustrator":"Megumi Mizutani","name":"Cosmog","number":"6","printed":"6/12","refs":["2017sm-6.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-7","illustrator":"Shin Nagasawa","name":"Crabrawler","number":"7","printed":"7/12","refs":["2017sm-7.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-8","illustrator":"Kagemaru Himeno","name":"Alolan Meowth","number":"8","printed":"8/12","refs":["2017sm-8.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-9","illustrator":"Megumi Mizutani","name":"Alolan Diglett","number":"9","printed":"9/12","refs":["2017sm-9.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-10","illustrator":"Hitoshi Ariga","name":"Cutiefly","number":"10","printed":"10/12","refs":["2017sm-10.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-11","illustrator":"Shin Nagasawa","name":"Pikipek","number":"11","printed":"11/12","refs":["2017sm-11.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2017sm-12","illustrator":"match","name":"Yungoos","number":"12","printed":"12/12","refs":["2017sm-12.cardcorpus"],"reprinted":true,"versions":["holo"]}
+]
+}

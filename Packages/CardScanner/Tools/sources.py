@@ -1,4 +1,6 @@
-"""Images of cards TCGdex has none of, from images.pokemontcg.io. Which card is which was checked by name."""
+"""Images of cards TCGdex has none of: first from images.pokemontcg.io, where which card is which was checked by name, and then from
+CardCorpus. Why these two: docs/ARCHITECTURE.md."""
+import functools, json, os
 
 # TCGdex set id -> pokemontcg.io set id.
 SETS = {
@@ -8,6 +10,7 @@ SETS = {
     "ecard2": "ecard2", "ecard3": "ecard3", "exu": "ex10", "bog": "bp", "svp": "svp", "sve": "sve",
     "2011bw": "mcd11", "2012bw": "mcd12", "2014xy": "mcd14", "2015xy": "mcd15", "2016xy": "mcd16", "2017sm": "mcd17",
     "2018sm": "mcd18", "2019sm": "mcd19", "2021swsh": "mcd21", "2022swsh": "mcd22",
+    "dc1": "dc1", "ex14": "ex14", "sv03.5": "sv3pt5",
     "tk-ex-latia": "tk1a", "tk-ex-latio": "tk1b", "tk-ex-p": "tk2a", "tk-ex-m": "tk2b",
 }
 
@@ -26,6 +29,14 @@ ALTERNATES = {"24a": "xy4", "28a": "g1", "54a": "xy10", "55a": "xy3", "92a": "xy
 
 # TCGdex shows the alternate artwork ("28a") for these too.
 WRONG_PICTURES = {"g1-28", "g1-73", "xy4-65", "xy6-92", "xy8-146", "xy10-43"}
+
+# There is no picture of these anywhere, but another card has the same artwork. The scanner compares with that one, so that it is the number
+# that tells them apart. Without it the other card would be taken for this one. The app shows no picture.
+SAME_ARTWORK = {"mep-120": "mep-028"}
+
+# TCGdex names somebody else than the card itself does. It matters here: the card has the artwork of DP 93, and the scanner takes two cards by
+# different people for different artwork.
+ILLUSTRATORS = {"tk-dp-m-5": "Ken Sugimori"}
 
 
 def pokemontcg(set_id, number):
@@ -48,3 +59,11 @@ def pokemontcg(set_id, number):
     if set_id == "exu" and number == "%3F":
         number = "question"
     return SETS[set_id], number
+
+
+@functools.cache
+def cardcorpus():
+    """TCGdex card id -> picture id at CardCorpus. Each picture was looked at before it got in the list. The ids are from CardCorpus
+    (cardcorpus.com), licensed under CC BY 4.0."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cardcorpus.json")) as f:
+        return json.load(f)

@@ -6,7 +6,7 @@
 Writes .build/catalog/en.json, which is what `cardtool index` reads; any other source can write the same shape.
 Card details are cached in cards/; --refresh fetches them again.
 """
-import collections, concurrent.futures as cf, fcntl, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import collections, concurrent.futures as cf, fcntl, glob, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # -I leaves it out
 import sources
@@ -21,7 +21,7 @@ LANGUAGE = "en"
 # Every card of these carries the anniversary stamp (the mouse head with "25" or "30"), and these single cards too.
 # Elsewhere TCGdex says so itself, but for these it doesn't.
 STAMPED_SETS = {"cel25", "cel25cc", "30th-c"}
-STAMPED_CARDS = {"swshp-SWSH167"}
+STAMPED_CARDS = {"swshp-SWSH167", *(f"mep-{n:03}" for n in [*range(37, 64), *range(94, 111)])}
 STAMPS = {"25th-celebration", "30th-anniversary"}
 
 # These print a code and number ("SVP EN 045", "SWSH045") instead of "045/198".
@@ -52,6 +52,7 @@ UA = {"User-Agent": "card-index-builder"}
 SHARED = os.environ.get("KORTOPIA_SHARED") or os.path.expanduser("~/Library/Application Support/Kortopia")
 # What this checkout's version of the tool makes of the answers. Not shared, so that a branch with other cards doesn't disturb the rest.
 CATALOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.build/catalog")
+CARD_DATA = os.environ.get("KORTOPIA_CARDDATA") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../CardData")
 
 
 def alone():
@@ -176,31 +177,83 @@ def reprinted(missing, sets, details):
             c["reprinted"] = True
 
 
-def pictures(jobs, path):
-    """The second source. A few requests at a time, and it is left alone as soon as it refuses."""
-    refused = []
+def committed():
+    """The cards as they are in CardData, by id."""
+    cards = {}
+    for path in glob.glob(os.path.join(glob.escape(CARD_DATA), LANGUAGE, "*.json")):
+        with open(path, "rb") as f:
+            cards.update((c["id"], c) for c in json.load(f)["cards"])
+    return cards
 
-    def download(job):
-        ref, (set_id, number) = job
-        if refused:
+
+def unlisted(sets, before):
+    """Addresses of pictures TCGdex has, but doesn't mention with the card."""
+    try:
+        there = json.loads(fetch("https://assets.tcgdex.net/index.json"))[LANGUAGE]
+    except (OSError, ValueError, KeyError) as e:
+        print(f"no list of TCGdex's pictures ({e}); keeping the addresses we have")
+        return {i: c["image"] for i, c in before.items() if c.get("image")}
+    return {c["id"]: f"https://assets.tcgdex.net/{LANGUAGE}/{s['serie']['id']}/{s['id']}/{c['localId']}" for s in sets for c in s["cards"]
+            if c["localId"] in there.get(s["serie"]["id"], {}).get(s["id"], {})}
+
+
+def candidates(card_id, set_id, number, image, before):
+    """Where to look for a card's picture, best first: (name of the picture, source, address or id there).
+
+    A picture is never fetched twice under one name, so each source has names of its own. TCGdex's then wins by itself on the day it
+    has one. Only the oldest pictures from pokemontcg.io have the plain name that is otherwise TCGdex's: cards in CardData with that
+    name and no address."""
+    old = before.get(card_id, {})
+    plain = old.get("refs") == [card_id] and not old.get("image")
+    found = []
+    if image and card_id not in sources.WRONG_PICTURES:
+        taken = plain or old.get("refs") == [card_id + ".tcgdex"]
+        found.append((card_id + ".tcgdex" if taken else card_id, "tcgdex", image))
+    if other := sources.pokemontcg(set_id, number):
+        found.append((card_id if plain else card_id + ".pokemontcg", "pokemontcg", other))
+    if other := sources.cardcorpus().get(card_id):
+        found.append((card_id + ".cardcorpus", "cardcorpus", other))
+    return found
+
+
+def webp(kind, picture):
+    return subprocess.run(["magick", kind + ":-", "-resize", "600x825!", "-quality", "85", "webp:-"],
+                          input=picture, capture_output=True, check=True).stdout
+
+
+class Other:
+    """Another source than TCGdex. It is left alone as soon as it refuses."""
+
+    def __init__(self, name, kind, address, workers, pause):
+        self.name, self.kind, self.address, self.workers, self.pause, self.refused = name, kind, address, workers, pause, None
+
+    def download(self, job):
+        path, where = job
+        if self.refused or os.path.exists(path):
             return
-        url = f"https://images.pokemontcg.io/{set_id}/{urllib.parse.quote(number)}_hires.png"
+        time.sleep(self.pause)
         try:
-            png = fetch(url)
+            picture = fetch(self.address(where))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 429):
-                refused.append(e.code)
+                self.refused = e.code
             elif e.code != 404:
                 raise
             return
-        webp = subprocess.run(["magick", "png:-", "-resize", "600x825!", "-quality", "85", "webp:-"],
-                              input=png, capture_output=True, check=True).stdout
-        write(path(ref), webp)
+        write(path, webp(self.kind, picture))
 
-    with cf.ThreadPoolExecutor(4) as pool:
-        list(pool.map(download, [j for j in jobs if not os.path.exists(path(j[0]))]))
-    if refused:
-        print(f"images.pokemontcg.io refused ({refused[0]}); stopped asking it")
+    def all(self, jobs):
+        with cf.ThreadPoolExecutor(self.workers) as pool:
+            list(pool.map(self.download, jobs))
+        if self.refused:
+            print(f"{self.name} refused ({self.refused}); stopped asking it")
+
+
+OTHERS = {
+    "pokemontcg": Other("images.pokemontcg.io", "png", lambda c: f"https://images.pokemontcg.io/{c[0]}/{urllib.parse.quote(c[1])}_hires.png", 4, 0),
+    # One at a time and a second apart: it is run by volunteers, and asks not to be crawled.
+    "cardcorpus": Other("img.cardcorpus.com", "avif", lambda c: f"https://img.cardcorpus.com/s1/960/{c}.avif", 1, 1),
+}
 
 
 def main(refresh):
@@ -208,6 +261,7 @@ def main(refresh):
     for folder in (os.path.join(SHARED, "cards"), images, CATALOG):
         os.makedirs(folder, exist_ok=True)
     lock = alone()
+    before = committed()
     path = lambda ref: os.path.join(images, f"{ref}.high.webp")
 
     def download(job):
@@ -223,45 +277,57 @@ def main(refresh):
         ids = [s["id"] for series in SERIES for s in get("series/" + series)["sets"] if s["id"] not in SKIPPED_SETS]
         sets = [s for s in pool.map(lambda i: get("sets/" + i), ids) if s["cards"]]
         details = dict(pool.map(lambda i: (i, card_details(i, refresh)), [c["id"] for s in sets for c in s["cards"]]))
-        catalog, jobs, others = [], [], []
+        for card_id in sources.ILLUSTRATORS.keys() & details.keys():
+            details[card_id]["illustrator"] = sources.ILLUSTRATORS[card_id]
+        addresses = unlisted(sets, before)
+        catalog, jobs, wanted = [], [], {}
         by_id = {s["id"]: s for s in sets}
         for s in sets:
             cards = []
             for c in s["cards"]:
                 refs, printed = [], printed_key(s, c)
-                if c.get("image") and c["id"] not in sources.WRONG_PICTURES:
-                    refs = [(c["id"], c["image"])]
-                elif s["id"] == "30th-c":
+                image = c.get("image") or addresses.get(c["id"])
+                if s["id"] == "30th-c" and not image:
                     originals = [get("cards/" + o) for o in CLASSIC_ORIGINALS[c["localId"]]]
-                    refs = [(o["id"], o["image"]) for o in originals]
+                    refs = [o["id"] for o in originals]
+                    jobs += [(o["id"], o["image"]) for o in originals]
                     numbered = next((o for o in originals if o["id"] == CLASSIC_NUMBERED_AS.get(c["localId"])), originals[0])
                     printed = printed_key(numbered["set"], numbered)
-                elif other := sources.pokemontcg(s["id"], c["localId"]):
-                    refs = [(c["id"], None)]
-                    others.append((c["id"], other))
+                else:
+                    wanted[c["id"]] = candidates(c["id"], s["id"], c["localId"], image, before)
                 if s["id"] == "cel25cc":
                     original = details.get(sources.CLASSICS[int(c["localId"][2:]) - 1][1])
                     printed = original and printed_key(by_id[original["set"]["id"]], original)
                 elif s["id"] == "xya":
                     base = by_id[sources.ALTERNATES[c["localId"]]]
                     printed = printed_key(base, c)
-                jobs += [r for r in refs if r[1]]
-                cards.append({"id": c["id"], "name": c["name"], "number": urllib.parse.unquote(c["localId"]), "refs": [r for r, _ in refs],
+                cards.append({"id": c["id"], "name": c["name"], "number": urllib.parse.unquote(c["localId"]), "refs": refs,
                               "printed": printed, "versions": versions(details[c["id"]]),
-                              "image": None if c["id"] in sources.WRONG_PICTURES else c.get("image")})
+                              "image": None if c["id"] in sources.WRONG_PICTURES else image})
             numberless = s["id"] in CODE_SETS or s["id"] in BARE_NUMBER_SETS
             catalog.append({"id": s["id"], "name": s["name"], "releaseDate": s["releaseDate"],
                             "official": 0 if numberless else s["cardCount"]["official"], "cards": cards})
+        jobs += [(ref, where) for found in wanted.values() for ref, source, where in found if source == "tcgdex"]
         list(pool.map(download, jobs))
-    pictures(others, path)
+    # The others are only asked for what those before them don't have.
+    for source, other in OTHERS.items():
+        other.all([(path(ref), where) for found in wanted.values()
+                   for ref, name, where in found[:next((i + 1 for i, f in enumerate(found) if os.path.exists(path(f[0]))), None)]
+                   if name == source])
 
-    skipped, missing, left_out = collections.Counter(), [], []
+    skipped, from_source, missing, left_out = collections.Counter(), collections.Counter(), [], []
     for s in catalog:
         kept = []
         for c in s["cards"]:
             c["refs"] = [r for r in c["refs"] if os.path.exists(path(r))]
+            if found := next((f for f in wanted.get(c["id"], []) if os.path.exists(path(f[0]))), None):
+                c["refs"] = [found[0]]
+                from_source[found[1]] += 1
+            if found is None or found[1] != "tcgdex":
+                c["image"] = None  # an address the app would ask in vain
             if not c["refs"]:
                 missing.append(c["id"])
+                c["refs"] = [f[0] for f in wanted.get(sources.SAME_ARTWORK.get(c["id"]), []) if os.path.exists(path(f[0]))][:1]
             if c["refs"] or (c["printed"] and "/" not in c["printed"]):
                 kept.append(c)
             else:
@@ -274,6 +340,7 @@ def main(refresh):
     write(os.path.join(CATALOG, LANGUAGE + ".json"),
           json.dumps({"language": LANGUAGE, "sets": catalog}, ensure_ascii=False, indent=1).encode())
     print(f"{sum(len(s['cards']) for s in catalog)} cards in {len(catalog)} sets")
+    print("pictures:", dict(from_source))
     print("left out (no image, no usable number):", dict(skipped) or "none")
     write(os.path.join(CATALOG, "missing-images.txt"), "".join(i + "\n" for i in sorted(missing)).encode())
     print(f"{len(missing)} cards without an image, listed in .build/catalog/missing-images.txt")

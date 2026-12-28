@@ -164,6 +164,9 @@
 {"id":"30th-155","illustrator":"AKIRA EGAWA","image":"https://assets.tcgdex.net/en/me/30th/155","name":"Jirachi ex","number":"155","printed":"155/128","refs":["30th-155"],"stamped":true,"versions":["holo"]},
 {"id":"30th-156","illustrator":"Ryota Murayama","image":"https://assets.tcgdex.net/en/me/30th/156","name":"Salamence ex","number":"156","printed":"156/128","refs":["30th-156"],"stamped":true,"versions":["holo"]},
 {"id":"30th-157","illustrator":"YOSHIROTTEN","image":"https://assets.tcgdex.net/en/me/30th/157","name":"Mewtwo ex","number":"157","printed":"157/128","refs":["30th-157"],"stamped":true,"versions":["holo"]},
-{"id":"30th-158","illustrator":"YOSHIROTTEN","image":"https://assets.tcgdex.net/en/me/30th/158","name":"Mew ex","number":"158","printed":"158/128","refs":["30th-158"],"stamped":true,"versions":["holo"]}
+{"id":"30th-158","illustrator":"YOSHIROTTEN","image":"https://assets.tcgdex.net/en/me/30th/158","name":"Mew ex","number":"158","printed":"158/128","refs":["30th-158"],"stamped":true,"versions":["holo"]},
+{"id":"30th-B","illustrator":"YOSHIROTTEN","name":"Mew","number":"B","refs":["30th-B.cardcorpus"],"versions":["holo"]},
+{"id":"30th-G","illustrator":"YOSHIROTTEN","name":"Mew","number":"G","refs":["30th-G.cardcorpus"],"versions":["holo"]},
+{"id":"30th-R","illustrator":"YOSHIROTTEN","name":"Mew","number":"R","refs":["30th-R.cardcorpus"],"versions":["holo"]}
 ]
 }

@@ -1,0 +1,16 @@
+{
+"id": "ex5.5",
+"name": "Poké Card Creator Pack",
+"releaseDate": "2004-07-01",
+"language": "en",
+"official": 5,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"ex5.5-1","illustrator":"Mark Kraus","name":"Treecko","number":"1","printed":"1/5","refs":["ex5.5-1.cardcorpus"],"versions":["normal"]},
+{"id":"ex5.5-2","illustrator":"Katie Gross","name":"Wurmple","number":"2","printed":"2/5","refs":["ex5.5-2.cardcorpus"],"versions":["normal"]},
+{"id":"ex5.5-3","illustrator":"May Do","name":"Torchic","number":"3","printed":"3/5","refs":["ex5.5-3.cardcorpus"],"versions":["normal"]},
+{"id":"ex5.5-4","illustrator":"Rowan Laidlaw","name":"Mudkip","number":"4","printed":"4/5","refs":["ex5.5-4.cardcorpus"],"versions":["normal"]},
+{"id":"ex5.5-5","illustrator":"Sylvia Forrest","name":"Pikachu","number":"5","printed":"5/5","refs":["ex5.5-5.cardcorpus"],"versions":["normal"]}
+]
+}
