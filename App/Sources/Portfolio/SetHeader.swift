@@ -13,17 +13,20 @@ struct SetHeader: View {
                 count
             }
             VStack(alignment: .leading, spacing: 2) {
-                title.lineLimit(2)
+                title.lineLimit(2).minimumScaleFactor(0.5)
                 count
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
-        .background { backdrop }
-        // Closer to its own cards than to those of the set above.
-        .padding(.bottom, -8)
+        // A tap on a pinned header must not open the card hidden under it.
+        .contentShape(.rect)
+        // Before the backdrop, or VoiceOver's frame would be as large as that.
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .background { backdrop.accessibilityHidden(true) }
+        // Closer to its own cards than to those of the set above.
+        .padding(.bottom, -8)
     }
 
     private var title: some View { Text(verbatim: name).font(.headline) }

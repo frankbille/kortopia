@@ -75,6 +75,8 @@ struct PortfolioView: View {
                         }
                     }
                 }
+                // A new grid with and without headers: one that got them later stopped pinning them when the sets were turned around.
+                .id(order.sort == .set)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
