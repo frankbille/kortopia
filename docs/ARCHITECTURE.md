@@ -264,6 +264,9 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   only a dollar price come after those in euro, and cards without a price last, in both directions.
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
   "2 of your 6 cards" while a search hides some of them. It opens the set screen.
+- **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
+  never pile up. The card can be removed or change version meanwhile: `Portfolio.current` finds the entry that has its copies now, and
+  when there is none, the set has a close button instead of a way back.
 - **The set screen** shows our cards of a set, or all its cards, one for each card whatever the number of versions.
   - The card list is the scanner's, loaded once: the pipeline hands its sets to `CardList`. Until it is there, and for a set it doesn't
     have, our own cards show, from the portfolio's copies.

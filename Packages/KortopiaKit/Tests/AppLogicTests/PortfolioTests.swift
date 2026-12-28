@@ -45,6 +45,22 @@ struct PortfolioChanges {
         #expect(owned.entries.isEmpty)
     }
 
+    @Test func anEntryIsFoundAfterItsVersionChanged() {
+        let owned = portfolio(), versions = ["normal", "reverse", "holo"]
+        for version in versions { owned.add(card(versions: versions), version: version) }
+        let ids = versions.map { version in owned.entries.first { $0.version == version }!.id }
+        #expect(owned.current(ids[0])?.version == "normal")
+        // Into one that was there, twice, and then to a version that wasn't.
+        _ = owned.changeVersion(of: owned.current(ids[0])!, to: "reverse")
+        _ = owned.changeVersion(of: owned.current(ids[0])!, to: "holo")
+        _ = owned.changeVersion(of: owned.current(ids[0])!, to: "normal")
+        #expect(owned.entries.map(\.quantity) == [3])
+        for id in ids { #expect(owned.current(id) == owned.entries[0]) }
+        owned.remove(owned.entries[0])
+        for id in ids { #expect(owned.current(id) == nil) }
+        #expect(owned.current(UUID()) == nil)
+    }
+
     @Test(arguments: [PortfolioError.newerVersion, .damaged, .entryNotFound])
     func withoutADatabaseNothingLooksSaved(error: PortfolioError) {
         let owned = Portfolio(source: NoPrices()) { throw error }

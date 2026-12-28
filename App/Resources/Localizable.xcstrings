@@ -781,6 +781,16 @@
         }
       }
     },
+    "Shows the set" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viser sættet"
+          }
+        }
+      }
+    },
     "Sort" : {
       "localizations" : {
         "da" : {
