@@ -186,6 +186,18 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
 - **A found card stays** after it has left the view, and goes when another card has been in view for two updates, or when the user
   discards it. Discarding is not "Wrong card": the log hears nothing, and what was added stays, as does the card in the scanned cards.
+- **What was added by scanning** is kept in one place: `Portfolio.additions`, one for each copy, with the scan it came from. The panel, the preview and
+  the scanned cards read it, so an undo in one shows in the others. Only in memory, like the scanned cards themselves.
+  - It only says what is still true. When a card gets fewer copies elsewhere in the app, the newest additions go first, so that undo never takes
+    a copy that was there before; a changed version takes its additions along.
+  - "Added (2)" is what came from this scan. "You have 5" is the portfolio, "You have 5 in total" when some of them came from this scan, and
+    nothing when all of them did.
+  - The same card scanned again is a row of its own, unmarked, but not right after, while it is still the result, and not if nothing was added
+    from the row at the top. A row has a line for each version that was added from it.
+  - Once added, "Add" is a status and no longer a button: adding another is "+1" (`AddControls`, on the panel and in the list). A scan ignores
+    taps for half a second after a change (`ScanModel.pause`), because the second tap of a double tap lands on what replaced the button.
+- **Removing scanned cards** never asks and can be undone, one removal after another, until the next card is scanned. It changes nothing in
+  the portfolio.
 - **The X in the corner of the panel** (`KeepScanningButton`) discards a found card and leaves the choices, in the same place. The recogniser isn't
   told: it reports a card once until it is gone, so the one just discarded doesn't come back while it stays in view. The
   panel says "Point the camera at a card" meanwhile, not "Looking…".
@@ -259,6 +271,7 @@ GitHub starts the app.
   isn't among them; without it, the first choice.
 - DEBUG: `-frames <file or folder>` scans JPEG frames from the Mac instead of the camera, 4 seconds each. **Not in the simulator**,
   see below; it is for a device or a Mac that can run Vision.
+- DEBUG: `-screen recent -add YES` shows scanned cards with and without copies added, also of two versions.
 - DEBUG: `-add YES` adds every found card, and the one in the preview of `-screen choose-preview`. `-screen scan -add YES`, then
   `-screen portfolio`, shows that adding is saved.
 

@@ -8,9 +8,12 @@ import Observation
 final class Portfolio {
     enum Problem: Equatable { case newerVersion, damaged, unreadable }
 
+    /// A copy added by scanning.
     struct Addition: Equatable {
+        /// The scanned card it was added from.
+        let scan: UUID
         let cardID: String
-        let version: String
+        var version: String
     }
 
     struct Totals: Equatable {
@@ -21,6 +24,8 @@ final class Portfolio {
     }
 
     private(set) var entries: [PortfolioEntry] = []
+    /// The copies added by scanning since the app was opened that are still in the portfolio, oldest first. Only in memory.
+    private(set) var additions: [Addition] = []
     /// Why there is no portfolio. The file is left as it is.
     private(set) var problem: Problem?
     /// The latest change was not saved.
@@ -50,34 +55,63 @@ final class Portfolio {
 
     // MARK: Changes
 
-    /// Nil if the card was not saved.
-    func add(_ card: Card, version: String) -> Addition? {
-        guard save({ try $0.add(SavedCard(card), version: version) }) != nil else { return nil }
-        prices.load([card.id])
-        return Addition(cardID: card.id, version: version)
-    }
-
-    /// Takes away one copy again.
+    /// False if the card was not saved. `scan`: the scanned card it is added from, so that it can be undone there.
     @discardableResult
-    func undoAdd(_ addition: Addition) -> Bool {
-        guard let entry = entry(addition.cardID, addition.version) else { return false }
-        return setQuantity(entry.quantity - 1, of: entry)
+    func add(_ card: Card, version: String, scan: UUID? = nil) -> Bool {
+        guard save({ try $0.add(SavedCard(card), version: version) }) != nil else { return false }
+        if let scan { additions.append(Addition(scan: scan, cardID: card.id, version: version)) }
+        prices.load([card.id])
+        return true
     }
 
-    /// 0 removes the entry.
+    /// Takes away one copy that was added from this scan. False, and nothing changed, if there is none or it was not saved.
+    @discardableResult
+    func undo(scan: UUID, version: String) -> Bool {
+        guard let index = additions.lastIndex(where: { $0.scan == scan && $0.version == version }),
+              let entry = entry(additions[index].cardID, version),
+              save({ try $0.setQuantity(entry.quantity - 1, of: entry) }) != nil else { return false }
+        additions.remove(at: index)
+        return true
+    }
+
+    /// 0 removes the entry. Fewer copies take the newest additions with them: those from before are the ones that stay.
     @discardableResult
     func setQuantity(_ quantity: Int, of entry: PortfolioEntry) -> Bool {
-        save { try $0.setQuantity(quantity, of: entry) } != nil
+        let current = self.entry(entry.id)
+        guard save({ try $0.setQuantity(quantity, of: entry) }) != nil else { return false }
+        if let current { forget(current.quantity - max(quantity, 0), of: current) }
+        return true
     }
 
     /// The entry that now holds the cards: another one, if there already was one of that version.
     func changeVersion(of entry: PortfolioEntry, to version: String) -> PortfolioEntry? {
-        save { try $0.changeVersion(entry, to: version) }
+        let current = self.entry(entry.id)
+        guard let changed = save({ try $0.changeVersion(entry, to: version) }) else { return nil }
+        if let current {
+            for index in additions.indices where additions[index].cardID == current.card.id && additions[index].version == current.version {
+                additions[index].version = version
+            }
+        }
+        return changed
     }
 
     @discardableResult
     func remove(_ entry: PortfolioEntry) -> Bool {
-        save { try $0.remove(entry) } != nil
+        let current = self.entry(entry.id)
+        guard save({ try $0.remove(entry) }) != nil else { return false }
+        if let current { forget(.max, of: current) }
+        return true
+    }
+
+    /// The newest `count` additions of an entry are no longer in the portfolio.
+    private func forget(_ count: Int, of entry: PortfolioEntry) {
+        var left = count
+        for index in additions.indices.reversed() where left > 0 {
+            if additions[index].cardID == entry.card.id, additions[index].version == entry.version {
+                additions.remove(at: index)
+                left -= 1
+            }
+        }
     }
 
     private func save<T>(_ change: (PortfolioDatabase) throws -> T) -> T? {
@@ -107,6 +141,13 @@ final class Portfolio {
     func owned(_ cardID: String) -> [String: Int] {
         entries.reduce(into: [:]) { owned, entry in
             if entry.card.id == cardID { owned[entry.version, default: 0] += entry.quantity }
+        }
+    }
+
+    /// How many copies of each version were added from a scan and are still there.
+    func added(from scan: UUID) -> [String: Int] {
+        additions.reduce(into: [:]) { added, addition in
+            if addition.scan == scan { added[addition.version, default: 0] += 1 }
         }
     }
 

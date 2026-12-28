@@ -19,20 +19,9 @@ struct ChoicePreview: View {
 
     private var addButton: some View {
         Button { model.addPreviewed(version: version) } label: {
-            Group {
-                if model.portfolio.available {
-                    Label("Add", systemImage: "plus")
-                } else {
-                    PortfolioUnavailableLabel()
-                }
-            }
-            .font(.headline)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .foregroundStyle(model.portfolio.available ? AnyShapeStyle(.black) : AnyShapeStyle(.secondary))
+            AddLabel(added: 0, available: model.portfolio.available)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(AddButtonStyle())
         .disabled(!model.portfolio.available)
     }
 }

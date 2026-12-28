@@ -3,16 +3,29 @@ import Foundation
 import KortopiaKit
 import Observation
 
+/// How many copies of a scanned card are owned, as told next to it.
+enum Ownership: Equatable {
+    /// None but what was added from this scan, which is told elsewhere.
+    case none
+    /// Nothing was added from this scan.
+    case owned(Int)
+    /// Some of them were added from this scan.
+    case total(Int)
+}
+
 /// The card on the result panel.
 struct ScanResult: Equatable {
+    /// The scanned card it is in the list.
+    let scan: UUID
     let card: Card
     /// Recognised by the number only: there is no picture that confirms it.
     let numberOnly: Bool
     let version: String
     let prices: CardPrices?
     let owned: [String: Int]
-    /// Copies added from this result, per version, so that they can be undone.
+    /// Copies added from this scan, per version, so that they can be undone.
     let added: [String: Int]
+    let ownership: Ownership
 
     var ownedCount: Int { owned.values.reduce(0, +) }
     var addedCount: Int { added[version] ?? 0 }
@@ -23,6 +36,8 @@ struct RecentScan: Identifiable, Equatable {
     let id = UUID()
     let card: Card
     var version: String
+    /// Not removed from the list. A removed one is kept, so that it can come back in its place.
+    var listed = true
 }
 
 /// What the scan screen shows, decided from the recogniser's updates.
@@ -41,22 +56,33 @@ final class ScanModel {
     static let otherUpdates = 2
     /// Updates without a card before the hint is shown again.
     static let goneUpdates = 5
+    /// After adding or undoing, the same scan ignores taps this long: the second tap of a double tap would land on what
+    /// replaced the button.
+    static let pause: TimeInterval = 0.5
+
+    /// A version of a scanned card, with the copies added of it.
+    struct Line: Equatable, Identifiable {
+        let version: String
+        let added: Int
+        var id: String { version }
+    }
 
     private enum Phase: Equatable {
         case idle, looking, unknownSet(String), found, choose([Card]), failed(String)
     }
 
     private struct Current {
-        let card: Card
+        let scan: UUID
         let numberOnly: Bool
-        var version: String
-        var added: [String: Int] = [:]
         var stamp: String?
     }
 
     private var phase = Phase.idle
     private var current: Current?
-    private(set) var recent: [RecentScan] = []
+    /// All cards scanned and not said to be wrong, newest first.
+    private var scans: [RecentScan] = []
+    /// What was removed from the list, the latest last, so that it can be undone.
+    private var removals: [Set<UUID>] = []
     /// Rises with every found card: for the haptic and the announcement.
     private(set) var foundCount = 0
     /// The choice that is looked at closely. Only while asking.
@@ -70,13 +96,18 @@ final class ScanModel {
     /// until it has been away: it is nothing to look at.
     @ObservationIgnored private var discarded = false
     @ObservationIgnored private var chooseStamp: String?
+    /// When each scan was last added to or undone.
+    @ObservationIgnored private var changed: [UUID: Date] = [:]
+    @ObservationIgnored private let now: () -> Date
     let portfolio: Portfolio
     @ObservationIgnored private let log: ScanLog?
     @ObservationIgnored private let answered: (Card?) -> Void
 
     /// - Parameter answered: tells the recogniser which of the offered cards it was, nil if the user left without saying.
     ///   Either way it goes on scanning.
-    init(portfolio: Portfolio, log: ScanLog? = nil, answered: @escaping (Card?) -> Void = { _ in }) {
+    init(portfolio: Portfolio, log: ScanLog? = nil, answered: @escaping (Card?) -> Void = { _ in },
+         now: @escaping () -> Date = Date.init) {
+        self.now = now
         self.portfolio = portfolio
         self.log = log
         self.answered = answered
@@ -90,10 +121,10 @@ final class ScanModel {
         case .choose(let cards): return .choose(cards)
         case .failed(let message): return .failed(message)
         case .found:
-            guard let current else { return .idle }
-            return .found(ScanResult(card: current.card, numberOnly: current.numberOnly, version: current.version,
-                                     prices: portfolio.prices[current.card.id], owned: portfolio.owned(current.card.id),
-                                     added: current.added))
+            guard let current, let scan = scan(current.scan) else { return .idle }
+            return .found(ScanResult(scan: scan.id, card: scan.card, numberOnly: current.numberOnly, version: scan.version,
+                                     prices: portfolio.prices[scan.card.id], owned: portfolio.owned(scan.card.id),
+                                     added: portfolio.added(from: scan.id), ownership: ownership(of: scan)))
         }
     }
 
@@ -108,7 +139,7 @@ final class ScanModel {
         if case .failed = phase { phase = .idle }
         switch update.event {
         case .accept(let card, let how):
-            found(card, numberOnly: how == .numberOnly, stamp: update.stamp)
+            show(scan(for: card), numberOnly: how == .numberOnly, stamp: update.stamp)
             foundCount += 1
         case .choose(let cards):
             others = 0
@@ -131,23 +162,43 @@ final class ScanModel {
         }
     }
 
-    private func found(_ card: Card, numberOnly: Bool, stamp: String?) {
+    /// The scan a found card belongs to, as it is to be shown. Changes nothing: see `show`.
+    private func scan(for card: Card) -> RecentScan {
+        // The same card again right after keeps what was chosen and added.
+        if let current, let scan = scan(current.scan), scan.card.id == card.id { return scan }
+        // Also a discarded one, as long as nothing was added from it.
+        if var scan = scans.first(where: \.listed), scan.card.id == card.id, portfolio.added(from: scan.id).isEmpty {
+            scan.version = card.versions.first ?? ""
+            return scan
+        }
+        return RecentScan(card: card, version: card.versions.first ?? "")
+    }
+
+    private func show(_ scan: RecentScan, numberOnly: Bool, stamp: String?) {
         others = 0
         absences = 0
         discarded = false
-        // The same card again right after keeps what was chosen and added.
-        if current?.card.id == card.id {
+        if current?.scan == scan.id {
             current?.stamp = stamp
         } else {
-            current = Current(card: card, numberOnly: numberOnly, version: card.versions.first ?? "", stamp: stamp)
+            current = Current(scan: scan.id, numberOnly: numberOnly, stamp: stamp)
         }
-        if recent.first?.card.id != card.id {
-            recent.insert(RecentScan(card: card, version: current!.version), at: 0)
-        } else {
-            recent[0].version = current!.version
-        }
+        list(scan)
         phase = .found
-        showPrices(card)
+        showPrices(scan.card)
+    }
+
+    /// Keeps a listed scan in its place. A new or removed one goes to the top, and then removing can no longer be undone.
+    private func list(_ scan: RecentScan) {
+        if let index = scans.firstIndex(where: { $0.id == scan.id }), scans[index].listed {
+            scans[index] = scan
+        } else {
+            var scan = scan
+            scan.listed = true
+            scans.removeAll { $0.id == scan.id }
+            scans.insert(scan, at: 0)
+            removals = []
+        }
     }
 
     /// The stored price at once, then a fresh one if it is old.
@@ -168,13 +219,15 @@ final class ScanModel {
     /// The card in the preview is the one: it is saved and shown as the result. False if it was not saved; the preview then stays.
     @discardableResult
     func addPreviewed(version: String) -> Bool {
-        guard let card = previewed, portfolio.add(card, version: version) != nil else { return false }
+        guard let card = previewed else { return false }
+        var scan = scan(for: card)
+        guard portfolio.add(card, version: version, scan: scan.id) else { return false }
+        scan.version = version
+        changed[scan.id] = now()
         answered(card)
         log?.picked(card, stamp: chooseStamp)
         previewed = nil
-        found(card, numberOnly: false, stamp: chooseStamp)
-        select(version: version)
-        current?.added[version, default: 0] += 1
+        show(scan, numberOnly: false, stamp: chooseStamp)
         chosenCount += 1
         return true
     }
@@ -202,35 +255,113 @@ final class ScanModel {
         phase = .idle
     }
 
-    /// The user says it is the wrong card. Copies already added from it are taken away again.
+    /// The user says it is the wrong card. Copies added from this scan are taken away again.
     func reject() {
-        guard phase == .found, let current else { return }
-        for (version, count) in current.added {
-            for _ in 0..<count { portfolio.undoAdd(Portfolio.Addition(cardID: current.card.id, version: version)) }
+        guard phase == .found, let current, let scan = scan(current.scan) else { return }
+        for (version, count) in portfolio.added(from: scan.id) {
+            for _ in 0..<count {
+                // What can't be saved stays, and so does the card.
+                guard portfolio.undo(scan: scan.id, version: version) else { return }
+            }
         }
-        log?.wrong(current.card, stamp: current.stamp)
-        if recent.first?.card.id == current.card.id { recent.removeFirst() }
+        log?.wrong(scan.card, stamp: current.stamp)
+        scans.removeAll { $0.id == scan.id }
+        removals = removals.map { $0.subtracting([scan.id]) }.filter { !$0.isEmpty }
         self.current = nil
         phase = .looking
     }
 
     func select(version: String) {
-        guard let current else { return }
-        self.current?.version = version
-        if recent.first?.card.id == current.card.id { recent[0].version = version }
+        if let current { setVersion(version, of: current.scan) }
     }
 
     /// False if the card was not saved.
     @discardableResult
     func add() -> Bool {
-        guard phase == .found, let current, portfolio.add(current.card, version: current.version) != nil else { return false }
-        self.current?.added[current.version, default: 0] += 1
+        guard phase == .found, let current, let scan = scan(current.scan) else { return false }
+        return add(to: scan.id, version: scan.version)
+    }
+
+    @discardableResult
+    func undo() -> Bool {
+        guard phase == .found, let current, let scan = scan(current.scan) else { return false }
+        return undo(from: scan.id, version: scan.version)
+    }
+
+    // MARK: The scanned cards
+
+    var recent: [RecentScan] { scans.filter(\.listed) }
+
+    /// Adds a copy from a scan. False if it was not saved, or right after the last change.
+    @discardableResult
+    func add(to id: UUID, version: String) -> Bool {
+        guard let scan = scan(id), !paused(id), portfolio.add(scan.card, version: version, scan: id) else { return false }
+        changed[id] = now()
+        // Removed from the list and then added on the panel: what was added must show.
+        list(scan)
         return true
     }
 
-    func undo() {
-        guard phase == .found, let current, (current.added[current.version] ?? 0) > 0,
-              portfolio.undoAdd(Portfolio.Addition(cardID: current.card.id, version: current.version)) else { return }
-        self.current?.added[current.version, default: 0] -= 1
+    @discardableResult
+    func undo(from id: UUID, version: String) -> Bool {
+        guard !paused(id), portfolio.undo(scan: id, version: version) else { return false }
+        changed[id] = now()
+        // With nothing left, the version that was undone stays shown.
+        if portfolio.added(from: id).isEmpty { setVersion(version, of: id) }
+        return true
+    }
+
+    /// The versions added from a scan, in the card's order; else the version it has.
+    func lines(_ scan: RecentScan) -> [Line] {
+        let added = portfolio.added(from: scan.id), order = scan.card.versions
+        if added.isEmpty { return [Line(version: scan.version, added: 0)] }
+        return added.map { Line(version: $0.key, added: $0.value) }.sorted {
+            (order.firstIndex(of: $0.version) ?? order.count, $0.version) < (order.firstIndex(of: $1.version) ?? order.count, $1.version)
+        }
+    }
+
+    func ownership(of scan: RecentScan) -> Ownership {
+        let total = portfolio.owned(scan.card.id).values.reduce(0, +)
+        let added = portfolio.added(from: scan.id).values.reduce(0, +)
+        if total <= added { return .none }
+        return added == 0 ? .owned(total) : .total(total)
+    }
+
+    /// Listed scans with something added.
+    var addedScans: Int { addedIDs.count }
+
+    private var addedIDs: Set<UUID> {
+        let added = Set(portfolio.additions.map(\.scan))
+        return Set(scans.lazy.filter { $0.listed && added.contains($0.id) }.map(\.id))
+    }
+
+    /// Removing from the list changes neither the portfolio nor the result on the panel.
+    func remove(_ ids: Set<UUID>) {
+        let removed = Set(scans.lazy.filter { $0.listed && ids.contains($0.id) }.map(\.id))
+        guard !removed.isEmpty else { return }
+        for index in scans.indices where removed.contains(scans[index].id) { scans[index].listed = false }
+        removals.append(removed)
+    }
+
+    func removeAdded() { remove(addedIDs) }
+    func removeAll() { remove(Set(scans.map(\.id))) }
+
+    /// The number of cards in the latest removal, while it can be undone.
+    var lastRemoval: Int? { removals.last?.count }
+
+    func undoRemoval() {
+        guard let ids = removals.popLast() else { return }
+        for index in scans.indices where ids.contains(scans[index].id) { scans[index].listed = true }
+    }
+
+    private func scan(_ id: UUID) -> RecentScan? { scans.first { $0.id == id } }
+
+    private func setVersion(_ version: String, of id: UUID) {
+        if let index = scans.firstIndex(where: { $0.id == id }) { scans[index].version = version }
+    }
+
+    private func paused(_ id: UUID) -> Bool {
+        // Not after the clock was set back: that would last until it has caught up.
+        changed[id].map { (0..<Self.pause).contains(now().timeIntervalSince($0)) } ?? false
     }
 }

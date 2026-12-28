@@ -1,56 +1,79 @@
-import CardScanner
 import SwiftUI
 
 /// The cards scanned since the app was opened.
 struct RecentView: View {
     let model: ScanModel
     @Environment(\.dismiss) private var dismiss
-    @State private var added: [RecentScan.ID: Int] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let recent = model.recent
         NavigationStack {
             Group {
-                if model.recent.isEmpty {
-                    ContentUnavailableView("Nothing scanned yet", systemImage: "viewfinder",
+                if recent.isEmpty {
+                    ContentUnavailableView("No scanned cards", systemImage: "viewfinder",
                                            description: Text("The cards you scan show up here."))
                 } else {
-                    List(model.recent) { scan in row(scan) }
+                    List(recent) { scan in
+                        RecentRow(model: model, scan: scan) { remove { model.remove([scan.id]) } }
+                            .swipeActions {
+                                Button(role: .destructive) { remove { model.remove([scan.id]) } } label: {
+                                    Label("Remove", systemImage: "trash")
+                                }
+                                .accessibilityLabel(Text("Remove from list"))
+                            }
+                    }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let count = model.lastRemoval { removed(count) }
             }
             .navigationTitle("Scanned cards")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !recent.isEmpty {
+                    ToolbarItem(placement: .cancellationAction) { clearMenu(all: recent.count) }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
             }
         }
         .saveFailedAlert(model.portfolio)
     }
 
-    private func row(_ scan: RecentScan) -> some View {
-        let count = added[scan.id] ?? 0
-        let version = scan.version.isEmpty ? "" : "\(VersionName.names(scan.card.versions)[scan.version] ?? scan.version) · "
-        return HStack(spacing: 12) {
-            CardImageView(scan.card).frame(width: 46, height: 64)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(scan.card.name).font(.headline)
-                Text(verbatim: "\(scan.card.setName) · \(scan.card.displayNumber)").font(.caption).foregroundStyle(.secondary)
-                Text(verbatim: version + PriceText.text(model.portfolio.prices[scan.card.id], version: scan.version))
-                    .font(.subheadline)
+    private func clearMenu(all: Int) -> some View {
+        let added = model.addedScans
+        return Menu("Clear") {
+            Section("Remove from list") {
+                Button("Added cards (\(added))", systemImage: "checkmark") { remove { model.removeAdded() } }
+                    .disabled(added == 0)
+                Button("All cards (\(all))", systemImage: "trash") { remove { model.removeAll() } }
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            Button {
-                if model.portfolio.add(scan.card, version: scan.version) != nil { added[scan.id] = count + 1 }
-            } label: {
-                HStack(spacing: 4) {
-                    if count > 1 { Text(verbatim: "\(count)").font(.headline) }
-                    Image(systemName: count > 0 ? "checkmark.circle.fill" : "plus.circle.fill").font(.title)
-                }
-                .frame(minWidth: 44, minHeight: 44)
-            }
-            .buttonStyle(.borderless)
-            .disabled(!model.portfolio.available)
-            .accessibilityLabel(count > 0 ? Text("Added (\(count))") : Text("Add"))
         }
+    }
+
+    /// Says what left the list, with the way back.
+    private func removed(_ count: Int) -> some View {
+        HStack(spacing: 12) {
+            Text("\(count) cards removed from the list").font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { withAnimation(animation) { model.undoRemoval() } } label: {
+                Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.titleAndIcon).font(.headline)
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(.leading, 18)
+        .padding([.vertical, .trailing], 10)
+        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .frame(maxWidth: 560)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    private var animation: Animation? { reduceMotion ? nil : .default }
+
+    private func remove(_ change: () -> Void) {
+        withAnimation(animation) { change() }
+        guard let count = model.lastRemoval else { return }
+        AccessibilityNotification.Announcement(String(localized: "\(count) cards removed from the list")).post()
     }
 }
