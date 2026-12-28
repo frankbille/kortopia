@@ -15,6 +15,7 @@ struct CardCell: View {
     /// What VoiceOver says: the card, and then how many we have.
     let spoken: String
     let state: Text
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Wider cards with the largest text sizes, so that names and prices have room.
     static func columns(_ typeSize: DynamicTypeSize) -> [GridItem] {
@@ -43,7 +44,7 @@ struct CardCell: View {
                 }
                 .padding(.bottom, 4)
             Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             // A price broken over two lines reads as another price.
             Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
         }

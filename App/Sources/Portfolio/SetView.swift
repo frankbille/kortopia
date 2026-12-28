@@ -45,16 +45,10 @@ struct SetView: View {
         }
         .modifier(PricesOnScreen(model: model))
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > titleHeight } action: { scrolledPast = $1 }
-        .navigationTitle(model.name)
+        // Only one of the two names at a time, for VoiceOver too.
+        .navigationTitle(scrolledPast ? model.name : "")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(verbatim: model.name).font(.headline).lineLimit(1)
-                    .opacity(scrolledPast ? 1 : 0)
-                    .accessibilityHidden(!scrolledPast)
-            }
-            ToolbarItem(placement: .primaryAction) { SortMenu(order: $order) }
-        }
+        .toolbar { SortMenu(order: $order) }
         .onChange(of: scope) { model.settle() }
         .onChange(of: order) { model.settle() }
         .onChange(of: model.listed, initial: true) {
@@ -111,21 +105,7 @@ struct SetView: View {
             Button { open = item.entries[0] } label: { card(item, among: shown) }
                 .buttonStyle(.plain)
         } else {
-            Menu {
-                Section("Which version?") {
-                    let names = VersionName.names(item.card.versions)
-                    ForEach(item.entries) { entry in
-                        Button { open = entry } label: {
-                            let name = names[entry.version] ?? VersionName.name(entry.version)
-                            Text(verbatim: name.isEmpty ? item.card.name : name)
-                            Text(verbatim: "×\(entry.quantity) · \(CardCell.value(portfolio.amount(of: entry)))")
-                        }
-                    }
-                }
-            } label: {
-                card(item, among: shown)
-            }
-            .buttonStyle(.plain)
+            VersionsButton(portfolio: portfolio, item: item, open: $open) { card(item, among: shown) }
         }
     }
 
@@ -143,6 +123,32 @@ struct SetView: View {
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned,
                         spoken: "\(item.card.name), \(detail), \(spokenValue)",
                         state: item.owned ? Text("You have \(item.quantity)") : Text("Missing"))
+    }
+}
+
+/// A card that we have several versions of: a tap asks which one to open. Not a `Menu`, which hides the card while it is open.
+private struct VersionsButton<Label: View>: View {
+    let portfolio: Portfolio
+    let item: SetModel.Item
+    @Binding var open: PortfolioEntry?
+    @ViewBuilder let label: Label
+    @State private var asking = false
+    @Environment(\.returns) private var returns
+
+    var body: some View {
+        Button { asking = true } label: { label }
+            .buttonStyle(.plain)
+            .confirmationDialog("Which version?", isPresented: $asking, titleVisibility: .visible) {
+                let names = VersionName.names(item.card.versions)
+                ForEach(item.entries) { entry in
+                    let name = names[entry.version] ?? VersionName.name(entry.version)
+                    Button { open = entry } label: {
+                        Text(verbatim: [name, "×\(entry.quantity)", CardCell.value(portfolio.amount(of: entry))]
+                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                    }
+                }
+            }
+            .onChange(of: returns) { asking = false }
     }
 }
 

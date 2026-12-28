@@ -211,6 +211,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   - A card we don't have shows the price of one copy of its first version, never another version's.
   - **Sorted by value, the order is frozen** (`SetModel.settle`): cards don't move while prices come in or a quantity changes, only
     when the sorting, the choice of cards or the card list changes, and on pull to refresh.
+  - A tap on a card that we have in several versions asks which one to open. Not with a `Menu`: iOS hides the card while that is open.
   - Opening a set fetches no prices. Those of missing cards are fetched for the cards on screen once scrolling rests, and for the one
     that is opened.
 
