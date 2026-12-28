@@ -24,7 +24,7 @@
 {"id":"hgssp-HGSS15","illustrator":"match","image":"https://assets.tcgdex.net/en/hgss/hgssp/HGSS15","name":"Shuckle","number":"HGSS15","printed":"HGSS 15","refs":["hgssp-HGSS15"],"versions":["holo"]},
 {"id":"hgssp-HGSS16","illustrator":"Kouki Saitou","image":"https://assets.tcgdex.net/en/hgss/hgssp/HGSS16","name":"Plusle","number":"HGSS16","printed":"HGSS 16","refs":["hgssp-HGSS16"],"versions":["holo"]},
 {"id":"hgssp-HGSS17","illustrator":"Kouki Saitou","name":"Minun","number":"HGSS17","printed":"HGSS 17","refs":["hgssp-HGSS17"],"versions":["holo"]},
-{"id":"hgssp-HGSS18","illustrator":"Sumiyoshi Kizuki","name":"Tropical Tidal Wave","number":"HGSS18","printed":"HGSS 18","refs":[],"versions":["normal-worlds-2010","normal-worlds-2010-staff","normal-worlds-2010-finalist","normal-worlds-2010-quarter-finalist","normal-worlds-2010-semi-finalist","normal-worlds-2010-top-sixteen","normal-worlds-2010-top-thirty-two"]},
+{"id":"hgssp-HGSS18","illustrator":"Sumiyoshi Kizuki","name":"Tropical Tidal Wave","number":"HGSS18","printed":"HGSS 18","refs":["hgssp-HGSS18.cardcorpus"],"versions":["normal-worlds-2010","normal-worlds-2010-staff","normal-worlds-2010-finalist","normal-worlds-2010-quarter-finalist","normal-worlds-2010-semi-finalist","normal-worlds-2010-top-sixteen","normal-worlds-2010-top-thirty-two"]},
 {"id":"hgssp-HGSS19","illustrator":"Noriko Hotta","name":"Raikou","number":"HGSS19","printed":"HGSS 19","refs":["hgssp-HGSS19"],"versions":["holo"]},
 {"id":"hgssp-HGSS20","illustrator":"Yuri Umemura","name":"Entei","number":"HGSS20","printed":"HGSS 20","refs":["hgssp-HGSS20"],"versions":["holo"]},
 {"id":"hgssp-HGSS21","illustrator":"Hideaki Hakozaki","name":"Suicune","number":"HGSS21","printed":"HGSS 21","refs":["hgssp-HGSS21"],"versions":["holo"]},
