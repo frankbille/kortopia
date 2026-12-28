@@ -29,7 +29,11 @@ struct AddControls: View {
                 Group {
                     Button(action: undoOne) {
                         ViewThatFits(in: .horizontal) {
-                            Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.titleAndIcon).lineLimit(1)
+                            // Not a `Label`: a list spreads its icon and text apart.
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.uturn.backward")
+                                Text("Undo").lineLimit(1)
+                            }
                             // As tall as "+1" beside it.
                             ZStack {
                                 Text(verbatim: "+1").fixedSize().hidden()
@@ -124,6 +128,8 @@ struct AddButtonStyle: ButtonStyle {
                 .frame(maxWidth: .infinity, minHeight: style.compact ? 36 : 50)
                 .foregroundStyle(text)
                 .background(fill, in: .capsule)
+                // While its width changes, the text would be outside.
+                .clipShape(.capsule)
                 .opacity(configuration.isPressed ? 0.7 : 1)
                 // Easier to hit than it is tall.
                 .contentShape(.interaction, Rectangle().inset(by: style.compact ? -4 : 0))
@@ -144,7 +150,7 @@ private struct AddLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.midY), anchor: .leading,
                           proposal: ProposedViewSize(frame.size))
         }
     }

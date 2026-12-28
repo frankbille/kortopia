@@ -5,6 +5,7 @@ struct RecentView: View {
     let model: ScanModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let recent = model.recent
@@ -53,16 +54,20 @@ struct RecentView: View {
 
     /// Says what left the list, with the way back.
     private func removed(_ count: Int) -> some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Text("\(count) cards removed from the list").font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button { withAnimation(animation) { model.undoRemoval() } } label: {
-                Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.titleAndIcon).font(.headline)
+                Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.titleAndIcon).font(.headline).fixedSize()
             }
             .buttonStyle(.bordered)
         }
         .padding(.leading, 18)
         .padding([.vertical, .trailing], 10)
+        // It must not cover the list with very large text.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .glassEffect(.regular, in: .rect(cornerRadius: 26))
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)

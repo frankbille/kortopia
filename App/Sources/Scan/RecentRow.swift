@@ -20,7 +20,9 @@ struct RecentRow: View {
                 ForEach(lines) { line in
                     // The first line's price is one of the texts above.
                     if line.id != lines.first?.id {
-                        Text(verbatim: price(line.version)).font(.subheadline).accessibilityHidden(true)
+                        Text(verbatim: price(line.version)).font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityHidden(true)
                     }
                     AddControls(added: line.added, available: model.portfolio.available, card: scan.card.name, compact: true,
                                 add: { model.add(to: scan.id, version: line.version) },
@@ -55,6 +57,8 @@ struct RecentRow: View {
             }
             if let first = lines.first { Text(verbatim: price(first.version)).font(.subheadline) }
         }
+        // All of the price, also in a tall row with very large text.
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken.joined(separator: ", ")))
         .accessibilityValue(added > 0 ? Text("Added (\(added))") : Text(verbatim: ""))
