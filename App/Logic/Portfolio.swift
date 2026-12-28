@@ -32,6 +32,8 @@ final class Portfolio {
     var saveFailed = false
     let prices: PriceBook
     @ObservationIgnored private var database: PortfolioDatabase?
+    /// Entries that are now part of another one, which already had the version they were changed to.
+    @ObservationIgnored private var merged: [UUID: UUID] = [:]
 
     init(source: any PriceSource = TCGdexPriceSource(), open: () throws -> PortfolioDatabase) {
         var database: PortfolioDatabase?
@@ -87,6 +89,7 @@ final class Portfolio {
     func changeVersion(of entry: PortfolioEntry, to version: String) -> PortfolioEntry? {
         let current = self.entry(entry.id)
         guard let changed = save({ try $0.changeVersion(entry, to: version) }) else { return nil }
+        if changed.id != entry.id { merged[entry.id] = changed.id }
         if let current {
             for index in additions.indices where additions[index].cardID == current.card.id && additions[index].version == current.version {
                 additions[index].version = version
@@ -132,6 +135,13 @@ final class Portfolio {
     // MARK: Reading
 
     func entry(_ id: UUID) -> PortfolioEntry? { entries.first { $0.id == id } }
+
+    /// The entry that holds the cards of this one now, for a screen that stays open while its version is changed elsewhere.
+    func current(_ id: UUID) -> PortfolioEntry? {
+        var id = id
+        while let next = merged[id] { id = next }
+        return entry(id)
+    }
 
     private func entry(_ cardID: String, _ version: String) -> PortfolioEntry? {
         entries.first { $0.card.id == cardID && $0.version == version }

@@ -32,7 +32,7 @@ struct PortfolioView: View {
             }
         }
         .task { await portfolio.refreshPrices() }
-        .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id) }
+        .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id, cardList: cardList) }
         .onChange(of: returns) { open = nil }
         .saveFailedAlert(portfolio, active: open == nil && openSet == nil)
     }

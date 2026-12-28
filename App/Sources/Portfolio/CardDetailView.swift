@@ -3,15 +3,18 @@ import SwiftUI
 
 struct CardDetailView: View {
     let portfolio: Portfolio
-    /// Changes when another version turns out to have an entry already.
-    @State var id: UUID
+    let id: UUID
+    /// To open the set of the card. Nil: the card was opened from its set, which is right behind it.
+    var cardList: CardList?
+    @State private var openSet: SetModel?
     @State private var confirmRemove = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let entry = portfolio.entry(id) {
+            // Not a `Group`: without the card it would be nothing, and take the open set along.
+            ZStack {
+                if let entry = portfolio.current(id) {
                     GeometryReader { geometry in
                         if geometry.size.width > 600 {
                             HStack(spacing: 0) {
@@ -30,9 +33,27 @@ struct CardDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
             }
+            .navigationDestination(item: $openSet) { set in
+                // The card can be removed from its set. Then there is none to go back to, only the screen it was opened from.
+                let removed = portfolio.current(id) == nil
+                SetView(portfolio: portfolio, model: set)
+                    .navigationBarBackButtonHidden(removed)
+                    .toolbar {
+                        if removed {
+                            ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                        }
+                    }
+            }
         }
         .presentationSizing(.page)
-        .saveFailedAlert(portfolio)
+        .saveFailedAlert(portfolio, active: openSet == nil)
+    }
+
+    private func showSet(of card: SavedCard) {
+        guard let cardList else { return dismiss() }
+        // Once, also with a double tap.
+        guard openSet == nil else { return }
+        openSet = SetModel(id: card.setKey, name: card.setName, portfolio: portfolio, list: cardList)
     }
 
     private func picture(_ entry: PortfolioEntry) -> some View {
@@ -53,7 +74,17 @@ struct CardDetailView: View {
                     .listRowInsets(EdgeInsets())
             }
             Section {
-                LabeledContent("Set", value: entry.card.setName)
+                Button { showSet(of: entry.card) } label: {
+                    LabeledContent("Set") {
+                        HStack(spacing: 6) {
+                            Text(verbatim: entry.card.setName)
+                            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+                .tint(.primary)
+                .accessibilityHint(Text("Shows the set"))
                 LabeledContent("Number", value: entry.card.number)
                 Stepper(value: quantity(entry), in: 1...999) {
                     LabeledContent("Quantity", value: entry.quantity.formatted())
@@ -111,7 +142,7 @@ struct CardDetailView: View {
 
     private func version(_ entry: PortfolioEntry) -> Binding<String> {
         Binding(get: { entry.version }, set: { new in
-            if let now = portfolio.changeVersion(of: entry, to: new) { id = now.id }
+            _ = portfolio.changeVersion(of: entry, to: new)
         })
     }
 }
