@@ -23,13 +23,13 @@
 {"id":"sve-014","name":"Fighting Energy","number":"014","printed":"SVE 14","refs":["sve-014"],"versions":["normal","reverse-cracked-ice","reverse","normal-player-rewards-program","reverse-cosmos-player-rewards-program","reverse-cosmos-professor-program"]},
 {"id":"sve-015","name":"Darkness Energy","number":"015","printed":"SVE 15","refs":["sve-015"],"versions":["normal","reverse-cracked-ice","reverse","normal-player-rewards-program","reverse-cosmos-player-rewards-program","reverse-cosmos-professor-program"]},
 {"id":"sve-016","name":"Metal Energy","number":"016","printed":"SVE 16","refs":["sve-016"],"versions":["normal","reverse-cracked-ice","reverse","normal-player-rewards-program","reverse-cosmos-player-rewards-program","reverse-cosmos-professor-program"]},
-{"id":"sve-017","name":"Grass Energy","number":"017","printed":"SVE 17","refs":[],"versions":["normal","reverse-tinsel"]},
-{"id":"sve-018","name":"Fire Energy","number":"018","printed":"SVE 18","refs":[],"versions":["normal","reverse-tinsel"]},
-{"id":"sve-019","name":"Water Energy","number":"019","printed":"SVE 19","refs":[],"versions":["normal","reverse-tinsel"]},
-{"id":"sve-020","name":"Lightning Energy","number":"020","printed":"SVE 20","refs":[],"versions":["normal","reverse-tinsel"]},
-{"id":"sve-021","name":"Psychic Energy","number":"021","printed":"SVE 21","refs":[],"versions":["normal","reverse-tinsel"]},
-{"id":"sve-022","name":"Fighting Energy","number":"022","printed":"SVE 22","refs":[],"versions":["normal","reverse-tinsel"]},
-{"id":"sve-023","name":"Darkness Energy","number":"023","printed":"SVE 23","refs":[],"versions":["normal","reverse-tinsel"]},
-{"id":"sve-024","name":"Metal Energy","number":"024","printed":"SVE 24","refs":[],"versions":["normal","reverse-tinsel"]}
+{"id":"sve-017","name":"Grass Energy","number":"017","printed":"SVE 17","refs":["sve-017.cardcorpus"],"versions":["normal","reverse-tinsel"]},
+{"id":"sve-018","name":"Fire Energy","number":"018","printed":"SVE 18","refs":["sve-018.cardcorpus"],"versions":["normal","reverse-tinsel"]},
+{"id":"sve-019","name":"Water Energy","number":"019","printed":"SVE 19","refs":["sve-019.cardcorpus"],"versions":["normal","reverse-tinsel"]},
+{"id":"sve-020","name":"Lightning Energy","number":"020","printed":"SVE 20","refs":["sve-020.cardcorpus"],"versions":["normal","reverse-tinsel"]},
+{"id":"sve-021","name":"Psychic Energy","number":"021","printed":"SVE 21","refs":["sve-021.cardcorpus"],"versions":["normal","reverse-tinsel"]},
+{"id":"sve-022","name":"Fighting Energy","number":"022","printed":"SVE 22","refs":["sve-022.cardcorpus"],"versions":["normal","reverse-tinsel"]},
+{"id":"sve-023","name":"Darkness Energy","number":"023","printed":"SVE 23","refs":["sve-023.cardcorpus"],"versions":["normal","reverse-tinsel"]},
+{"id":"sve-024","name":"Metal Energy","number":"024","printed":"SVE 24","refs":["sve-024.cardcorpus"],"versions":["normal","reverse-tinsel"]}
 ]
 }

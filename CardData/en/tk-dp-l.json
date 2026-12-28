@@ -1,0 +1,22 @@
+{
+"id": "tk-dp-l",
+"name": "DP trainer Kit (Lucario)",
+"releaseDate": "2007-09-01",
+"language": "en",
+"official": 11,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"tk-dp-l-1","illustrator":"Ken Sugimori","name":"Geodude","number":"1","printed":"1/11","refs":["tk-dp-l-1.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-2","illustrator":"Mitsuhiro Arita","name":"Graveler","number":"2","printed":"2/11","refs":["tk-dp-l-2.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-3","illustrator":"Kent Kanetsuna","name":"Lucario","number":"3","printed":"3/11","refs":["tk-dp-l-3.cardcorpus"],"versions":["holo"]},
+{"id":"tk-dp-l-4","illustrator":"Kouki Saitou","name":"Machoke","number":"4","printed":"4/11","refs":["tk-dp-l-4.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-5","illustrator":"Atsuko Nishida","name":"Machop","number":"5","printed":"5/11","refs":["tk-dp-l-5.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-6","illustrator":"Ken Sugimori","name":"Riolu","number":"6","printed":"6/11","refs":["tk-dp-l-6.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-7","illustrator":"Ken Sugimori","name":"Starly","number":"7","printed":"7/11","refs":["tk-dp-l-7.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-8","illustrator":"Kai Ishikawa","name":"Energy Search","number":"8","printed":"8/11","refs":["tk-dp-l-8.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-9","illustrator":"Shin-ichi Yoshikawa","name":"Potion","number":"9","printed":"9/11","refs":["tk-dp-l-9.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-10","illustrator":"Ryo Ueda","name":"Quick Ball","number":"10","printed":"10/11","refs":["tk-dp-l-10.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-dp-l-11","name":"Fighting Energy","number":"11","printed":"11/11","refs":["tk-dp-l-11.cardcorpus"],"versions":["normal"]}
+]
+}

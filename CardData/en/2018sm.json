@@ -1,0 +1,23 @@
+{
+"id": "2018sm",
+"name": "McDonald's Collection 2018",
+"releaseDate": "2018-10-19",
+"language": "en",
+"official": 12,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"2018sm-1","illustrator":"MAHOU","name":"Growlithe","number":"1","printed":"1/12","refs":["2018sm-1.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-2","illustrator":"Shibuzoh.","name":"Psyduck","number":"2","printed":"2/12","refs":["2018sm-2.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-3","illustrator":"Saya Tsuruta","name":"Horsea","number":"3","printed":"3/12","refs":["2018sm-3.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-4","illustrator":"Shibuzoh.","name":"Pikachu","number":"4","printed":"4/12","refs":["2018sm-4.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-5","illustrator":"Mina Nakai","name":"Slowpoke","number":"5","printed":"5/12","refs":["2018sm-5.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-6","illustrator":"Masakazu Fukuda","name":"Machop","number":"6","printed":"6/12","refs":["2018sm-6.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-7","illustrator":"sui","name":"Cubone","number":"7","printed":"7/12","refs":["2018sm-7.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-8","illustrator":"MAHOU","name":"Magnemite","number":"8","printed":"8/12","refs":["2018sm-8.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-9","illustrator":"Naoyo Kimura","name":"Dratini","number":"9","printed":"9/12","refs":["2018sm-9.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-10","illustrator":"Megumi Mizutani","name":"Chansey","number":"10","printed":"10/12","refs":["2018sm-10.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-11","illustrator":"Shibuzoh.","name":"Eevee","number":"11","printed":"11/12","refs":["2018sm-11.cardcorpus"],"reprinted":true,"versions":["holo"]},
+{"id":"2018sm-12","illustrator":"Shin Nagasawa","name":"Porygon","number":"12","printed":"12/12","refs":["2018sm-12.cardcorpus"],"reprinted":true,"versions":["holo"]}
+]
+}

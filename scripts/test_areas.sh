@@ -8,7 +8,10 @@ areas=" $* " status=0 kit=""
 has() { case $areas in *" $1 "*) ;; *) return 1;; esac; }
 run() { "$@" || status=1; }
 
-if has scanner; then run swift test --package-path Packages/CardScanner --skip CardDataTests; fi
+if has scanner; then
+  run python3 -I Packages/CardScanner/Tools/test_tcgdex.py
+  run swift test --package-path Packages/CardScanner --skip CardDataTests
+fi
 if has cards; then
   run swift test --package-path Packages/CardScanner --filter CardDataTests
   if [ -f scripts/check_card_ids.sh ]; then run scripts/check_card_ids.sh "${BASE:-origin/main}"; fi

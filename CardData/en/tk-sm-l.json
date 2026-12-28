@@ -1,0 +1,29 @@
+{
+"id": "tk-sm-l",
+"name": "SM trainer Kit (Lycanroc)",
+"releaseDate": "2017-04-21",
+"language": "en",
+"official": 30,
+"geometry": 1,
+"visionRevision": 2,
+"cards": [
+{"id":"tk-sm-l-1","illustrator":"Kanako Eo","name":"Caterpie","number":"1","printed":"1/30","refs":["tk-sm-l-1.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-4","illustrator":"Kouki Saitou","name":"Trumbeak","number":"4","printed":"4/30","refs":["tk-sm-l-4.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-5","name":"Fighting Energy","number":"5","printed":"5/30","refs":["tk-sm-l-5.cardcorpus"],"versions":["normal"]},
+{"id":"tk-sm-l-11","illustrator":"You Iribi","name":"Fletchling","number":"11","printed":"11/30","refs":["tk-sm-l-11.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-12","illustrator":"match","name":"Yungoos","number":"12","printed":"12/30","refs":["tk-sm-l-12.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-13","illustrator":"kawayoo","name":"Fletchinder","number":"13","printed":"13/30","refs":["tk-sm-l-13.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-14","illustrator":"match","name":"Rockruff","number":"14","printed":"14/30","refs":["tk-sm-l-14.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-15","illustrator":"Shin Nagasawa","name":"Pikipek","number":"15","printed":"15/30","refs":["tk-sm-l-15.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-16","illustrator":"5ban Graphics","name":"Lycanroc","number":"16","printed":"16/30","refs":["tk-sm-l-16.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-18","illustrator":"Mina Nakai","name":"Makuhita","number":"18","printed":"18/30","refs":["tk-sm-l-18.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-19","illustrator":"Ken Sugimori","name":"Hau","number":"19","printed":"19/30","refs":["tk-sm-l-19.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-21","illustrator":"Ryo Ueda","name":"Great Ball","number":"21","printed":"21/30","refs":["tk-sm-l-21.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-22","illustrator":"Megumi Mizutani","name":"Toucannon","number":"22","printed":"22/30","refs":["tk-sm-l-22.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-23","illustrator":"Ken Sugimori","name":"Hau","number":"23","printed":"23/30","refs":["tk-sm-l-23.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-25","illustrator":"Ryo Ueda","name":"Great Ball","number":"25","printed":"25/30","refs":["tk-sm-l-25.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-27","illustrator":"5ban Graphics","name":"Big Malasada","number":"27","printed":"27/30","refs":["tk-sm-l-27.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-29","illustrator":"match","name":"Rockruff","number":"29","printed":"29/30","refs":["tk-sm-l-29.cardcorpus"],"reprinted":true,"versions":["normal"]},
+{"id":"tk-sm-l-30","illustrator":"5ban Graphics","name":"Lycanroc","number":"30","printed":"30/30","refs":["tk-sm-l-30.cardcorpus"],"reprinted":true,"versions":["holo"]}
+]
+}

@@ -87,7 +87,7 @@ What was learned:
   one that isn't says nothing (glare, a finger), so the original is never accepted because of that. On cards printed sideways the
   stamp is elsewhere, and those are still asked about.
 - The stamp is found by its parts, not its yellow alone: electric cards and old borders are yellow too, though with more blue in
-  it. On the 20,676 reference images every hit is a stamped card. Shifted by 2%, one gold card (`swsh9tg-TG29`) that reprints
+  it. On the 20,676 reference images, and the 737 added with #12, every hit is a stamped card. Shifted by 2%, one gold card (`swsh9tg-TG29`) that reprints
   nothing hit as well. Measure this again after changing `StampDetector`.
 - The name alone made too many cards "the same artwork" once there were 20,000: 5,499 pairs by different illustrators, scored
   0.80 to 0.90, are different pictures, apart from a few recoloured ones (the gold Rare Candy).
@@ -127,16 +127,62 @@ When a new set is out, or TCGdex has got pictures it lacked:
   names are TCGdex ids, and the Japanese ones may be the same as English ones. The app finds a thumbnail by the card id without its language
   (`CardImages`).
 
-20,883 cards, 20,709 reference images: `CardData` is 66 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
+21,439 cards, 21,441 reference images: `CardData` is 68 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
 older series were added, 245 px before).
 
-**Second source.** Where TCGdex has no picture, or a wrong one, `Tools/sources.py` names the card at images.pokemontcg.io (873 cards). The
-pairing was checked by name. Those cards have no `image` address, so the app only shows the bundled thumbnail. Still without a picture
-(listed in `.build/catalog/missing-images.txt` after an update, 732 cards): most trainer kits, McDonald's 2014, 2015, 2017, 2018, 2023 and 2024,
-"My First Battle", many MEP promos and some SVP promos, the newer basic energies, and a handful of others. They are recognised by their
-number when it is a code no other card has, and otherwise not at all.
+**Where the pictures come from.** The first of these that has the card is used, one source at a time:
+
+| Source | Name of the picture | Cards | Which card is which |
+|---|---|---|---|
+| TCGdex | `<id>` | 19,857 | Its own ids. 59 of them are only in its list of files (`assets.tcgdex.net/index.json`), not with the card |
+| images.pokemontcg.io | `<id>`, new ones `<id>.pokemontcg` | 876 | `Tools/sources.py`, checked by name |
+| CardCorpus | `<id>.cardcorpus` | 675 | `Tools/cardcorpus.json`, one picture for each card, every one checked |
+
+- **A better source wins by itself**: on the day TCGdex has a picture, `update_cards.sh` fetches it, and the card's fingerprint and thumbnail are
+  made from it. That works because no picture is ever replaced under the same name. Where a picture from pokemontcg.io has the plain
+  name, TCGdex's is called `<id>.tcgdex`. `Tools/test_tcgdex.py` tests this.
+- Only cards with a picture at TCGdex have an `image` address. For the others the app shows the bundled thumbnail, also when a card is opened.
+- TCGdex sometimes names the wrong illustrator, and the scanner takes two cards by different people for different artwork. `ILLUSTRATORS` in
+  `Tools/sources.py` corrects the one that was found: a trainer kit's Piplup, which has the artwork of DP 93.
+- **More cards from CardCorpus**: find the card in https://pokemon.cardcorpus.com/v1/cards/english.json by set, number and name, and
+  put `picture.front.image` in `Tools/cardcorpus.json`. Look at the picture before committing: the name and the number printed on it have to
+  be the card's. In doubt, leave it out.
+- pokemontcg.io is closing: its API stops on 1 March 2027, and nobody says what happens to the pictures. We have the ones we use.
+
+Still without a picture (listed in `.build/catalog/missing-images.txt` after an update): one card, MEP 120 (Celebratory Fanfare). It has the
+artwork of MEP 028, so the scanner compares with that picture (`SAME_ARTWORK`) and the number tells them apart; without a number it asks. Any
+other card without a picture is recognised by its number when that is a code no other card has, and otherwise not at all.
 
 Cards with neither an image nor a usable number are left out. The 30th Classic Collection uses the images of the original printings.
+
+### Sources of pictures that were looked at
+
+For #12, on 28 December 2026, with cards from the list of the 732 that had no picture, MEP 106 among them. None of them grants a right to the
+artwork itself, which belongs to The Pokémon Company; that is also so for the two we had. "Cards" is how many of the 732 it has.
+
+| Source | Cards | Pictures | Free, key | What its terms say | Japanese, Chinese |
+|---|---|---|---|---|---|
+| **TCGdex**, files its API doesn't mention | 53 | 600x825, clean | Free, no key | [FAQ](https://tcgdex.dev/faq): "please be considerate" | Both, Japanese far from complete |
+| **CardCorpus** (chosen) | 730 | Clean. Of 23 looked at, 14 are 733x1024 and 9 between 255 and 358 wide, MEP 106 among them (320x446) | Free, no key | [Allowed](https://huggingface.co/datasets/cardcorpus/pokemon-card-pictures/blob/main/LICENSE.md): "They are shared for research and for identifying cards. No licence to them is granted here" | 36,683 Japanese, 21,098 simplified and 16,131 traditional Chinese |
+| images.pokemontcg.io (had it already) | 3 more | About 700x990 | Free, no key | No terms to be found. "The Pokémon TCG API is deprecated" | No |
+| Scrydex | About 695 | Up to 734x1024, the sharpest | Pictures open; its API costs from $29 a month | [Unclear](https://scrydex.com/terms): not "Use automated systems or excessive request patterns inconsistent with normal commercial usage" and not "redistribute, mirror" | Japanese |
+| PkmnCards | About 533 | 733x1024 | Free, no key | [Unclear](https://pkmncards.com/terms/), written for its members: "You may not place undue burden on PkmnCards through the use of automated means" | No |
+| Limitless TCG | About 169 | 736x1024 | Free, no key | None found, so unclear | Japanese |
+| Serebii | About 170, a guess | 737x1024 | Free, no key | None found, so unclear | Japanese |
+| Pokumon | About 20, a guess | 320x447 | Free, no key | None found, so unclear | Japanese |
+| pokemon.com | Not tried | Not tried | Free, no key | [Forbidden](https://www.pokemon.com/us/legal/terms-of-use): "Download quantities of content to a database for any reason" | |
+| Pokellector | Not tried | Not tried | Free, no key | [Forbidden](https://www.pokellector.com/terms): "You agree not to use automated means to interact with the data we store without written permission" | |
+| TCGplayer, also through tcgcsv.com and tcgapi.dev | Not tried | Not tried | No new keys are given | Its terms couldn't be opened. [tcgcsv](https://tcgcsv.com/faq) on the pictures: "For the most part, you can't" | |
+| PokéWallet, pokemonpricetracker.com, JustTCG | Not tried | Not tried | A key, so an account | Made for prices. [PokéWallet](https://www.pokewallet.io/terms-conditions), the only one of them with pictures of its own: not "Use automated systems (bots, scrapers) without explicit permission" | Japanese |
+| malie.io, eBay, pkmn.gg, Card Codex, PokeTrace | Not tried | Not tried | | Forbidden by their terms or `robots.txt` | |
+| Cardmarket, CardTrader, PriceCharting, Bulbapedia, TCG Collector, PokéCardex | Not tried | Not tried | | They turn automatic visitors away, so their terms weren't read | |
+| pokemon-card.com (Japan) | None in English | Not tried | Free, no key | [Forbidden](https://www.pokemon-card.com/policy.html): copying data from the site is firmly refused | Japanese |
+
+**Why CardCorpus**: it has nearly all of them, and it is the only one that says itself that its pictures are there to be fetched by programs, for identifying
+cards. Our script fetches one a second and only those we lack, because CardCorpus asks not to be crawled for every picture.
+
+What is weak about it: it is new (the project is from 2026), nobody says who is behind it, and it doesn't say where its pictures come
+from. A holder of rights can have a picture removed. It can disappear, but then we still have what we fetched, and the fingerprints are in git.
 
 ### The shared folder
 
@@ -164,13 +210,16 @@ swift run -c release --package-path Packages/CardScanner cardtool scan 400 --unk
 swift run -c release --package-path Packages/CardScanner cardtool bench       # loading and search time
 ```
 
-Baseline for `photos`: 48 frames, 43 decided or asked correctly (8 of them by asking: 30th Classic cards whose stamp isn't found, mostly
-sideways ones, and a few lookalikes), **0 wrong**, 5 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 854
-scans, 754 right, 93 asked, 7 undecided, 0 wrong. `scan 400 --unknown`: about 2% accepted as another card, nearly all on a number
-shared with a card that looks faintly alike. Simulated scans are easier than real ones and only good for catching regressions, and there
-are no real photos of cards from before 2023.
+Baseline for `photos`: 48 frames, 44 decided or asked correctly (8 of them by asking: 30th Classic cards whose stamp isn't found, mostly
+sideways ones, and a few lookalikes), **0 wrong**, 4 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 856
+scans, 766 right, 82 asked, 2 asked without the right card (energies of the trainer kits), 6 undecided, 0 wrong. `scan 400 --unknown`: 2 to 3%
+accepted as another card, nearly all on a number shared with a card that looks faintly alike. Simulated scans are easier than real ones and
+only good for catching regressions, and there are no real photos of cards from before 2023.
 
-On a Mac: the cards load in about 60 ms, and a search takes about 1 ms.
+A misread digit can still give a wrong card in a simulated scan, when another card with the same name has that number: COL 62 Magmar is taken for HGSS 2-52 in 5
+of 200 scans. The same energy in one trainer kit has several numbers, so there it can be the wrong one of them.
+
+On a Mac: the cards load in about 70 ms, and a search takes about 1 ms.
 
 The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
 To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier
