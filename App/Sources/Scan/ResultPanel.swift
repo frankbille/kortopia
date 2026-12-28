@@ -35,9 +35,10 @@ struct ResultPanel: View {
             HStack(spacing: 8) {
                 Text("Which one is it?").font(.headline).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                leaveButton
+                KeepScanningButton { model.leaveChoices() }
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, 16)
+            .padding(.trailing, 14)
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(cards) { card in
@@ -58,25 +59,37 @@ struct ResultPanel: View {
             }
             .scrollIndicators(.hidden)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The way out of the choices, which nothing the camera sees takes away.
-    private var leaveButton: some View {
-        Button("Keep scanning") { model.leaveChoices() }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(1)
-            // Easy to hit: taps just above and below count too, without a taller header.
-            .background {
-                Color.clear.frame(height: 44).contentShape(.rect).onTapGesture { model.leaveChoices() }.accessibilityHidden(true)
-            }
+        .padding(.top, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// The number as printed on cards: "12/86" is "012/086".
     private func padded(_ number: String) -> String {
         number.split(separator: "/").map { Int($0).map { String(format: "%03d", $0) } ?? String($0) }.joined(separator: "/")
+    }
+}
+
+/// Puts away what the panel shows, ready for the next card. In the same corner whatever is put away.
+struct KeepScanningButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            action()
+            // What had VoiceOver's attention is gone.
+            AccessibilityNotification.Announcement(String(localized: "Point the camera at a card")).post()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.footnote.bold())
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .background(.quaternary, in: .circle)
+                // Easy to hit: taps around it count too, without a taller row.
+                .padding(8)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(-8)
+        .accessibilityLabel(Text("Keep scanning"))
     }
 }

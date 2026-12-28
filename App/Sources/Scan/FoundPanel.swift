@@ -28,7 +28,7 @@ struct FoundPanel: View {
 
     private var title: some View {
         HStack(spacing: 4) {
-            Text(result.card.name).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(result.card.name).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.5)
             Spacer(minLength: 0)
             Menu {
                 Button("Wrong card", systemImage: "xmark.circle", role: .destructive) { model.reject() }
@@ -36,6 +36,7 @@ struct FoundPanel: View {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 28).contentShape(.rect)
             }
             .accessibilityLabel(Text("More"))
+            KeepScanningButton { model.discard() }
         }
     }
 
