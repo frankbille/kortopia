@@ -19,7 +19,8 @@ struct SetHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
-        // Before the backdrop, or VoiceOver's frame would be as large as that.
+        // VoiceOver's frame is the whole row. Before the backdrop, or it would be as large as that.
+        .contentShape(.accessibility, .rect)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         // A tap on a pinned header must not open the card hidden under it, and a shape without a gesture lets it through.
