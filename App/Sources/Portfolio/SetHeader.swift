@@ -19,11 +19,12 @@ struct SetHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
-        // A tap on a pinned header must not open the card hidden under it.
-        .contentShape(.rect)
         // Before the backdrop, or VoiceOver's frame would be as large as that.
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        // A tap on a pinned header must not open the card hidden under it, and a shape without a gesture lets it through.
+        // Behind the text, so that VoiceOver doesn't take the header for a button.
+        .background { Color.clear.contentShape(.rect).onTapGesture {}.accessibilityHidden(true) }
         .background { backdrop.accessibilityHidden(true) }
         // Closer to its own cards than to those of the set above.
         .padding(.bottom, -8)
