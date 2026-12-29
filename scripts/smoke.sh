@@ -61,6 +61,7 @@ look set-card -preview -screen set-card
 look card -preview -screen card
 look portfolio-empty -preview -screen portfolio-empty
 look database-error -preview -screen database-error
+look address -preview -screen address
 look providers -preview -screen providers
 look no-user -preview -screen no-user
 look account -preview -screen account
