@@ -54,11 +54,16 @@ public struct SignIn: Sendable {
 
     /// The providers of a server, to choose from. Also shows whether it is one.
     public static func providers(of server: ServerAddress, transport: Transport? = nil) async throws -> [SignInProvider] {
-        struct Info: Decodable { var apiVersion: Int, providers: [SignInProvider] }
+        // Nothing but the version is known about what a newer server says.
+        struct Version: Decodable { var apiVersion: Int }
+        struct Info: Decodable { var providers: [SignInProvider] }
         let client = ServerClient(server: server, transport: transport ?? ServerClient.transport)
         let info: Info
         do {
-            info = try ServerClient.decode(await client.data("GET", "/server"))
+            let answer = try await client.data("GET", "/server")
+            let version: Version = try ServerClient.decode(answer)
+            guard version.apiVersion == 1 else { throw SignInError.newerServer }
+            info = try ServerClient.decode(answer)
         } catch ServerError.noAnswer {
             throw SignInError.noAnswer
         } catch let error as ServerError {
@@ -66,7 +71,6 @@ public struct SignIn: Sendable {
             if case .refused(status: 500..., code: _) = error { throw SignInError.noAnswer }
             throw SignInError.notAServer
         }
-        guard info.apiVersion == 1 else { throw SignInError.newerServer }
         guard !info.providers.isEmpty else { throw SignInError.noProviders }
         return info.providers
     }

@@ -17,7 +17,7 @@ public struct ServerAddress: Codable, Hashable, Sendable {
         parts.fragment = nil
         // Copied from a page of the server.
         for page in ["/api/v1", "/backoffice"] {
-            if let range = parts.path.range(of: page) { parts.path.removeSubrange(range.lowerBound...) }
+            if let range = parts.path.range(of: "\(page)(/|$)", options: .regularExpression) { parts.path.removeSubrange(range.lowerBound...) }
         }
         while parts.path.hasSuffix("/") { parts.path.removeLast() }
         guard let made = parts.string, URL(string: made) != nil else { return nil }

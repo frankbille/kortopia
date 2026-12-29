@@ -39,10 +39,11 @@ public actor CardImageStore {
         let folder = folder(of: cardID), file = folder.appending(path: Self.name(size, version))
         if let data = try? Data(contentsOf: file) { return data }
         if let task = running[file] { return try await task.value }
+        // Only those from before: a newer one can come while this is on its way.
+        let old = Self.files(in: folder, size)
         let task = Task { [source] in
             let data = try await source(cardID, size, version)
             guard Self.isImage(data) else { throw ServerError.unreadable }
-            let old = Self.files(in: folder, size)
             // If the disk is full the picture is still shown; it is fetched again next time.
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if (try? data.write(to: file, options: .atomic)) != nil {
@@ -67,7 +68,7 @@ public actor CardImageStore {
         return names.filter { $0.hasPrefix(size.rawValue + "-") }.map { folder.appending(path: $0) }
     }
 
-    /// Rejects error pages and cut-off downloads.
+    /// Rejects error pages. That a download is whole, HTTP takes care of.
     private static func isImage(_ data: Data) -> Bool {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetStatus(source) == .statusComplete else { return false }

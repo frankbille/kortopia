@@ -165,6 +165,6 @@ import Testing
     /// The look before opening is read-only, and SQLite can't open a database in WAL mode that way when there is no "-wal" file.
     @Test func opensADatabaseThatIsOnlyTheOneFile() throws {
         try fixture("v1.sqlite").write(to: url)
-        withKnownIssue { try PortfolioDatabase(url: url, owner: "mira").close() }
+        try PortfolioDatabase(url: url, owner: "mira").close()
     }
 }

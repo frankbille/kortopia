@@ -72,7 +72,7 @@ import os
         deliverSeven()
         server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .noAnswer] }
         try? await engine.sync(.everything)
-        withKnownIssue { #expect(changed == [.prices]) }
+        #expect(changed == [.prices])
     }
 
     @Test func startingOverKeepsWhatWasThereUntilAllHasCome() async throws {

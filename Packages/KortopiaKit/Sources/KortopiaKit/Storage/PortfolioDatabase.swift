@@ -52,6 +52,9 @@ public final class PortfolioDatabase: Sendable {
 
     /// Before anything is written, not even what opening a database writes.
     private static func look(_ url: URL, owner: String) throws {
+        // Without this file beside it, as in a copy of the database, SQLite can't open it only to read. An empty one says nothing.
+        let log = url.path + "-wal"
+        if !FileManager.default.fileExists(atPath: log) { FileManager.default.createFile(atPath: log, contents: nil) }
         var configuration = Configuration()
         configuration.readonly = true
         try DatabaseQueue(path: url.path, configuration: configuration).read { db in
@@ -220,9 +223,18 @@ public final class PortfolioDatabase: Sendable {
     // MARK: The sync
 
     /// What to send now. While everything is being fetched nothing is sent: what the server lacks is only known afterwards.
+    ///
+    /// An "add" has a new id each time. The answer to it tells if another device has removed the copy, and the server only says so for a change
+    /// it hasn't seen: with the same id, a copy whose first answer got lost would stay here for ever. It isn't added twice, as the copy's id
+    /// is the same.
     func nextRequest() async throws -> PortfolioRequest {
-        try await db.read { db in
+        try await db.write { db in
             let position = try FeedPosition.read(db, Self.feed)
+            if !position.fetchingAll {
+                for place in try Int64.fetchAll(db, sql: "SELECT place FROM (SELECT place, type FROM change ORDER BY place LIMIT \(Self.mostChanges)) WHERE type = 'add'") {
+                    try db.execute(sql: "UPDATE change SET id = ? WHERE place = ?", arguments: [Self.newID(), place])
+                }
+            }
             let changes = position.fetchingAll ? [] : try Self.changes(db, where: "ORDER BY place LIMIT \(Self.mostChanges)")
             return PortfolioRequest(cursor: position.cursor, limit: Self.mostCopies, changes: changes)
         }

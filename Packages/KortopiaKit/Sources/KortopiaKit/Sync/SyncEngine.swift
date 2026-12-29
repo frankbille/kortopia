@@ -75,7 +75,24 @@ public actor SyncEngine {
     }
 
     private func exchange(_ portfolio: PortfolioDatabase) async throws {
-        var different = try !portfolio.isComplete()
+        let first = try !portfolio.isComplete()
+        var different = false
+        // What was saved before something went wrong is shown too.
+        let failed = await error { try await exchange(portfolio, &different) }
+        if different || first && failed == nil { await changed(.portfolio) }
+        if let failed { throw failed }
+    }
+
+    private func error(_ work: () async throws -> Void) async -> (any Error)? {
+        do {
+            try await work()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func exchange(_ portfolio: PortfolioDatabase, _ different: inout Bool) async throws {
         var restarted = false
         var more = true
         while more {
@@ -94,11 +111,16 @@ public actor SyncEngine {
             let behind = try await portfolio.isBehind()
             more = answer.more || behind
         }
-        if different { await changed(.portfolio) }
     }
 
     private func fetch(_ feed: some Feed) async throws {
         var different = false
+        let failed = await error { try await fetch(feed, &different) }
+        if different { await changed(feed.data) }
+        if let failed { throw failed }
+    }
+
+    private func fetch(_ feed: some Feed, _ different: inout Bool) async throws {
         var restarted = false
         var more = true
         while more {
@@ -114,7 +136,6 @@ public actor SyncEngine {
                 try await feed.startOver()
             }
         }
-        if different { await changed(feed.data) }
     }
 
     private func page<F: Feed>(of feed: F, _ cursor: String?) async throws -> F.Page {

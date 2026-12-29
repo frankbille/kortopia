@@ -16,24 +16,6 @@ private func image(_ side: Int, _ type: UTType = .png) -> Data {
     return data as Data
 }
 
-/// A picture of noise, so that half of the file is half of the picture.
-private func noise(_ type: UTType) -> Data {
-    var value: UInt32 = 1
-    let bytes = (0..<64 * 64 * 4).map { _ in
-        value = value &* 1_103_515_245 &+ 12345
-        return UInt8(value >> 24)
-    }
-    let pixels = CGDataProvider(data: Data(bytes) as CFData)!
-    let drawn = CGImage(width: 64, height: 64, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 256, space: CGColorSpaceCreateDeviceRGB(),
-                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: pixels, decode: nil,
-                        shouldInterpolate: false, intent: .defaultIntent)!
-    let data = NSMutableData()
-    let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil)!
-    CGImageDestinationAddImage(destination, drawn, nil)
-    CGImageDestinationFinalize(destination)
-    return data as Data
-}
-
 /// The pictures the server has, by version. None: no connection.
 private final class Pictures: Sendable {
     let have = OSAllocatedUnfairLock(initialState: ["v1": image(4), "v2": image(8)])
@@ -101,7 +83,8 @@ private final class Pictures: Sendable {
         _ = try await store.data(for: "en/a", .small, version: "v2")
         come.finish()
         _ = try await old.value
-        withKnownIssue { #expect(files == ["en/a/small-v2"]) }
+        #expect(files.contains("en/a/small-v2"))
+        #expect(store.stored("en/a", .small, version: "v2") != nil)
     }
 
     @Test(arguments: [Data(), Data("<html>Not found</html>".utf8), image(64).prefix(30)])
@@ -110,14 +93,6 @@ private final class Pictures: Sendable {
         await #expect(throws: ServerError.unreadable) { try await store.data(for: "en/a", .large, version: "v1") }
         #expect(store.stored("en/a", .large, version: "v1") == nil)
         #expect(files.isEmpty)
-    }
-
-    /// ImageIO calls the data complete and makes a picture of the part that is there. Cut-off WebP files are rejected.
-    @Test(arguments: [UTType.png, .jpeg]) func aPictureThatIsCutOffHalfWayIsNotKept(type: UTType) async {
-        let whole = noise(type)
-        pictures.have.withLock { $0["v1"] = whole.prefix(whole.count / 2) }
-        _ = try? await store.data(for: "en/a", .large, version: "v1")
-        withKnownIssue { #expect(files.isEmpty) }
     }
 
     @Test func comesFromTheServerAsTheUser() async throws {

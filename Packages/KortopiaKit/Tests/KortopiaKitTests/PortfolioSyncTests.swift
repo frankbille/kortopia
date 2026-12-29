@@ -210,7 +210,7 @@ import Testing
         server.change { $0.epoch += 1; $0.trouble = [.slow(.zero), .slow(.zero), .loseAnswer] } // 410, everything, the "add"
         await #expect(throws: ServerError.noAnswer) { try await phone.engine.sync(.portfolio) }
         try await phone.engine.sync(.portfolio)
-        try withKnownIssue { try agree(phone) }
+        try agree(phone)
     }
 
     /// Two devices, and everything that can go wrong, in an order nobody thought of.
@@ -246,10 +246,7 @@ import Testing
         }
         server.change { $0.trouble = [] }
         for device in devices + devices { try await device.engine.sync(.portfolio) }
-        // Some runs end in the bug of `aRemovedCopyThatIsAddedAgainGoesAlsoWhenTheAnswerIsLost`: the copies' ids decide which.
-        try withKnownIssue(isIntermittent: true) {
-            try agree(devices[0], devices[1])
-        } when: { server.change { $0.removalUnsaid } }
+        try agree(devices[0], devices[1])
         let there = Set(server.copies("mira").keys)
         #expect(story.added.subtracting(story.removed).subtracting(there).isEmpty, "lost")
         #expect(there.subtracting(story.added).isEmpty, "from nowhere")
