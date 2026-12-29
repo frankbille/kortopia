@@ -113,8 +113,8 @@ def provider(config, port, host):
     serve(Provider, port, host)
 
 
-def run(*command, timeout=60, env=None):
-    done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env={**os.environ, **(env or {})})
+def run(*command, timeout=60):
+    done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     if done.returncode: sys.exit(f"{' '.join(command[:3])}: {done.stderr[-2000:]}")
     return done.stdout
 
@@ -135,9 +135,16 @@ def certificates(folder):
     return {"n": part("modulus"), "e": "10001", "d": part("privateExponent")}
 
 
-def container(name, image, settings, *options):
+def container(name, image, settings, *options, command=()):
+    if subprocess.run(["docker", "image", "inspect", image], capture_output=True, timeout=60).returncode: run("docker", "pull", image, timeout=600)
     # The values are passed through the environment, so that the passwords aren't in the list of processes.
-    run("docker", "run", "-d", "--name", name, *(part for key in settings for part in ("-e", key)), *options, image, timeout=600, env=settings)
+    start = subprocess.Popen(["docker", "run", "-d", "--name", name, *(part for key in settings for part in ("-e", key)), *options, image, *command],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env={**os.environ, **settings}, start_new_session=True)
+    try: error = start.communicate()[1]
+    except KeyboardInterrupt:  # Docker would go on without us, and the container come after it should have been removed.
+        start.communicate()
+        raise
+    if start.returncode: sys.exit(f"docker run {image}: {error[-2000:]}")
 
 
 def database(name, port, password, others):
@@ -514,8 +521,8 @@ def main():
             # Without the image's own check, which asks port 8080 and would call the container unhealthy.
             container(name, args.image, env, *network, "--no-healthcheck")
             containers.append(name + "-provider")
-            run("docker", "run", "-d", "--name", name + "-provider", *network, "-v", os.path.abspath(__file__) + ":/try/try_server.py:ro",
-                "-v", folder + "/provider.json:/try/provider.json:ro", "python:3-alpine", "python", "-I", "/try/try_server.py", "--provider-only", "/try/provider.json", timeout=600)
+            container(name + "-provider", "python:3-alpine", {}, *network, "-v", os.path.abspath(__file__) + ":/try/try_server.py:ro",
+                "-v", folder + "/provider.json:/try/provider.json:ro", command=("python", "-I", "/try/try_server.py", "--provider-only", "/try/provider.json"))
         begin = time.time()
         while True:
             try:
