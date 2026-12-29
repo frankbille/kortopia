@@ -99,7 +99,7 @@ final class Scanner {
 
     private func receive(_ update: ScanUpdate) {
         let before = model.foundCount
-        model.receive(update)
+        guard model.receive(update) else { return pipeline.takeBack() }
         if model.foundCount != before, case .found(let result) = model.state {
             Self.logTime("found \(result.card.id) \(result.card.name)")
             if DebugLaunch.add { model.add() }

@@ -44,7 +44,9 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     private var errors = 0
     /// The user is asked which card it is. No frames are recognised meanwhile: a card recognised while the choices are shown
     /// would count as reported, and never be reported again.
-    private var asking = false
+    private(set) var asking = false
+    /// The tracker as it was before the latest card or choices it reported.
+    private var unreported = ScanTracker()
 
     init(log: ScanLog? = nil) { self.log = log }
 
@@ -102,18 +104,26 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         }
         // Something covered the scanner meanwhile: the frame counts for nothing, so the card can still be reported afterwards.
         guard self.active else { return }
-        let event = tracker.feed(result, numberOnly: index.numberOnly, now: CardRecognizer.now())
-        let unknown = tracker.unknownNumber(setSizes: index.setSizes)
+        decide(result, frame: frame, numberOnly: index.numberOnly, setSizes: index.setSizes)
+    }
+
+    /// What a recognised frame adds to those before it. Call on `queue`.
+    func decide(_ result: FrameResult, frame: CIImage, numberOnly: [String: Card], setSizes: Set<Int>) {
+        let before = tracker
+        let event = tracker.feed(result, numberOnly: numberOnly, now: CardRecognizer.now())
+        let unknown = tracker.unknownNumber(setSizes: setSizes)
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown)
         update.other = tracker.present && (tracker.undecided || tracker.showsOther || tracker.numbersSeen.values.contains { $0 >= 2 })
         if tracker.present { lastSeen = frame }
 
         switch event {
         case .accept(let card, let how):
+            unreported = before
             update.stamp = ScanLog.stamp()
             log?.scan(card, how: how, ms: tracker.lastAttempt.ms + result.totalMs, frames: tracker.lastAttempt.frames,
                       similarity: result.candidates.first?.similarity ?? 0, margin: result.margin, stamp: update.stamp!, frame: frame)
         case .choose(let cards):
+            unreported = before
             asking = true
             update.stamp = ScanLog.stamp()
             log?.choose(cards, stamp: update.stamp!, frame: frame)
@@ -129,6 +139,14 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     func answered(_ card: Card?) {
         queue.async { [self] in
             if let card { tracker.picked(card) }
+            asking = false
+        }
+    }
+
+    /// What was reported last came too late to be shown: its frame counts for nothing, so that the card can still be reported.
+    func takeBack() {
+        queue.async { [self] in
+            tracker = unreported
             asking = false
         }
     }

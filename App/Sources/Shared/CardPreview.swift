@@ -6,6 +6,8 @@ struct CardPreview<Footer: View>: View {
     let portfolio: Portfolio
     let card: SavedCard
     @Binding var version: String
+    /// The versions that have copies added from the scan it is opened from.
+    var added: Set<String> = []
     @ViewBuilder let footer: Footer
     @ScaledMetric(relativeTo: .body) private var chipHeight = 46.0
     @Environment(\.dismiss) private var dismiss
@@ -74,7 +76,7 @@ struct CardPreview<Footer: View>: View {
                 Text(verbatim: "\(card.setName) · \(card.number)").font(.subheadline).foregroundStyle(.secondary)
             }
             if owned > 0 { Text("You have \(owned)").font(.footnote.weight(.semibold)) }
-            VersionChips(versions: card.versions, version: version, prices: prices, height: chipHeight) { version = $0 }
+            VersionChips(versions: card.versions, version: version, prices: prices, height: chipHeight, added: added) { version = $0 }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)

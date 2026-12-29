@@ -85,9 +85,9 @@ final class ScanModel {
     private var removals: [Set<UUID>] = []
     /// Rises with every found card: for the haptic and the announcement.
     private(set) var foundCount = 0
-    /// The choice that is looked at closely. Only while asking.
+    /// The card in the larger view: one of the choices, or the one that was found. It stays the same until the view closes.
     private(set) var previewed: Card?
-    /// Rises with every card added from the preview: for the haptic and the announcement.
+    /// Rises with every copy added from the preview: for the haptic and the announcement.
     private(set) var chosenCount = 0
 
     @ObservationIgnored private var others = 0
@@ -128,12 +128,21 @@ final class ScanModel {
         }
     }
 
-    func receive(_ update: ScanUpdate) {
+    /// False if something was found that can't be shown now. It has to be reported again later.
+    @discardableResult
+    func receive(_ update: ScanUpdate) -> Bool {
         // Nothing the camera sees changes the choices: the user leaves them.
-        if case .choose = phase { return }
+        if case .choose = phase { return true }
+        // Nor the result while it is looked at closely. Scanning has stopped by then, but the last frame can come in just after the tap.
+        if previewed != nil {
+            switch update.event {
+            case .accept, .choose: return false
+            case .none, .abandoned: return true
+            }
+        }
         if let message = update.failure {
             phase = .failed(message)
-            return
+            return true
         }
         // Frames are recognised again.
         if case .failed = phase { phase = .idle }
@@ -161,6 +170,7 @@ final class ScanModel {
                 if seen { phase = seeing } else if absences >= Self.goneUpdates { phase = .idle }
             }
         }
+        return true
     }
 
     /// The scan a found card belongs to, as it is to be shown. Changes nothing: see `show`.
@@ -211,10 +221,25 @@ final class ScanModel {
 
     func closePreview() { previewed = nil }
 
-    /// The card in the preview is the one: it is saved and shown as the result. False if it was not saved; the preview then stays.
+    /// A closer look at the found card. Only that: the result behind it stays as it is.
+    func previewFound() {
+        guard phase == .found, let current, let scan = scan(current.scan) else { return }
+        others = 0
+        previewed = scan.card
+    }
+
+    /// Saves a copy of the card in the preview and shows it as the result: the found card has one more, and a choice was the one.
+    /// False if it was not saved; the preview then stays.
     @discardableResult
     func addPreviewed(version: String) -> Bool {
         guard let card = previewed else { return false }
+        if phase == .found {
+            guard let current, add(to: current.scan, version: version) else { return false }
+            setVersion(version, of: current.scan)
+            previewed = nil
+            chosenCount += 1
+            return true
+        }
         var scan = scan(for: card)
         guard portfolio.add(card, version: version, scan: scan.id) else { return false }
         scan.version = version
@@ -267,7 +292,8 @@ final class ScanModel {
     }
 
     func select(version: String) {
-        if let current { setVersion(version, of: current.scan) }
+        // Not for a choice: it isn't the card that was found before.
+        if phase == .found, let current { setVersion(version, of: current.scan) }
     }
 
     /// False if the card was not saved.

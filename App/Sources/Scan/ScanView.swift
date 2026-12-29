@@ -19,8 +19,11 @@ struct ScanView: View {
         }
         .background(CoverWatcher { if scanner.cover != $0 { scanner.cover = $0 } })
         .sheet(isPresented: $showRecent) { RecentView(model: scanner.model) }
-        .onChange(of: returns) { showRecent = false }
-        .sheet(item: previewed) { ChoicePreview(model: scanner.model, card: $0) }
+        .onChange(of: returns) {
+            showRecent = false
+            scanner.model.closePreview()
+        }
+        .sheet(item: previewed) { ScanPreview(model: scanner.model, card: $0) }
         .saveFailedAlert(scanner.model.portfolio, active: !showRecent && scanner.model.previewed == nil)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)
         .onChange(of: scanner.model.foundCount) { announce() }

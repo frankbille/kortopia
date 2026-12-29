@@ -18,7 +18,9 @@ final class AppModel {
             signIn = DebugScreens.signIn()
             home = signIn == nil ? DebugScreens.home() : nil
         } else if let account = accounts.current() {
-            home = Home(account: account, accounts: accounts)
+            let home = Home(account: account, accounts: accounts)
+            DebugScreens.prepare(portfolio: home.portfolio, scanner: home.scanner)
+            self.home = home
         } else {
             accounts.tidy()
             askToSignIn()

@@ -52,4 +52,34 @@ struct PortfolioCareTests {
         owned.setQuantity(shown.quantity - 1, of: shown)
         #expect(owned.entries[0].quantity == 1)
     }
+
+    /// The larger view of a found card is open while a sync brings an answer about the card, a price, and another name for it.
+    @Test func whatTheServerSendsDoesNotTouchTheOpenLargerView() async throws {
+        let database = try PortfolioDatabase.inMemory(), catalog = Catalog.inMemory(), owned = portfolio(database, catalog: catalog)
+        let model = ScanModel(portfolio: owned, now: stepping()), pineco = card()
+        // Changes are only sent when the portfolio has come once.
+        _ = try await database.save(PortfolioAnswer(cursor: "0", more: false, refused: [], copies: [], removed: []), to: database.nextRequest())
+        model.receive(ScanUpdate(event: .accept(pineco, how: .number), present: true))
+        model.add()
+        let first = try await database.nextRequest()
+        #expect(first.changes.map(\.version) == ["normal"])
+        model.previewFound()
+        model.select(version: "reverse")
+
+        let copies = first.changes.map { PortfolioAnswer.Copy(id: $0.copy, card: $0.card!, version: $0.version!, condition: "", addedAt: $0.at) }
+        _ = try await database.save(PortfolioAnswer(cursor: "1", more: false, refused: [], copies: copies, removed: []), to: first)
+        try catalog.store(CatalogSet(id: "en/sv01", name: "Another", releaseDate: "2023-03-31", official: 198, cards: [SavedCard(card(name: "Another", versions: ["holo"]))]))
+        try catalog.store(CardPrices(cardID: pineco.id, prices: [euro(3, "reverse")]))
+        await owned.reload()
+        await owned.prices.reload()
+
+        #expect(model.previewed == pineco)
+        guard case .found(let result) = model.state else { return #expect(Bool(false), "\(model.state)") }
+        #expect(result.card == pineco && result.version == "reverse" && result.added == ["normal": 1])
+        #expect(result.prices?.value(for: "reverse") == 3)
+        #expect(model.addPreviewed(version: "reverse"))
+        #expect(owned.owned(pineco.id) == ["normal": 1, "reverse": 1])
+        // Only the new one is still to be sent.
+        #expect(try await database.nextRequest().changes.map(\.version) == ["reverse"])
+    }
 }
