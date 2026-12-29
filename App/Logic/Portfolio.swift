@@ -137,7 +137,7 @@ final class Portfolio {
             guard before == changes else { continue }
             if read.0 != entries { show(read.0) }
             if read.1 != complete { complete = read.1 }
-            return
+            return await prices.prepare(entries.map(\.card.id))
         }
     }
 

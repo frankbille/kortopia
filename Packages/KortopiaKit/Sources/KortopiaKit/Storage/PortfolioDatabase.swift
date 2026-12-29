@@ -187,6 +187,15 @@ public final class PortfolioDatabase: Sendable {
         }
     }
 
+    /// For previews: as if the server had it all.
+    func pretendSent() throws {
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM change")
+            try db.execute(sql: "UPDATE copy SET onServer = 1")
+            try FeedPosition(cursor: nil, round: 1, fetchingAll: false, complete: true).save(db, Self.feed)
+        }
+    }
+
     private static func newID() -> String { UUID().uuidString.lowercased() }
 
     private static func queue(_ db: Database, _ change: PortfolioChange) throws {

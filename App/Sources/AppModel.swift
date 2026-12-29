@@ -1,33 +1,56 @@
-import CardScanner
 import Foundation
 import KortopiaKit
+import Observation
+import UIKit
 
-/// What lives as long as the app.
+/// What lives as long as the app: who is signed in, and everything that is theirs.
+@Observable
 final class AppModel {
-    let portfolio: Portfolio
-    let images: CardImages
-    let scanner: Scanner
-    let cardList = CardList()
+    /// Nil until somebody signs in. A new one for each user, so that nothing of one can be left with the next.
+    private(set) var home: Home?
+    private(set) var signIn: SignInModel?
+    @ObservationIgnored private let accounts = AccountStore(folder: URL.applicationSupportDirectory.appending(path: "Kortopia"))
+    /// The address used last, which stays when the user signs out.
+    private static let server = "server"
 
     init() {
-        let sample = DebugLaunch.preview
-        let support = URL.applicationSupportDirectory
-        portfolio = Portfolio(source: sample ? NoNetwork() : TCGdexPriceSource()) {
-            switch DebugLaunch.screen {
-            case "portfolio-empty": try .inMemory()
-            case "database-error": throw PortfolioError.damaged
-            default: try sample ? SampleData.database() : PortfolioDatabase(url: support.appending(path: "Kortopia/portfolio.sqlite"))
+        if DebugLaunch.preview {
+            signIn = DebugScreens.signIn()
+            home = signIn == nil ? DebugScreens.home() : nil
+        } else if let account = accounts.current() {
+            home = Home(account: account, accounts: accounts)
+        } else {
+            accounts.tidy()
+            askToSignIn()
+        }
+    }
+
+    private func askToSignIn() {
+        let address = UserDefaults.standard.string(forKey: Self.server) ?? ""
+        signIn = SignInModel(address: address, device: UIDevice.current.name) { [weak self, accounts] session, server in
+            do {
+                let account = try accounts.signIn(session, to: server)
+                UserDefaults.standard.set(server.name, forKey: Self.server)
+                self?.home = Home(account: account, accounts: accounts)
+                self?.signIn = nil
+            } catch {
+                await accounts.end(session, on: server)
+                throw error
             }
         }
-        images = CardImages(directory: support.appending(path: "CardImages"), offline: sample)
-        let log = sample ? nil : ScanLog(directory: URL.documentsDirectory.appending(path: "scans"))
-        scanner = Scanner(portfolio: portfolio, log: log, cardList: cardList)
-        DebugScreens.prepare(portfolio: portfolio, scanner: scanner)
-        scanner.begin()
     }
-}
 
-/// For the sample data, which needs no network.
-private struct NoNetwork: PriceSource {
-    func prices(for cardID: String) async throws -> [VersionPrice] { throw URLError(.notConnectedToInternet) }
+    /// Removes what is the user's from the phone. What hasn't been sent is lost, which they have been told.
+    func signOut() async {
+        guard let home, let connection = home.connection else { return }
+        await home.close()
+        do {
+            try accounts.signOut(connection)
+            self.home = nil
+            askToSignIn()
+        } catch {
+            // Nothing was removed, so they are still signed in.
+            self.home = Home(account: home.account, accounts: accounts)
+        }
+    }
 }

@@ -19,22 +19,28 @@ final class SyncModel {
     /// Why the latest try didn't succeed.
     private(set) var trouble: Trouble?
     /// When everything was last up to date.
-    private(set) var updated: Date? { didSet { defaults?.set(updated, forKey: Self.key) } }
+    private(set) var updated: Date?
 
     /// Many changes in a row are sent together.
     static let pause: Duration = .seconds(1)
-    /// Until the next try, while the app is open and something waits.
-    static let retry: Duration = .seconds(60)
+    /// Until the next try while the app is open, for the first, the second and all later failures in a row.
+    static let retries: [Duration] = [.seconds(3), .seconds(15), .seconds(60)]
     private static let key = "syncUpdated"
 
+    /// There may be an answer again after there was none.
+    @ObservationIgnored var reachable: () -> Void = {}
     @ObservationIgnored private let portfolio: Portfolio
     @ObservationIgnored private let exchange: @Sendable (SyncEngine.Scope) async throws -> Void
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var runs = 0
+    @ObservationIgnored private var failures = 0
+    /// Everything is to be asked for, and hasn't all come: the next run is of everything, also when it is a change that starts it.
+    @ObservationIgnored private var all = false
     /// The app is what the user sees.
     @ObservationIgnored private var open = false
+    @ObservationIgnored private var stopped = false
 
     /// - Parameter exchange: `SyncEngine.sync`.
     init(portfolio: Portfolio, defaults: UserDefaults? = nil, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -47,54 +53,73 @@ final class SyncModel {
         portfolio.changed = { [weak self] in self?.portfolioChanged() }
     }
 
-    /// Nothing has ever come, so that the screens can say so rather than look empty.
-    var isFirst: Bool { !portfolio.complete }
+    /// The portfolio has never come, so that the screens can say so rather than look empty.
+    var isFirst: Bool { !portfolio.complete && portfolio.available }
 
-    /// The app was opened, or came back to the front.
+    // MARK: What happens to the app
+
+    /// It was opened, or came back to the front.
     func opened() {
         open = true
+        failures = 0
         start(.everything)
     }
 
-    /// The app is leaving. What waits is sent at once.
+    /// It is leaving the front. Returns when what waits has been sent, or couldn't be.
     func closed() async {
         open = false
         waiting?.cancel()
-        if (portfolio.unsent ?? 0) > 0 { await sync(.portfolio) }
+        if !signedOut, (portfolio.unsent ?? 0) > 0 { await sync(.portfolio) }
     }
 
     /// There is a connection again.
-    func connected() { if open, trouble != nil { start(.everything) } }
+    func connected() {
+        reachable()
+        guard open, trouble != nil else { return }
+        failures = 0
+        start(.everything)
+    }
 
     func signedInAgain() {
         signedOut = false
+        failures = 0
         start(.everything)
     }
 
     /// The user signs out: nothing more is asked for.
     func stop() {
+        stopped = true
         open = false
         waiting?.cancel()
         portfolio.changed = {}
         defaults?.removeObject(forKey: Self.key)
     }
 
-    private func portfolioChanged() { start(.portfolio, after: Self.pause) }
+    private func portfolioChanged() {
+        // It is saved, and is sent after the user has signed in.
+        if !signedOut { start(.portfolio, after: Self.pause) }
+    }
+
+    // MARK: Asking the server
 
     private func start(_ scope: SyncEngine.Scope, after pause: Duration? = nil) {
+        if scope == .everything { all = true }
         waiting?.cancel()
         waiting = Task { [sleep] in
             if let pause {
                 guard (try? await sleep(pause)) != nil else { return }
             }
             guard !Task.isCancelled else { return }
-            // Not to be cancelled with the pause: a change made meanwhile only begins a new one.
+            // Not cancelled together with the pause: a change made meanwhile only begins a new one.
             Task { await sync(scope) }
         }
     }
 
     /// Returns when it is done, for pulling to refresh.
     func sync(_ scope: SyncEngine.Scope = .everything) async {
+        guard !stopped else { return }
+        let scope = all ? .everything : scope
+        all = scope == .everything
         runs += 1
         running = true
         // Behind the camera and everything the user does, also when somebody waits for it.
@@ -108,11 +133,20 @@ final class SyncModel {
         }.value
         runs -= 1
         running = runs > 0
+        guard !stopped else { return }
         switch result {
         case .success:
-            trouble = nil
+            failures = 0
             signedOut = false
-            if scope == .everything { updated = Date() }
+            if trouble != nil {
+                trouble = nil
+                reachable()
+            }
+            if scope == .everything {
+                all = false
+                updated = Date()
+                defaults?.set(updated, forKey: Self.key)
+            }
         case .failure(is CancellationError): break
         case .failure(ServerError.signedOut):
             trouble = nil
@@ -120,11 +154,12 @@ final class SyncModel {
         case .failure(let error):
             trouble = error as? ServerError == .noAnswer ? .noAnswer : .failed
             // Also without a sign that the connection is back: it may be the server that was away.
-            if open { start(.everything, after: Self.retry) }
+            if open { start(scope, after: Self.retries[min(failures, Self.retries.count - 1)]) }
+            failures += 1
         }
     }
 
-    /// Tells `connected` when there is a connection after there was none. For as long as the task runs.
+    /// Calls `connected` when there is a connection after there was none, for as long as the task runs.
     func watchConnection() async {
         var before = true
         for await path in NWPathMonitor() {

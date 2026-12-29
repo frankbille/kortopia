@@ -6,6 +6,7 @@ struct SetView: View {
     let portfolio: Portfolio
     let model: SetModel
 
+    @Environment(SyncModel.self) private var sync
     @AppStorage("setScope") private var scope = SetModel.Scope.all
     @AppStorage("setOrder") private var order = SetModel.Order(.number)
     @State private var open: PortfolioEntry?
@@ -37,13 +38,15 @@ struct SetView: View {
                     LazyVGrid(columns: CardCell.columns(typeSize), spacing: 20) {
                         ForEach(items) { cell($0, among: shown) }
                     }
-                    .scrollTargetLayout()
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
-        .modifier(PricesOnScreen(model: model))
+        .refreshable {
+            await sync.sync()
+            model.settle()
+        }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > titleHeight } action: { scrolledPast = $1 }
         // Only one of the two names at a time, for VoiceOver too.
         .navigationTitle(scrolledPast ? model.name : "")
@@ -73,8 +76,7 @@ struct SetView: View {
                 Text(verbatim: model.name).font(.title.bold()).accessibilityAddTraits(.isHeader)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
                 if let released = model.released {
-                    // The day in UTC, wherever the phone is.
-                    Text("Released \(released.formatted(Date.FormatStyle(date: .long, time: .omitted, calendar: .utc, timeZone: .gmt)))")
+                    Text("Released \(PriceText.day(released))")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -116,12 +118,10 @@ struct SetView: View {
         } else if let entry = item.entries.first {
             detail = CardCell.detail(item.card, version: entry.version)
         }
-        let known = item.owned || model.isPriceKnown(item)
-        let value = known ? CardCell.value(model.amount(item)) : "–"
-        let spokenValue = known ? value : String(localized: "Price not fetched yet")
+        let value = CardCell.value(model.value(item), known: model.isPriceKnown(item))
         return CardCell(card: item.card, detail: detail, value: value, quantity: item.quantity,
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned,
-                        spoken: "\(item.card.name), \(detail), \(spokenValue)",
+                        spoken: "\(item.card.name), \(detail), \(CardCell.spoken(value))",
                         state: item.owned ? Text("You have \(item.quantity)") : Text("Missing"))
     }
 }
@@ -143,30 +143,12 @@ private struct VersionsButton<Label: View>: View {
                 ForEach(item.entries) { entry in
                     let name = names[entry.version] ?? VersionName.name(entry.version)
                     Button { open = entry } label: {
-                        Text(verbatim: [name, "×\(entry.quantity)", CardCell.value(portfolio.amount(of: entry))]
+                        Text(verbatim: [name, "×\(entry.quantity)", CardCell.value(of: entry, in: portfolio)]
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                     }
                 }
             }
             .onChange(of: returns) { asking = false }
-    }
-}
-
-/// Fetches prices of cards we don't have, only for those on the screen and once scrolling has come to rest.
-/// It keeps track of them here, so that scrolling doesn't sort the whole set again.
-private struct PricesOnScreen: ViewModifier {
-    let model: SetModel
-    @State private var visible: [String] = []
-
-    func body(content: Content) -> some View {
-        content
-            .onScrollTargetVisibilityChange(idType: String.self) { visible = $0 }
-            .task(id: visible) {
-                try? await Task.sleep(for: .milliseconds(500))
-                guard !Task.isCancelled else { return }
-                await model.refreshMissing(among: visible)
-            }
-            .refreshable { await model.pull(visible: visible) }
     }
 }
 
@@ -183,7 +165,7 @@ private struct MissingCardPreview: View {
 
     var body: some View {
         CardPreview(portfolio: portfolio, card: card, version: $version) {}
-            .task { await portfolio.prices.refresh([card.id], olderThan: PriceBook.scanAge) }
+            .onAppear { portfolio.prices.load([card.id]) }
     }
 }
 
@@ -202,13 +184,5 @@ extension SetModel.Sort: SortChoice {
         case .name: reversed ? "Z to A" : "A to Z"
         case .value: reversed ? "Lowest first" : "Highest first"
         }
-    }
-}
-
-private extension Calendar {
-    static var utc: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        return calendar
     }
 }

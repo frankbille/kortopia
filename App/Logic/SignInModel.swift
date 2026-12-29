@@ -5,7 +5,7 @@ import Observation
 /// Signing in, step by step: the server's address, and then one of the ways it offers. Also used when a session has ended: then the
 /// server is known, and it has to be the same user.
 @Observable
-final class SignInModel {
+final class SignInModel: Hashable {
     enum Step: Equatable {
         case address
         case providers(ServerAddress, [SignInProvider])
@@ -22,6 +22,8 @@ final class SignInModel {
     private(set) var step = Step.address
     private(set) var busy = false
     private(set) var trouble: Trouble?
+    /// Signed in.
+    private(set) var finished = false
     var typed: String { didSet { if typed != oldValue { trouble = nil } } }
     /// Set when it is about signing in again.
     let again: Account?
@@ -42,6 +44,9 @@ final class SignInModel {
         self.transport = transport
         self.finish = finish
     }
+
+    nonisolated static func == (a: SignInModel, b: SignInModel) -> Bool { a === b }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 
     /// Asks the server how one signs in to it.
     func connect() async {
@@ -66,6 +71,7 @@ final class SignInModel {
             let attempt = SignIn(to: server, with: provider, transport: transport)
             let session = try await attempt.finish(try await window(attempt.url), device: device)
             try await finish(session, server)
+            finished = true
         }
     }
 

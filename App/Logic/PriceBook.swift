@@ -20,9 +20,15 @@ final class PriceBook {
         put(new, catalog.prices(new), complete: catalog.isComplete(.prices))
     }
 
-    /// After a sync. Read in the background, because it can be thousands.
-    func reload() async {
-        let cards = Array(loaded), catalog = catalog
+    /// The same in the background, for many cards.
+    func prepare(_ cardIDs: [String]) async { await read(cardIDs.filter { !loaded.contains($0) }) }
+
+    /// After a sync.
+    func reload() async { await read(Array(loaded)) }
+
+    private func read(_ cards: [String]) async {
+        guard !cards.isEmpty else { return }
+        let catalog = catalog
         let (found, complete) = await Task.detached(priority: .utility) { (await catalog.currentPrices(cards), catalog.isComplete(.prices)) }.value
         put(cards, found, complete: complete)
     }

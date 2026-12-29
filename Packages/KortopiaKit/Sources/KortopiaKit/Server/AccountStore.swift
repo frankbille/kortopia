@@ -7,6 +7,8 @@ public struct Account: Codable, Hashable, Sendable {
     public let id: String
     public let server: ServerAddress
     public internal(set) var user: ServerUser
+
+    public init(id: String, server: ServerAddress, user: ServerUser) { (self.id, self.server, self.user) = (id, server, user) }
 }
 
 /// The account on this phone, its files and its key.
@@ -18,6 +20,8 @@ public final class AccountStore: Sendable {
     private let folder: URL
     private let keys: any KeyStore
     private let transport: Transport
+    /// Tidying up must not meet somebody who is signing in.
+    private let lock = NSRecursiveLock()
 
     public convenience init(folder: URL) { self.init(folder: folder, keys: Keychain(), transport: ServerClient.transport) }
 
@@ -55,6 +59,8 @@ public final class AccountStore: Sendable {
 
     /// Somebody new on this phone. The last step is what makes them signed in: cut off before that, nobody is.
     public func signIn(_ session: ServerSession, to server: ServerAddress) throws -> Account {
+        lock.lock()
+        defer { lock.unlock() }
         guard current() == nil else { throw CocoaError(.fileWriteFileExists) }
         let account = Account(id: UUID().uuidString.lowercased(), server: server, user: session.user)
         try portfolio(of: account).close()
@@ -85,6 +91,8 @@ public final class AccountStore: Sendable {
     /// Removes the user's portfolio, queue and key from the phone. The cards and prices stay for whoever signs in next.
     /// Throws, and then they are still signed in, only if the first step fails.
     public func signOut(_ connection: ServerConnection) throws {
+        lock.lock()
+        defer { lock.unlock() }
         try FileManager.default.removeItem(at: file)
         let account = connection.account
         // The session is ended with the key that is forgotten here.
@@ -99,6 +107,8 @@ public final class AccountStore: Sendable {
     /// What is left of others: an earlier sign-out that was cut off, a deleted app's keys, and other servers' cards. Not when it can't be
     /// told who is signed in.
     public func tidy() {
+        lock.lock()
+        defer { lock.unlock() }
         let account = current()
         let files = FileManager.default
         guard account != nil || !files.fileExists(atPath: file.path) else { return }

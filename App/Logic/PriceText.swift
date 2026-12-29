@@ -33,6 +33,15 @@ enum PriceText {
         return (value * currency.perEuro).formatted(.currency(code: currency.code).locale(locale))
     }
 
+    /// The day in UTC, wherever the phone is.
+    static func day(_ text: String?) -> Date? { text.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } }
+
+    static func day(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return date.formatted(Date.FormatStyle(date: .long, time: .omitted, calendar: calendar, timeZone: .gmt))
+    }
+
     static var none: String { String(localized: "No price") }
     static let unknown = "–"
 }

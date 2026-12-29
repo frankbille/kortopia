@@ -7,7 +7,6 @@ struct KortopiaApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(app: app)
-                .environment(app.images)
         }
     }
 }

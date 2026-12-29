@@ -1,10 +1,14 @@
 #!/bin/sh
 # Shows that the app starts: installs what scripts/build.sh built, opens the main screens one after another on the built-in sample
 # data, and fails if a screen stays empty or the app stops. It taps nothing, so what is on the pictures is for people to judge.
-# Usage: scripts/smoke.sh <simulator-udid> <output-name> [screen...]   (all screens without names; pictures in .build/ui/<output-name>)
+# Usage: [DANISH=1] scripts/smoke.sh <simulator-udid> <output-name> [screen...]   (all screens without names; pictures in .build/ui/<output-name>)
 set -eu
 cd "$(dirname "$0")/.."
 sim=$1 out=.build/ui/$2 id=dk.frankbille.kortopia failed="" small=$(mktemp); shift 2; only=" $* "
+language="(en)" region=en_US
+[ -z "${DANISH:-}" ] || language="(da)" region=da_DK
+# There is no server to fetch card pictures from. They come from the shared folder if it is there, else the cards show name and number.
+shared="$HOME/Library/Application Support/Kortopia"
 trap 'rm -f "$small"' EXIT
 rm -rf "$out"; mkdir -p "$out"
 xcrun simctl bootstatus "$sim" -b >/dev/null
@@ -29,7 +33,7 @@ picture() { xcrun simctl io "$sim" screenshot "$out/$name.png" >/dev/null 2>&1; 
 # <name> <launch arguments...>
 open() {
   name=$1; shift; began=$(date +%s) state="stayed empty"
-  pid=$(xcrun simctl launch --terminate-running-process "$sim" "$id" "$@" -AppleLanguages "(en)" -AppleLocale en_US | sed 's/.*: //')
+  pid=$(xcrun simctl launch --terminate-running-process "$sim" "$id" "$@" -pictures "$shared" -AppleLanguages "$language" -AppleLocale $region | sed 's/.*: //')
   while [ "$state" != ok ] && [ $(($(date +%s) - began)) -lt 30 ]; do
     sleep 1
     if picture && drawn "$out/$name.png"; then sleep 2; picture || true; state=ok; fi # the rest of the screen may still be on its way
@@ -57,6 +61,12 @@ look set-card -preview -screen set-card
 look card -preview -screen card
 look portfolio-empty -preview -screen portfolio-empty
 look database-error -preview -screen database-error
+look providers -preview -screen providers
+look no-user -preview -screen no-user
+look account -preview -screen account
+look sign-in-again -preview -screen sign-in-again
+look first-sync -preview -screen first-sync
+look no-answer -preview -screen no-answer
 look first-launch
 xcrun simctl terminate "$sim" "$id" 2>/dev/null || true
 [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }

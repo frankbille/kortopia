@@ -19,7 +19,7 @@ areas_of() {
   case $1 in App/Logic/*|Packages/KortopiaKit/Sources/KortopiaKit/*|Packages/KortopiaKit/Tests/AppLogicTests/*|Packages/CardScanner/Sources/CardScanner/*) echo logic;; esac
   case $1 in
     Packages/CardScanner/Sources/cardtool/*) ;;
-    App/*|project.yml|Kortopia.xcodeproj/*|Packages/*/Sources/*|scripts/copy_card_images.sh) echo app;;
+    App/*|project.yml|Kortopia.xcodeproj/*|Packages/*/Sources/*) echo app;;
   esac
   case $1 in *.xcstrings|scripts/check_strings.sh) echo strings;; esac
 }

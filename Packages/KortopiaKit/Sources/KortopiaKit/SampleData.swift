@@ -9,6 +9,13 @@ public enum SampleData {
         for (index, sample) in samples.enumerated() {
             try database.add(sample.card, version: sample.version, count: sample.quantity, at: now.addingTimeInterval(TimeInterval(-index * 86_400)))
         }
+        try database.pretendSent()
+        return database
+    }
+
+    public static func empty() throws -> PortfolioDatabase {
+        let database = try PortfolioDatabase.inMemory()
+        try database.pretendSent()
         return database
     }
 

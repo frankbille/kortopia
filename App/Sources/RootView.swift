@@ -11,6 +11,23 @@ enum AppTab: String {
 
 struct RootView: View {
     let app: AppModel
+
+    var body: some View {
+        if let home = app.home {
+            HomeView(home: home) { await app.signOut() }
+                .environment(home.images)
+                .environment(home.sync)
+                // Nothing on the screen is kept from one user to the next.
+                .id(ObjectIdentifier(home))
+        } else if let signIn = app.signIn {
+            SignInView(model: signIn)
+        }
+    }
+}
+
+private struct HomeView: View {
+    let home: Home
+    let signOut: () async -> Void
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = DebugScreens.tab
     @State private var returnToScanner = ReturnToScanner()
@@ -19,27 +36,35 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Scan", systemImage: "viewfinder", value: .scan) {
-                ScanView(scanner: app.scanner)
+                ScanView(scanner: home.scanner)
             }
             Tab("Portfolio", systemImage: "square.stack", value: .portfolio) {
-                PortfolioView(portfolio: app.portfolio, cardList: app.cardList) { tab = .scan }
+                PortfolioView(home: home, signOut: signOut) { tab = .scan }
             }
+            // The only thing the scanner says about it.
+            .badge(home.sync.signedOut ? Text(verbatim: "!") : nil)
         }
         .environment(\.returns, returns)
         // A camera screen is dark, whatever the rest of the app is.
         .preferredColorScheme(tab == .scan ? .dark : nil)
-        .onChange(of: tab, initial: true) { app.scanner.visible = tab == .scan }
+        .onChange(of: tab, initial: true) { home.scanner.visible = tab == .scan }
         .onChange(of: tab) { if tab != .scan { Task { await redrawTabBar() } } }
         .onChange(of: scenePhase, initial: true) {
-            app.scanner.phase = scenePhase
-            if scenePhase == .background { returnToScanner.enteredBackground(at: .now) }
-            if scenePhase == .active, returnToScanner.becameActive(at: .now) {
+            home.scanner.phase = scenePhase
+            if scenePhase == .background {
+                returnToScanner.enteredBackground(at: .now)
+                home.enteredBackground()
+            }
+            guard scenePhase == .active else { return }
+            home.becameActive()
+            if returnToScanner.becameActive(at: .now) {
                 tab = .scan
                 returns += 1
                 // Ready to scan, not waiting for an answer about an old card.
-                app.scanner.model.leaveChoices()
+                home.scanner.model.leaveChoices()
             }
         }
+        .task { await home.sync.watchConnection() }
     }
 
     /// The glass of the tab bar takes its shade from what is behind it, and can stay as dark as the scan screen made it

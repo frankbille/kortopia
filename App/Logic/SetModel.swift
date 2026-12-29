@@ -45,7 +45,7 @@ final class SetModel: Hashable {
     var loading: Bool { list.loading }
 
     /// A day in UTC.
-    var released: Date? { info?.releaseDate.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } }
+    var released: Date? { PriceText.day(info?.releaseDate) }
 
     private var entries: [PortfolioEntry] { portfolio.entries.filter { $0.card.setKey == id } }
 

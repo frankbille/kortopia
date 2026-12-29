@@ -2,14 +2,18 @@ import KortopiaKit
 import SwiftUI
 
 struct PortfolioView: View {
-    let portfolio: Portfolio
-    let cardList: CardList
+    let home: Home
+    let signOut: () async -> Void
     let scan: () -> Void
+    private var portfolio: Portfolio { home.portfolio }
 
     @AppStorage("portfolioSort") private var order = Portfolio.Order(.newest)
     @State private var search = ""
     @State private var open: PortfolioEntry?
     @State private var openSet: SetModel?
+    @State private var showAccount = DebugLaunch.screen == "account"
+    /// The account is opened to sign in again.
+    @State private var again: SignInModel?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.returns) private var returns
 
@@ -17,6 +21,11 @@ struct PortfolioView: View {
         NavigationStack {
             content
                 .navigationTitle("Portfolio")
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Account", systemImage: home.sync.signedOut ? "person.crop.circle.badge.exclamationmark" : "person.crop.circle") { showAccount = true }
+                    }
+                }
                 // Here and not on the grid: the set stays when its last card was the last of the portfolio.
                 .navigationDestination(item: $openSet) { SetView(portfolio: portfolio, model: $0) }
         }
@@ -31,14 +40,14 @@ struct PortfolioView: View {
                 openSet = setModel(id, name: portfolio.entries.first { $0.card.setKey == id }?.card.setName ?? id)
             }
         }
-        .task { await portfolio.refreshPrices() }
-        .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id, cardList: cardList) }
+        .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id, cardList: home.cardList) }
         .onChange(of: returns) { open = nil }
+        .sheet(isPresented: $showAccount, onDismiss: { again = nil }) { AccountView(home: home, signOut: signOut, again: again) }
         .saveFailedAlert(portfolio, active: open == nil && openSet == nil)
     }
 
     private func setModel(_ id: String, name: String) -> SetModel {
-        SetModel(id: id, name: name, portfolio: portfolio, list: cardList)
+        SetModel(id: id, name: name, portfolio: portfolio, list: home.cardList)
     }
 
     @ViewBuilder private var content: some View {
@@ -46,6 +55,29 @@ struct PortfolioView: View {
             ContentUnavailableView("Your portfolio can't be opened", systemImage: "exclamationmark.triangle",
                                    description: Text("\(reason(problem)) Nothing was deleted."))
         } else if portfolio.entries.isEmpty {
+            empty.safeAreaInset(edge: .top) { notice.padding(.horizontal, 16) }
+        } else {
+            grid
+        }
+    }
+
+    private var notice: some View {
+        SyncNotice(sync: home.sync) {
+            again = home.signInAgain()
+            showAccount = true
+        }
+    }
+
+    @ViewBuilder private var empty: some View {
+        if home.sync.isFirst {
+            // Not "no cards": they are on their way.
+            ContentUnavailableView {
+                if home.sync.running { ProgressView().controlSize(.large) } else { Image(systemName: "square.stack") }
+                if home.sync.running || home.sync.trouble == nil && !home.sync.signedOut { Text("Getting your cards…") } else { Text("Your cards haven't come yet") }
+            } description: {
+                Text("You can scan meanwhile.")
+            }
+        } else {
             ContentUnavailableView {
                 Label("No cards yet", systemImage: "square.stack")
             } description: {
@@ -56,8 +88,6 @@ struct PortfolioView: View {
                     .foregroundStyle(Color(.systemBackground))
                     .controlSize(.large)
             }
-        } else {
-            grid
         }
     }
 
@@ -73,6 +103,7 @@ struct PortfolioView: View {
         let groups = portfolio.groups(order, matching: search)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                notice
                 PortfolioSummary(portfolio: portfolio)
                 LazyVGrid(columns: CardCell.columns(typeSize), spacing: 20, pinnedViews: [.sectionHeaders]) {
                     ForEach(groups) { group in
@@ -98,7 +129,7 @@ struct PortfolioView: View {
             if groups.isEmpty { ContentUnavailableView.search(text: search) }
         }
         .searchable(text: $search, prompt: Text("Name, number or set"))
-        .refreshable { await portfolio.refreshPrices(olderThan: PriceBook.pullAge) }
+        .refreshable { await home.sync.sync() }
         .toolbar { SortMenu(order: $order) }
     }
 }
