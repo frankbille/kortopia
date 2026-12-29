@@ -63,7 +63,8 @@ struct FoundPanel: View {
 
     @ViewBuilder private var note: some View {
         if result.numberOnly {
-            NumberOnlyWarning().lineLimit(2).minimumScaleFactor(0.8)
+            Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
+                .font(.caption).foregroundStyle(.orange).lineLimit(2).minimumScaleFactor(0.8)
         } else {
             if let owned = result.ownership.text { Text(verbatim: owned).font(.footnote.weight(.semibold)) }
             if let both = PriceText.uncertain(result.prices?.prices.first { $0.version == result.version }) {
@@ -71,14 +72,6 @@ struct FoundPanel: View {
                     .font(.caption).foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
-    }
-}
-
-/// Next to a card that was recognised by its number only.
-struct NumberOnlyWarning: View {
-    var body: some View {
-        Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
-            .font(.caption).foregroundStyle(.orange)
     }
 }
 

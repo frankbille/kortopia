@@ -25,7 +25,10 @@ struct ScanPreview: View {
     var body: some View {
         CardPreview(portfolio: model.portfolio, card: SavedCard(card), version: $version, added: added) {
             VStack(spacing: 10) {
-                if numberOnly { NumberOnlyWarning() }
+                if numberOnly {
+                    Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
                 addButton
             }
         }
