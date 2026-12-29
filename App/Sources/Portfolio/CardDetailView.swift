@@ -13,6 +13,7 @@ struct CardDetailView: View {
     /// Fewer copies were asked for and they differ: which one goes?
     @State private var askWhich = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -160,7 +161,8 @@ struct CardDetailView: View {
             Button { showConditions = true } label: {
                 LabeledContent("Condition") {
                     HStack(spacing: 6) {
-                        Text(verbatim: CardCondition.summary(entry.copies)).multilineTextAlignment(.trailing)
+                        // With large text it is under the title.
+                        Text(verbatim: CardCondition.summary(entry.copies)).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                         Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             .accessibilityHidden(true)
                     }

@@ -30,7 +30,7 @@ struct ConditionMenu: View {
             } label: {
                 title.foregroundStyle(.primary)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .menuOrder(.fixed)

@@ -501,7 +501,7 @@
         }
       }
     },
-    "Damaged by something else than playing: torn, soaked or drawn on." : {
+    "Damaged by something other than play: torn, soaked or drawn on." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -626,7 +626,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ligner et nyt kort. En enkelt eller to bittesmå hvide pletter er okay, men ingen ridser."
+            "value" : "Ligner et nyt kort. En eller to bittesmå hvide pletter er okay, men ingen ridser."
           }
         }
       }
@@ -846,7 +846,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Perfekt, også helt tæt på. Det er meget få kort."
+            "value" : "Perfekt, også helt tæt på. Det er de færreste kort."
           }
         }
       }

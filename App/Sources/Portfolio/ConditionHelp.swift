@@ -41,7 +41,7 @@ struct ConditionHelp: View {
         case .good: "Clearly used without a sleeve: white edges, scratches or dirt, but no creases."
         case .lightPlayed: "Very worn all over, after a long time without a sleeve."
         case .played: "As worn as a card gets from being played with."
-        case .poor: "Damaged by something else than playing: torn, soaked or drawn on."
+        case .poor: "Damaged by something other than play: torn, soaked or drawn on."
         }
     }
 }
