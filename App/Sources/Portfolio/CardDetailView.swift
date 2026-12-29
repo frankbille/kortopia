@@ -10,6 +10,8 @@ struct CardDetailView: View {
     @State private var confirmRemove = false
     @State private var showConditions = false
     @State private var conditionHelp = false
+    /// The explanation of the calculated price, with text too large for a popover.
+    @State private var priceHelp = false
     /// Fewer copies were asked for and they differ: which one goes?
     @State private var askWhich = false
     @Environment(\.dismiss) private var dismiss
@@ -54,6 +56,7 @@ struct CardDetailView: View {
         .presentationSizing(.page)
         .saveFailedAlert(portfolio, active: openSet == nil)
         .sheet(isPresented: $conditionHelp) { ConditionHelp() }
+        .sheet(isPresented: $priceHelp) { PriceByConditionHelpSheet() }
         .onAppear {
             // Set here and not from the start, so that the push happens.
             if DebugLaunch.screen == "conditions" { showConditions = true }
@@ -118,6 +121,7 @@ struct CardDetailView: View {
                 }
                 condition(entry)
             }
+            PriceByCondition(portfolio: portfolio, entry: entry) { priceHelp = true }
             Section {
                 ForEach(prices?.prices ?? [], id: \.version) { price in
                     LabeledContent {

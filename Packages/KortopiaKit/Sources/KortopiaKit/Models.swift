@@ -72,6 +72,9 @@ public struct VersionPrice: Codable, Hashable, Sendable {
     /// The trend, else the lowest offer.
     public var value: Double? { eur ?? eurLow }
 
+    /// `value` in whole cents, to add up without fractions that euro in a `Double` have.
+    public var cents: Int? { value.map { Int(($0 * 100).rounded()) } }
+
     public init(version: String, eur: Double? = nil, eurLow: Double? = nil) {
         self.version = version
         self.eur = eur
@@ -91,6 +94,26 @@ public struct CardPrices: Hashable, Sendable {
         self.prices = prices
     }
 
-    /// The value of one copy in euro.
-    public func value(for version: String) -> Double? { prices.first { $0.version == version }?.value }
+    public func price(for version: String) -> VersionPrice? { prices.first { $0.version == version } }
+
+    /// The price of one copy in euro, whatever its condition.
+    public func value(for version: String) -> Double? { price(for: version)?.value }
+}
+
+/// How much of the usual price a copy is worth in each condition, as the server has it. The rule is the server's too, so that the two agree to the cent.
+public struct ConditionShares: Hashable, Sendable {
+    /// In whole percent, by the condition's code. A code that isn't here has no share.
+    public var percent: [String: Int]
+
+    public init(_ percent: [String: Int] = [:]) { self.percent = percent }
+
+    /// The share of this price that a copy in this condition is worth. Nil: the price as it is. A price with only the lowest offer is what the
+    /// cheapest copy costs already.
+    public func share(of price: VersionPrice, condition: String) -> Int? { price.eur == nil ? nil : percent[condition] }
+
+    /// What one copy in this condition is worth, in whole cents, rounded up. Nil: there is no price.
+    public func cents(of price: VersionPrice, condition: String) -> Int? {
+        guard let cents = price.cents else { return nil }
+        return share(of: price, condition: condition).map { (cents * $0 + 99) / 100 } ?? cents
+    }
 }

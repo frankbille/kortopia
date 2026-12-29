@@ -22,7 +22,7 @@ struct ConditionHelp: View {
                         .accessibilityElement(children: .combine)
                     }
                 } footer: {
-                    Text("These are the steps Cardmarket uses. Prices in the app are the same whatever the condition.")
+                    Text("These are the steps Cardmarket uses.")
                 }
             }
             .navigationTitle("Condition")

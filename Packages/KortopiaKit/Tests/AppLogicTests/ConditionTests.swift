@@ -63,6 +63,7 @@ struct PortfolioConditions {
         owned.setCondition("near-mint", of: [entry.copies[2]], in: entry)
     }
 
+    /// Without shares from a server, nothing follows the condition.
     @Test func aConditionChangesNothingThatIsCounted() throws {
         let owned = portfolio(catalog: try catalog(prices: ["en/sv01-001": [euro(3)]]))
         for _ in 0..<3 { owned.add(card(), version: "normal") }
@@ -135,9 +136,9 @@ struct PortfolioConditions {
         let owned = portfolio(catalog: try catalog(prices: ["en/sv01-001": [euro(2)]]))
         for _ in 0..<2 { owned.add(card(), version: "normal") }
         let set = SetModel(id: "en/sv01", name: "Scarlet & Violet", portfolio: owned, list: CardList(catalog: .inMemory()))
-        let totals = set.totals, value = set.value(set.items(.owned, .init(.number))[0])
+        let totals = set.totals, worth = set.worth(set.items(.owned, .init(.number))[0])
         owned.setCondition("played", of: [owned.entries[0].copies[0]], in: owned.entries[0])
         let item = set.items(.owned, .init(.number))[0]
-        #expect(set.totals == totals && set.value(item) == value && item.quantity == 2 && set.ownedCount == 1)
+        #expect(set.totals == totals && set.worth(item) == worth && item.quantity == 2 && set.ownedCount == 1)
     }
 }

@@ -17,6 +17,26 @@ final class Portfolio {
         var version: String
     }
 
+    /// What one or more copies are worth.
+    struct Worth: Equatable {
+        var cents: Int
+        /// Not the price as it is: at least one copy is worth another amount, because of its condition.
+        var calculated: Bool
+        var euro: Double { Double(cents) / 100 }
+    }
+
+    /// The copies of an entry that are in one condition.
+    struct WorthPart: Equatable {
+        let code: String
+        let count: Int
+        /// The price of one copy as it is, and what one in this condition is worth, in cents.
+        let price: Int, each: Int
+        /// The share of the price, in percent. Nil: they are worth the price as it is.
+        let share: Int?
+        var cents: Int { each * count }
+        var worth: Worth { Worth(cents: cents, calculated: share != nil) }
+    }
+
     struct Totals: Equatable {
         var value = 0.0
         var cards = 0
@@ -25,6 +45,8 @@ final class Portfolio {
     }
 
     private(set) var entries: [PortfolioEntry] = []
+    /// What a copy in each condition is worth of the usual price.
+    private(set) var shares = ConditionShares()
     /// The copies added by scanning since the app was opened that are still in the portfolio, oldest first. Only in memory.
     private(set) var additions: [Addition] = []
     /// Why there is no portfolio. The file is left as it is.
@@ -48,6 +70,7 @@ final class Portfolio {
         do {
             let opened = try open()
             entries = try opened.entries()
+            shares = try opened.shares()
             complete = try opened.isComplete()
             database = opened
         } catch PortfolioError.newerVersion {
@@ -150,12 +173,14 @@ final class Portfolio {
         guard let database else { return }
         while true {
             let before = changes
-            guard let read = try? await Task.detached(priority: .utility, operation: { (try await database.currentEntries(), try database.isComplete()) }).value
-            else { return }
+            guard let read = try? await Task.detached(priority: .utility, operation: {
+                (try await database.currentEntries(), try database.isComplete(), try database.shares())
+            }).value else { return }
             // Something was changed here while it was read: then this isn't what is saved.
             guard before == changes else { continue }
             if read.0 != entries { show(read.0) }
             if read.1 != complete { complete = read.1 }
+            if read.2 != shares { shares = read.2 }
             return await prices.prepare(entries.map(\.card.id))
         }
     }
@@ -208,18 +233,45 @@ final class Portfolio {
         }
     }
 
-    /// Value in euro of all copies of an entry, nil without a price.
-    func value(of entry: PortfolioEntry) -> Double? {
-        prices[entry.card.id]?.value(for: entry.version).map { $0 * Double(entry.quantity) }
+    /// What all copies of an entry are worth, each in its own condition. Nil without a price.
+    func worth(of entry: PortfolioEntry) -> Worth? {
+        guard let price = prices[entry.card.id]?.price(for: entry.version), let full = price.cents else { return nil }
+        let shares = shares
+        var worth = Worth(cents: 0, calculated: false)
+        for copy in entry.copies {
+            // Most have no condition, and nothing is looked up for them.
+            let cents = copy.condition.isEmpty ? full : shares.cents(of: price, condition: copy.condition) ?? full
+            worth.cents += cents
+            if cents != full { worth.calculated = true }
+        }
+        return worth
     }
+
+    /// What `worth(of:)` is made of, one part for each condition. Empty when it is the price as it is: there is nothing to show then.
+    func parts(of entry: PortfolioEntry) -> [WorthPart] {
+        guard worth(of: entry)?.calculated == true, let price = prices[entry.card.id]?.price(for: entry.version), let full = price.cents
+        else { return [] }
+        let shares = shares
+        return CardCondition.counts(entry.copies).map {
+            let each = shares.cents(of: price, condition: $0.code) ?? full
+            return WorthPart(code: $0.code, count: $0.count, price: full, each: each,
+                             share: each == full ? nil : shares.share(of: price, condition: $0.code))
+        }
+    }
+
+    /// `worth(of:)` in euro, to sort by.
+    func value(of entry: PortfolioEntry) -> Double? { worth(of: entry)?.euro }
 
     var totals: Totals { totals(of: entries) }
 
     func totals(of entries: [PortfolioEntry]) -> Totals {
-        entries.reduce(into: Totals()) { totals, entry in
+        var totals = Totals(), cents = 0
+        for entry in entries {
             totals.cards += entry.quantity
-            if let value = value(of: entry) { totals.value += value } else { totals.unpriced += entry.quantity }
+            if let worth = worth(of: entry) { cents += worth.cents } else { totals.unpriced += entry.quantity }
         }
+        totals.value = Double(cents) / 100
+        return totals
     }
 
     /// A card the scanner found, with the names, number and versions that the server has.

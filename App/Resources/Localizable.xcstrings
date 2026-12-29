@@ -1,12 +1,42 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ each" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pr. stk."
+          }
+        }
+      }
+    },
     "%@ Nothing was deleted." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Intet er blevet slettet."
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ af %@"
+          }
+        }
+      }
+    },
+    "%@ of %@ each" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ af %@ pr. stk."
           }
         }
       }
@@ -271,6 +301,16 @@
         }
       }
     },
+    "about %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cirka %@"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "da" : {
@@ -427,6 +467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kortbilleder"
+          }
+        }
+      }
+    },
+    "Cardmarket has one price for the card, whatever its condition. Worn cards usually sell for less, so for each condition the app takes a part of that price. It is only a guide: the real price can be a good deal higher or lower, especially for old cards." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cardmarket har én pris for kortet, uanset dets stand. Slidte kort sælges som regel for mindre, så for hver stand regner appen med en del af prisen. Det er kun et skøn: Den rigtige pris kan være en del højere eller lavere, især for gamle kort."
           }
         }
       }
@@ -647,6 +697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Højeste først"
+          }
+        }
+      }
+    },
+    "How the price is worked out" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sådan er prisen regnet ud"
           }
         }
       }
@@ -1037,6 +1097,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Porteføljen kan ikke åbnes"
+          }
+        }
+      }
+    },
+    "Price by condition" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris efter stand"
           }
         }
       }
@@ -1481,12 +1551,12 @@
         }
       }
     },
-    "These are the steps Cardmarket uses. Prices in the app are the same whatever the condition." : {
+    "These are the steps Cardmarket uses." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det er de trin, Cardmarket bruger. Priserne i appen er de samme uanset kortets stand."
+            "value" : "Det er de trin, Cardmarket bruger."
           }
         }
       }
