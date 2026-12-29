@@ -9,7 +9,7 @@ struct FoundPanel: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                CardImageView(result.card).frame(width: 93)
+                picture
                 VStack(alignment: .leading, spacing: 2) {
                     title
                     Text(verbatim: "\(result.card.setName) · \(result.card.displayNumber)")
@@ -24,6 +24,27 @@ struct FoundPanel: View {
                         add: { model.add() }, undo: { model.undo() })
         }
         .padding(14)
+    }
+
+    /// Opens the larger view.
+    private var picture: some View {
+        Button { model.previewFound() } label: {
+            CardImageView(result.card).frame(width: 93)
+                .overlay(alignment: .bottomTrailing) {
+                    // Readable on any artwork.
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.65), in: .circle)
+                        .overlay(Circle().strokeBorder(.white.opacity(0.35)))
+                        .padding(4)
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: result.card.name))
+        .accessibilityHint(Text("Shows a larger picture"))
     }
 
     private var title: some View {
@@ -42,8 +63,7 @@ struct FoundPanel: View {
 
     @ViewBuilder private var note: some View {
         if result.numberOnly {
-            Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption).foregroundStyle(.orange).lineLimit(2).minimumScaleFactor(0.8)
+            NumberOnlyWarning().lineLimit(2).minimumScaleFactor(0.8)
         } else {
             if let owned = result.ownership.text { Text(verbatim: owned).font(.footnote.weight(.semibold)) }
             if let both = PriceText.uncertain(result.prices?.prices.first { $0.version == result.version }) {
@@ -51,6 +71,14 @@ struct FoundPanel: View {
                     .font(.caption).foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
+    }
+}
+
+/// Next to a card that was recognised by its number only.
+struct NumberOnlyWarning: View {
+    var body: some View {
+        Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
+            .font(.caption).foregroundStyle(.orange)
     }
 }
 

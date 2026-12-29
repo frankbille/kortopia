@@ -6,6 +6,8 @@ struct CardPreview<Footer: View>: View {
     let portfolio: Portfolio
     let card: SavedCard
     @Binding var version: String
+    /// The versions that have copies added from the scan it is opened from.
+    var added: Set<String> = []
     @ViewBuilder let footer: Footer
     @ScaledMetric(relativeTo: .body) private var chipHeight = 46.0
     @Environment(\.dismiss) private var dismiss
@@ -77,7 +79,7 @@ struct CardPreview<Footer: View>: View {
             if let both = PriceText.uncertain(prices?.prices.first { $0.version == version }) {
                 Text("Uncertain price: \(both.cardmarket) or \(both.tcgplayer)").font(.caption).foregroundStyle(.orange)
             }
-            VersionChips(versions: card.versions, version: version, prices: prices, height: chipHeight) { version = $0 }
+            VersionChips(versions: card.versions, version: version, prices: prices, height: chipHeight, added: added) { version = $0 }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)

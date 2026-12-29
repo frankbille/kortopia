@@ -250,6 +250,10 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - **The X in the corner of the panel** (`KeepScanningButton`) discards a found card and leaves the choices, in the same place. The recogniser isn't
   told: it reports a card once until it is gone, so the one just discarded doesn't come back while it stays in view. The
   panel says "Point the camera at a card" meanwhile, not "Looking…".
+- **The larger view** (`ScanPreview`) is the same for a choice and for a found card, whose picture on the panel opens it. For a found card it is only a
+  closer look: it shares the version with the panel, adds to the same scan, and closing it changes nothing else.
+  - The card in it never changes. A card found by the last frame before the scanner stopped isn't shown: `ScanModel.receive` refuses it, and the
+    pipeline takes that frame back (`takeBack`), so that the card is reported when it is still there after the view has closed.
 - **Choices stay** until the user adds one from its preview or leaves them; nothing the camera sees changes them. The pipeline pauses
   itself meanwhile, because a card recognised then would count as reported and never be reported again. Looking at a card in the preview
   chooses nothing: the recogniser, the log and the recent scans only hear of it when it is added. The choices are also left when the app
@@ -322,18 +326,18 @@ GitHub starts the app.
 ## Launch arguments
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no network.
-- DEBUG: `-screen scan|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+- DEBUG: `-screen scan|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
   `portfolio-empty|database-error`. Without `-preview` it uses the real data.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
-- DEBUG: `-card <id>` picks the sample card that `-screen scan` and `-screen card` show: `base1-4` has editions, `sm12-66` an
+- DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions, `sm12-66` an
   uncertain price. Without it, Eevee. With `-screen choose-preview` it is the card whose preview is open, added to the choices if it
   isn't among them; without it, the first choice.
 - DEBUG: `-frames <file or folder>` scans JPEG frames from the Mac instead of the camera, 4 seconds each. **Not in the simulator**,
   see below; it is for a device or a Mac that can run Vision.
 - DEBUG: `-screen recent -add YES` shows scanned cards with and without copies added, also of two versions.
-- DEBUG: `-add YES` adds every found card, and the one in the preview of `-screen choose-preview`. `-screen scan -add YES`, then
-  `-screen portfolio`, shows that adding is saved.
+- DEBUG: `-add YES` adds every found card, and the one in the preview of `-screen choose-preview`. With `-screen found-preview` that is before
+  the larger view opens. `-screen scan -add YES`, then `-screen portfolio`, shows that adding is saved.
 
 ## Pitfalls
 

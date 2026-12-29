@@ -212,6 +212,201 @@ struct ScanChoosing {
     }
 }
 
+/// The larger view of a card that was found.
+struct ScanCloserLook {
+    /// What the recogniser was told.
+    private final class Answers { var all: [Card?] = [] }
+
+    private let owned = portfolio()
+    private let log = ScanLog(directory: .temporaryDirectory.appending(path: UUID().uuidString))
+    private let answers = Answers()
+    private let model: ScanModel
+
+    init() {
+        model = ScanModel(portfolio: owned, log: log, answered: { [answers] in answers.all.append($0) }, now: stepping())
+        model.receive(accept(pineco))
+    }
+
+    @Test func closingChangesNothing() {
+        model.add()
+        let before = model.state
+        model.previewFound()
+        #expect(model.previewed == pineco)
+        #expect(model.state == before)
+        model.closePreview()
+        #expect(model.previewed == nil)
+        #expect(model.state == before)
+        #expect(model.recent.count == 1)
+        #expect(owned.owned(pineco.id) == ["normal": 1])
+        #expect(model.foundCount == 1)
+        #expect(model.chosenCount == 0)
+        #expect(answers.all.isEmpty)
+    }
+
+    @Test func onlyAFoundCard() {
+        model.discard()
+        model.previewFound()
+        #expect(model.previewed == nil)
+        model.receive(another)
+        model.previewFound()
+        #expect(model.previewed == nil)
+        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
+        model.previewFound()
+        #expect(model.previewed == nil)
+    }
+
+    @Test func addingShowsTheResultAsAdded() {
+        let scan = model.result?.scan
+        model.previewFound()
+        #expect(model.addPreviewed(version: "normal"))
+        #expect(model.previewed == nil)
+        #expect(model.result?.scan == scan)
+        #expect(model.result?.addedCount == 1)
+        #expect(model.chosenCount == 1)
+        #expect(model.foundCount == 1)
+        #expect(model.recent.map(\.card) == [pineco])
+        // It was found, not chosen among several.
+        #expect(answers.all.isEmpty)
+        log.flush()
+        #expect(!FileManager.default.fileExists(atPath: log.directory.path))
+        #expect(model.undo())
+        #expect(owned.entries.isEmpty)
+        #expect(model.result?.addedCount == 0)
+    }
+
+    @Test func copiesFromBothPlacesAreCountedTogether() {
+        model.add()
+        model.previewFound()
+        model.addPreviewed(version: "normal")
+        model.add()
+        model.previewFound()
+        model.addPreviewed(version: "normal")
+        #expect(model.result?.addedCount == 4)
+        #expect(model.result?.ownership == Ownership.none)
+        #expect(model.recent.map { model.lines($0) } == [[ScanModel.Line(version: "normal", added: 4)]])
+        for left in [3, 2, 1, 0] {
+            #expect(model.undo())
+            #expect(model.result?.addedCount == left)
+        }
+        #expect(!model.undo())
+        #expect(owned.entries.isEmpty)
+    }
+
+    @Test func undoLeavesTheCopiesFromBefore() {
+        owned.add(pineco, version: "normal")
+        model.previewFound()
+        model.addPreviewed(version: "normal")
+        #expect(model.result?.ownership == .total(2))
+        model.undo()
+        #expect(!model.undo())
+        #expect(model.result?.ownership == .owned(1))
+        #expect(owned.owned(pineco.id) == ["normal": 1])
+    }
+
+    @Test func theVersionIsTheSameInBothPlaces() {
+        model.select(version: "reverse")
+        model.previewFound()
+        #expect(model.result?.version == "reverse")
+        model.select(version: "normal")
+        model.closePreview()
+        #expect(model.result?.version == "normal")
+        #expect(model.recent.first?.version == "normal")
+        #expect(model.result?.added == [:])
+    }
+
+    @Test func addingAnotherVersion() {
+        model.add()
+        model.previewFound()
+        model.select(version: "reverse")
+        #expect(model.addPreviewed(version: "reverse"))
+        #expect(model.result?.version == "reverse")
+        #expect(model.result?.added == ["normal": 1, "reverse": 1])
+        #expect(owned.owned(pineco.id) == ["normal": 1, "reverse": 1])
+        model.undo()
+        #expect(owned.owned(pineco.id) == ["normal": 1])
+        #expect(model.result?.version == "reverse")
+    }
+
+    @Test func aDoubleTapSavesOneCopy() {
+        let time = Date(timeIntervalSince1970: 0)
+        let model = ScanModel(portfolio: owned, now: { time })
+        model.receive(accept(pineco))
+        model.previewFound()
+        #expect(model.addPreviewed(version: "normal"))
+        // The second tap lands in the view on its way out, or on the panel.
+        #expect(!model.addPreviewed(version: "normal"))
+        #expect(!model.add())
+        #expect(!model.undo())
+        #expect(owned.owned(pineco.id) == ["normal": 1])
+    }
+
+    @Test func aFailedSaveKeepsTheView() {
+        let owned = Portfolio(source: NoPrices()) { throw PortfolioError.damaged }
+        let model = ScanModel(portfolio: owned)
+        model.receive(accept(pineco))
+        model.previewFound()
+        let before = model.state
+        #expect(!model.addPreviewed(version: "reverse"))
+        #expect(owned.saveFailed)
+        #expect(model.previewed == pineco)
+        #expect(model.state == before)
+        #expect(model.chosenCount == 0)
+        model.closePreview()
+        #expect(model.result?.addedCount == 0)
+    }
+
+    @Test func nothingTheCameraSeesReplacesTheCard() {
+        // One more would have taken the result away.
+        model.receive(another)
+        model.previewFound()
+        let before = model.state
+        model.receive(another, times: 5)
+        model.receive(nothing, times: 30)
+        model.receive(ScanUpdate(failure: "no graphics"))
+        // Refused, so that it is reported again.
+        #expect(!model.receive(accept(eevee)))
+        #expect(!model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true)))
+        #expect(model.previewed == pineco)
+        #expect(model.state == before)
+        #expect(model.foundCount == 1)
+        #expect(model.recent.map(\.card) == [pineco])
+        model.closePreview()
+        model.receive(another)
+        #expect(model.state == before)
+    }
+
+    @Test func scanningGoesOnAfterwards() {
+        model.previewFound()
+        model.closePreview()
+        #expect(model.receive(accept(eevee)))
+        #expect(model.result?.card == eevee)
+        model.previewFound()
+        model.addPreviewed(version: "normal")
+        #expect(model.receive(another))
+        model.receive(another)
+        #expect(model.state == .looking)
+        #expect(owned.owned(eevee.id) == ["normal": 1])
+        #expect(owned.owned(pineco.id) == [:])
+    }
+
+    @Test func aCardRemovedFromTheListComesBackWhenItIsAdded() {
+        model.removeAll()
+        model.previewFound()
+        #expect(model.recent.isEmpty)
+        model.addPreviewed(version: "reverse")
+        #expect(model.recent.map(\.version) == ["reverse"])
+        #expect(model.result?.addedCount == 1)
+    }
+
+    /// The choices keep the last result in mind, but what is done with them is not about it.
+    @Test func aVersionOfAChoiceIsNotThatOfTheCardBefore() {
+        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
+        model.preview(eevee)
+        model.select(version: "reverse")
+        #expect(model.recent.map(\.version) == ["normal"])
+    }
+}
+
 struct ScanDiscarding {
     /// What the recogniser was told.
     private final class Answers { var all: [Card?] = [] }

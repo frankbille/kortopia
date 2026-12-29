@@ -62,6 +62,10 @@ enum DebugScreens {
             guard let shown = wanted ?? offered.first else { break }
             model.preview(shown)
             if DebugLaunch.add { model.addPreviewed(version: shown.versions.first ?? "") }
+        case "found-preview":
+            found(DebugLaunch.card ?? "Eevee")
+            if DebugLaunch.add { model.add() }
+            model.previewFound()
         case "choose-many":
             var seen = Set<String>()
             model.receive(ScanUpdate(event: .choose(Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))), present: true))

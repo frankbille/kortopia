@@ -3,10 +3,11 @@ import Foundation
 /// Launch arguments: `-preview` shows built-in sample data, and in DEBUG builds `-screen <name>` reaches a screen without tapping,
 /// `-card <id>` (such as base1-4) picks the sample card that `scan`, `card` and `choose-preview` show, `-frames <file or folder>` scans
 /// JPEG frames from the Mac instead of the camera, and `-add YES` adds every card that is found, and the one in `choose-preview`.
+/// `found-preview` is the larger view of the card that `scan` shows, with `-add YES` after adding it once.
 /// `set` opens a set of the portfolio, `-set <id after the language>` (without it sv03.5); `set-card` also the preview of a card
 /// that is missing from it, `-card <id>` (without it sv03.5-151); `set-unknown` the set as if the card list didn't have it.
-/// Screens: scan, choose, choose-preview, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card, set-unknown,
-/// card, portfolio-empty, database-error.
+/// Screens: scan, found-preview, choose, choose-preview, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
+/// set-unknown, card, portfolio-empty, database-error.
 enum DebugLaunch {
     static let preview = ProcessInfo.processInfo.arguments.contains("-preview")
     static let screen = value("screen")
