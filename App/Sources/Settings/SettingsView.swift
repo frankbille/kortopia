@@ -16,11 +16,9 @@ struct SettingsView: View {
         let sync = home.sync, unsent = home.portfolio.unsent, settings = home.settings
         NavigationStack {
             List {
-                Section("Account") {
+                Section {
                     LabeledContent("User", value: home.account.user.username)
                     LabeledContent("Server", value: home.account.server.name)
-                }
-                Section {
                     LabeledContent("Last updated") {
                         if sync.running {
                             ProgressView()
@@ -33,6 +31,8 @@ struct SettingsView: View {
                     if let unsent, unsent > 0 {
                         LabeledContent("Waiting to be sent") { Text("\(unsent) cards") }
                     }
+                } header: {
+                    Text("Account")
                 } footer: {
                     if sync.signedOut {
                         Text("You have been signed out. Your changes are kept here until you sign in again.")
