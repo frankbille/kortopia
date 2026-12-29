@@ -41,6 +41,8 @@ targets:
         UIApplicationSceneManifest: {UIApplicationSupportsMultipleScenes: false}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # The settings screen sends people to iOS for the language, which otherwise only shows it on a phone with several languages.
+        UIPrefersShowingLanguageSettings: true
         NSCameraUsageDescription: Kortopia uses the camera to recognise your cards. Pictures stay on this device.
     settings:
       base:

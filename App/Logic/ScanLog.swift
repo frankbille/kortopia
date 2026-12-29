@@ -1,6 +1,7 @@
 import CardScanner
 import CoreImage
 import Foundation
+import KortopiaKit
 
 /// Frames and what was made of them, in the format `cardtool photos` reads: material for improving the scanner.
 nonisolated final class ScanLog: Sendable {
@@ -27,6 +28,16 @@ nonisolated final class ScanLog: Sendable {
     }
 
     static func stamp() -> String { String(Int(Date().timeIntervalSince1970 * 1000)) }
+
+    /// How many frames are saved there, and what all of it takes. It only reads: the scans can't be made again.
+    static func size(of directory: URL) async throws -> FolderSize {
+        let bytes = try await FolderSize.of([directory]).bytes
+        let frames = await Task.detached(priority: .utility) {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.appending(path: "frames").path)) ?? []
+            return names.count { $0.hasSuffix(".jpg") }
+        }.value
+        return FolderSize(files: frames, bytes: bytes)
+    }
 
     func scan(_ card: Card, how: ScanTracker.Match, ms: Double, frames: Int, similarity: Float, margin: Float,
               stamp: String, frame: CIImage) {

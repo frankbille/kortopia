@@ -7,7 +7,7 @@ import SwiftUI
 @Observable
 final class CardImages {
     @ObservationIgnored private let catalog: Catalog
-    @ObservationIgnored private let store: CardImageStore
+    @ObservationIgnored let store: CardImageStore
     @ObservationIgnored private let cache = NSCache<NSString, UIImage>()
     /// Rises when a picture that couldn't be shown may be there now.
     private(set) var tries = 0
@@ -19,6 +19,9 @@ final class CardImages {
         cache.removeAllObjects()
         tries += 1
     }
+
+    /// The pictures on the phone have been deleted. What is on the screen stays, and isn't fetched again at once.
+    func forget() { cache.removeAllObjects() }
 
     /// The server can be reached again.
     func retry() { tries += 1 }

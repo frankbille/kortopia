@@ -1,0 +1,170 @@
+import KortopiaKit
+import SwiftUI
+
+/// Who is signed in, whether everything has been sent and the way out, and what there is to know about the app and its data on the phone.
+struct SettingsView: View {
+    @Bindable var home: Home
+    let signOut: () async -> Void
+    @State private var askSignOut = false
+    @State private var leaving = false
+    @State private var askDelete = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.returns) private var returns
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let sync = home.sync, unsent = home.portfolio.unsent, settings = home.settings
+        NavigationStack {
+            List {
+                Section {
+                    LabeledContent("User", value: home.account.user.username)
+                    LabeledContent("Server", value: home.account.server.name)
+                    LabeledContent("Last updated") {
+                        if sync.running {
+                            ProgressView()
+                        } else if let updated = sync.updated {
+                            Text(verbatim: updated.formatted(.relative(presentation: .named)))
+                        } else {
+                            Text("Never")
+                        }
+                    }
+                    if let unsent, unsent > 0 {
+                        LabeledContent("Waiting to be sent") { Text("\(unsent) cards") }
+                    }
+                } header: {
+                    Text("Account")
+                } footer: {
+                    if sync.signedOut {
+                        Text("You have been signed out. Your changes are kept here until you sign in again.")
+                    } else if let trouble = sync.trouble {
+                        Text(verbatim: trouble.text)
+                    }
+                }
+                Section {
+                    if sync.signedOut { Button("Sign in again") { home.signInAgain() } }
+                    Button("Sign out", role: .destructive) { askSignOut = true }
+                        .foregroundStyle(.red)
+                }
+                .disabled(leaving)
+                // The currency goes here too, when it can be chosen.
+                Section { language }
+                pictures(settings)
+                scans(settings)
+                about(settings)
+                sources
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
+            }
+            .navigationDestination(item: $home.again) { SignInView(model: $0) }
+            .alert("Sign out?", isPresented: $askSignOut) {
+                Button("Sign out", role: .destructive) {
+                    leaving = true
+                    Task { await signOut() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                switch sync.loss {
+                case .nothing: Text("Your cards are removed from this device. They are still on the server.")
+                case .cards(let count): Text("Changes to \(count) cards haven't been sent to the server. They are lost if you sign out now.")
+                case .unknown: Text("Your cards are removed from this device, and the server can't be asked right now whether it has them all.")
+                }
+            }
+            .alert("Delete the card pictures?", isPresented: $askDelete) {
+                Button("Delete", role: .destructive) { Task { await settings.deletePictures() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("They are downloaded again when they are needed. Until then, cards show their name and number.")
+            }
+        }
+        // Whether everything is on the server, before somebody signs out.
+        .task { if home.again == nil { await sync.sync() } }
+        .task { await settings.load() }
+        .onChange(of: home.again?.finished) { if home.again?.finished == true { dismiss() } }
+        // Not in the middle of signing in, which can take the user to another app for a code.
+        .onChange(of: returns) { if home.again == nil { dismiss() } }
+    }
+
+    /// iOS has the setting, on the app's own page in Settings.
+    private var language: some View {
+        let code = Bundle.main.preferredLocalizations.first ?? "en", locale = Locale(identifier: code)
+        let name = locale.localizedString(forIdentifier: code) ?? code, shown = name.prefix(1).uppercased(with: locale) + name.dropFirst()
+        return Button {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        } label: {
+            LabeledContent {
+                HStack(spacing: 6) {
+                    Text(verbatim: shown)
+                    Image(systemName: "arrow.up.forward").font(.footnote).accessibilityHidden(true)
+                }
+                // Not the button's own colour.
+                .foregroundStyle(Color.secondary)
+            } label: {
+                Text("Language").foregroundStyle(Color.primary)
+            }
+        }
+        .accessibilityLabel("Language")
+        .accessibilityValue(Text(verbatim: shown))
+        .accessibilityHint("Opens the Settings app")
+    }
+
+    private func pictures(_ settings: SettingsModel) -> some View {
+        Section {
+            LabeledContent("Card pictures") {
+                if settings.deleting {
+                    ProgressView().accessibilityLabel("Deleting")
+                } else if let size = settings.pictures {
+                    if size.bytes == 0 { Text("None") } else { Text(verbatim: size.bytes.formatted(.byteCount(style: .file))) }
+                } else {
+                    ProgressView().accessibilityLabel("Counting")
+                }
+            }
+            let none = settings.pictures?.files == 0 || settings.deleting
+            Button("Delete card pictures", role: .destructive) { askDelete = true }
+                .foregroundStyle(none ? Color(.tertiaryLabel) : .red)
+                .disabled(none)
+        }
+    }
+
+    private func scans(_ settings: SettingsModel) -> some View {
+        Section {
+            LabeledContent("Saved scans") {
+                if let size = settings.scans {
+                    if size.files == 0 { Text("None") } else { Text(verbatim: "\(size.files.formatted()) (\(size.bytes.formatted(.byteCount(style: .file))))") }
+                } else {
+                    ProgressView().accessibilityLabel("Counting")
+                }
+            }
+        } footer: {
+            Text("Pictures of the latest scans, for making the scanner better. They never leave this device by themselves.")
+        }
+    }
+
+    private func about(_ settings: SettingsModel) -> some View {
+        Section("About") {
+            LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+            if let known = settings.known {
+                LabeledContent("Cards in the scanner", value: known.cards.formatted())
+                LabeledContent("Newest set") { Text(verbatim: known.newestSet) }
+            }
+        }
+    }
+
+    private var sources: some View {
+        Section {
+            source("Card data", "TCGdex")
+            source("Pictures", "TCGdex, CardCorpus, pokemontcg.io")
+            source("Prices", "Cardmarket")
+        } header: {
+            Text("Sources")
+        } footer: {
+            Text("Kortopia is not made or approved by Nintendo or The Pokémon Company.")
+        }
+    }
+
+    private func source(_ what: LocalizedStringKey, _ names: String) -> some View {
+        LabeledContent(what) { Text(verbatim: names) }
+    }
+}

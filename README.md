@@ -14,8 +14,8 @@ Available in English and Danish. It recognises English cards from 1999 until now
    Prices, card pictures and your portfolio come from there.
 
 With a free Apple developer account the app stops opening after 7 days; press Run again to renew it. Your portfolio is kept.
-The portfolio is on the server, with a copy on the device. If you delete the app, only changes that haven't been sent yet are lost. The account
-screen in the app shows if there are any.
+The portfolio is on the server, with a copy on the device. If you delete the app, only changes that haven't been sent yet are lost. The settings
+in the app show if there are any.
 
 ## New cards
 

@@ -11,7 +11,7 @@ struct PortfolioView: View {
     @State private var search = ""
     @State private var open: PortfolioEntry?
     @State private var openSet: SetModel?
-    @State private var showAccount = DebugLaunch.screen == "account"
+    @State private var showSettings = DebugLaunch.screen == "settings"
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.returns) private var returns
 
@@ -21,7 +21,9 @@ struct PortfolioView: View {
                 .navigationTitle("Portfolio")
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Account", systemImage: home.sync.signedOut ? "person.crop.circle.badge.exclamationmark" : "person.crop.circle") { showAccount = true }
+                        Button("Settings", systemImage: "gearshape") { showSettings = true }
+                            .badge(home.sync.signedOut ? Text(verbatim: "!") : nil)
+                            .accessibilityValue(home.sync.signedOut ? Text("Signed out") : Text(verbatim: ""))
                     }
                 }
                 // Here and not on the grid: the set stays when its last card was the last of the portfolio.
@@ -41,7 +43,7 @@ struct PortfolioView: View {
         }
         .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id, cardList: home.cardList) }
         .onChange(of: returns) { open = nil }
-        .sheet(isPresented: $showAccount, onDismiss: { home.again = nil }) { AccountView(home: home, signOut: signOut) }
+        .sheet(isPresented: $showSettings, onDismiss: { home.again = nil }) { SettingsView(home: home, signOut: signOut) }
         .saveFailedAlert(portfolio, active: open == nil && openSet == nil)
     }
 
@@ -63,7 +65,7 @@ struct PortfolioView: View {
     private var notice: some View {
         SyncNotice(sync: home.sync) {
             home.signInAgain()
-            showAccount = true
+            showSettings = true
         }
     }
 

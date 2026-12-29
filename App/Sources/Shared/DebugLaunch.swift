@@ -9,7 +9,7 @@ import Foundation
 /// `conditions` is the conditions of a sample card with several copies, `condition-help` the card screen with the help about them.
 /// `sign-in-again` is the portfolio when the session has ended, `first-sync` before the cards have come, and `no-answer` when they can't.
 /// Screens: scan, found-preview, choose, choose-preview, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
-/// set-unknown, card, conditions, condition-help, portfolio-empty, database-error, address, providers, no-user, account, sign-in-again, first-sync, no-answer.
+/// set-unknown, card, conditions, condition-help, portfolio-empty, database-error, address, providers, no-user, settings, sign-in-again, first-sync, no-answer.
 enum DebugLaunch {
     static let preview = ProcessInfo.processInfo.arguments.contains("-preview")
     static let screen = value("screen")
