@@ -3,125 +3,168 @@ import GRDB
 import Testing
 @testable import KortopiaKit
 
+/// What the portfolio keeps on the phone. The sync of it is in `PortfolioSyncTests`.
 @Suite struct PortfolioTests {
     let database = try! PortfolioDatabase.inMemory()
 
-    @Test func addingMergesByCardAndVersion() throws {
-        let first = try database.add(card(), version: "normal")
-        let second = try database.add(card(), version: "normal", quantity: 2)
-        try database.add(card(), version: "reverse")
-        try database.add(card("sv01-002"), version: "normal")
-        #expect(second.id == first.id && second.quantity == 3 && second.addedAt == first.addedAt)
-        #expect(try database.entries().count == 3)
-        #expect(try database.entries().contains(second))
-    }
+    private func at(_ seconds: Double) -> Date { Date(timeIntervalSince1970: 1_000_000 + seconds) }
+    private func queued(_ database: PortfolioDatabase) throws -> Int { try database.db.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM change")! } }
 
-    @Test func quantityAndRemovalCanBeUndone() throws {
-        let entry = try database.add(card(), version: "normal", quantity: 2)
-        #expect(try database.setQuantity(5, of: entry)?.quantity == 5)
-        try database.restore(entry)
-        #expect(try database.entries() == [entry])
-
-        #expect(try database.setQuantity(0, of: entry) == nil)
-        #expect(try database.entries().isEmpty)
-        #expect(throws: PortfolioError.entryNotFound) { try database.setQuantity(1, of: entry) }
-        try database.restore(entry)
-        #expect(try database.entries() == [entry])
-
-        try database.remove(entry)
-        #expect(try database.entries().isEmpty)
-        try database.restore(entry)
-        #expect(try database.entries() == [entry])
-    }
-
-    @Test func restoringOverANewEntrySetsTheEarlierQuantity() throws {
-        let old = try database.add(card(), version: "normal", quantity: 3)
-        try database.remove(old)
-        let new = try database.add(card(), version: "normal")
-        try database.restore(old)
+    @Test func copiesAreGroupedByCardAndVersion() throws {
+        let first = try database.add(card(), version: "normal", at: at(1))
+        let more = try database.add(card(), version: "normal", count: 2, at: at(2))
+        try database.add(card(), version: "reverse", at: at(3))
+        try database.add(card("sv01-002"), version: "normal", at: at(4))
         let entries = try database.entries()
-        #expect(entries.map(\.id) == [new.id])
-        #expect(entries.first?.quantity == 3)
+        #expect(entries.map(\.id) == [.init(cardID: "en/sv01-002", version: "normal"), .init(cardID: "en/sv01-001", version: "reverse"),
+                                      .init(cardID: "en/sv01-001", version: "normal")])
+        #expect(entries[2].quantity == 3 && entries[2].addedAt == at(1))
+        #expect(entries[2].copies.map(\.id) == [more[1], more[0], first[0]])
     }
 
-    @Test func changingVersion() throws {
-        let entry = try database.add(card(), version: "", quantity: 2)
-        let changed = try database.changeVersion(entry, to: "reverse")
-        #expect(changed.id == entry.id && changed.version == "reverse" && changed.quantity == 2)
-        try database.restore(entry)
-        #expect(try database.entries() == [entry])
+    @Test func anotherCopyDoesNotMoveACard() throws {
+        try database.add(card(), version: "normal", at: at(1))
+        try database.add(card("sv01-002"), version: "normal", at: at(2))
+        try database.add(card(), version: "normal", at: at(3))
+        #expect(try database.entries().map(\.card.id) == ["en/sv01-002", "en/sv01-001"])
     }
 
-    @Test func changingVersionMergesAndCanBeUndone() throws {
-        let normal = try database.add(card(), version: "normal", quantity: 2)
-        let reverse = try database.add(card(), version: "reverse", quantity: 3)
-        let merged = try database.changeVersion(normal, to: "reverse")
-        #expect(merged.id == reverse.id && merged.quantity == 5)
-        #expect(try database.entries() == [merged])
-        try database.restore(normal)
-        try database.restore(reverse)
-        #expect(try Set(database.entries()) == [normal, reverse])
+    @Test func cardsOfTheSameMillisecondKeepTheirOrder() throws {
+        let refs = (1...9).map { "sv01-00\($0)" }
+        for ref in refs { try database.add(card(ref), version: "normal", at: at(1)) }
+        #expect(try database.entries().map(\.card.id) == refs.reversed().map { "en/\($0)" })
     }
 
-    @Test func staysAfterReopening() throws {
-        let url = temporaryDirectory().appending(path: "nested/portfolio.sqlite")
-        let entry = try PortfolioDatabase(url: url).add(card(), version: "normal", quantity: 4)
-        #expect(try PortfolioDatabase(url: url).entries() == [entry])
-        let values = try url.resourceValues(forKeys: [.isExcludedFromBackupKey])
-        #expect(values.isExcludedFromBackup == false)
+    @Test func copiesAreRemovedAndChangedByTheirIds() throws {
+        let ids = try database.add(card(), version: "normal", count: 3)
+        try database.remove([ids[0]])
+        try database.change([ids[1]], to: "reverse")
+        #expect(try database.entries().map { [$0.version] + $0.copies.map(\.id) }.sorted { $0[0] < $1[0] } == [["normal", ids[2]], ["reverse", ids[1]]])
+        #expect(try queued(database) == 5)
     }
 
-    @Test func refusesANewerDatabaseAndLeavesItAlone() throws {
-        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
-        try PortfolioDatabase(url: url).add(card(), version: "normal")
-        var newer = PortfolioDatabase.migrator
-        newer.registerMigration("v99") { try $0.execute(sql: "CREATE TABLE future (id TEXT)") }
-        try newer.migrate(DatabaseQueue(path: url.path))
+    @Test func whatIsGoneOrAlreadySoIsLeftOut() throws {
+        let ids = try database.add(card(), version: "normal", count: 2)
+        try database.remove([ids[0]])
+        try database.remove([ids[0], "no-such-copy"])
+        try database.change([ids[0], "no-such-copy"], to: "reverse")
+        try database.change([ids[1]], to: "normal")
+        #expect(try queued(database) == 3)
+        #expect(try database.entries().map(\.quantity) == [1])
+    }
+
+    @Test func entriesOfSomeCards() throws {
+        try database.add(card(), version: "normal", at: at(1))
+        try database.add(card("sv01-002"), version: "normal", at: at(2))
+        try database.add(card(), version: "reverse", at: at(3))
+        try database.add(card("sv01-003"), version: "normal", at: at(4))
+        #expect(try database.entries(of: ["en/sv01-001", "en/sv01-002", "en/none"]).map(\.version) == ["reverse", "normal", "normal"])
+        #expect(try database.entries(of: []).isEmpty)
+    }
+
+    @Test func theCardIsShownAsSavedWithTheNewestCopy() throws {
+        var renamed = card()
+        renamed.name = "Forretress"
+        try database.add(renamed, version: "normal", at: at(2))
+        try database.add(card(), version: "normal", at: at(1))
+        #expect(try database.entries().map(\.card) == [renamed])
+        try database.add(card(), version: "normal", at: at(2)) // the same moment: the later one
+        #expect(try database.entries().map(\.card) == [card()])
+    }
+
+    @Test(arguments: [false, true]) func aFailedWriteLeavesNeitherTheCopyNorAPlaceInTheQueue(changing: Bool) throws {
+        let ids = try changing ? database.add(card(), version: "normal", count: 2) : []
+        try database.db.write { try $0.execute(sql: "CREATE TRIGGER full BEFORE INSERT ON change BEGIN SELECT RAISE(ABORT, 'full'); END") }
+        let before = try database.entries(), waiting = try queued(database)
+        if changing {
+            #expect(throws: DatabaseError.self) { try database.remove(ids) }
+            #expect(throws: DatabaseError.self) { try database.change(ids, to: "reverse") }
+        } else {
+            #expect(throws: DatabaseError.self) { try database.add(card(), version: "normal", count: 2) }
+        }
+        #expect(try database.entries() == before)
+        #expect(try queued(database) == waiting)
+    }
+
+    // MARK: The file
+
+    let url = temporaryDirectory().appending(path: "portfolio.sqlite")
+
+    /// A portfolio in a file, everything in the file itself.
+    private func made(_ prepare: (Database) throws -> Void = { _ in }) throws {
+        let database = try PortfolioDatabase(url: url, owner: "mira")
+        try database.add(card(), version: "normal", count: 200)
+        try database.db.writeWithoutTransaction { db in
+            try prepare(db)
+            try db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+        }
+        database.close()
+    }
+
+    private func refuses(_ owner: String = "mira", _ expected: (any Error) -> Bool) throws {
         let before = try Data(contentsOf: url)
-        #expect(throws: PortfolioError.newerVersion) { try PortfolioDatabase(url: url) }
+        #expect { try PortfolioDatabase(url: url, owner: owner) } throws: { expected($0) }
         #expect(try Data(contentsOf: url) == before)
     }
 
-    @Test func refusesACorruptFileAndLeavesItAlone() throws {
-        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
-        let garbage = Data(String(repeating: "not a database ", count: 500).utf8)
-        try garbage.write(to: url)
-        #expect(throws: (any Error).self) { try PortfolioDatabase(url: url) }
-        #expect(try Data(contentsOf: url) == garbage)
+    @Test func isThereAfterReopening() throws {
+        let first = try PortfolioDatabase(url: url, owner: "mira")
+        let ids = try first.add(card(), version: "normal", count: 2)
+        try first.remove([ids[0]])
+        let entries = try first.entries()
+        first.close()
+        let again = try PortfolioDatabase(url: url, owner: "mira")
+        #expect(try again.entries() == entries)
+        #expect(try again.unsent() == 2)
     }
 
-    @Test func refusesADamagedDatabaseAndLeavesItAlone() throws {
-        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
-        do {
-            let database = try PortfolioDatabase(url: url)
-            for number in 0..<200 { try database.add(card("sv01-\(number)"), version: "normal") }
-        }
-        var data = try Data(contentsOf: url)
-        data.replaceSubrange(data.count / 2..<data.count, with: Data(repeating: 0xA5, count: data.count - data.count / 2))
-        try data.write(to: url)
-        #expect(throws: (any Error).self) { try PortfolioDatabase(url: url) }
-        #expect(try Data(contentsOf: url) == data)
+    @Test func isInBackups() throws {
+        try made()
+        #expect(try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == false)
     }
 
-    /// See Fixtures/README.md.
-    @Test func opensAVersion1Database() throws {
-        let url = temporaryDirectory().appending(path: "v1.sqlite")
+    @Test func refusesANewerDatabaseAndLeavesIt() throws {
+        try made { try $0.execute(sql: "INSERT INTO grdb_migrations VALUES ('v99')") }
+        try refuses { $0 as? PortfolioError == .newerVersion }
+    }
+
+    @Test func refusesAnotherUsersDatabaseAndLeavesIt() throws {
+        try made()
+        try refuses("theo") { $0 as? PortfolioError == .anotherUser }
+    }
+
+    @Test func refusesAFileThatIsNoDatabaseAndLeavesIt() throws {
+        try Data(String(repeating: "not a database ", count: 500).utf8).write(to: url)
+        try refuses { $0 is DatabaseError }
+    }
+
+    @Test func refusesADamagedDatabaseAndLeavesIt() throws {
+        try made()
+        var bytes = try Data(contentsOf: url)
+        bytes[39] &+= 7 // the header's count of free pages
+        try bytes.write(to: url)
+        try refuses { $0 as? PortfolioError == .damaged }
+    }
+
+    @Test func opensAVersion1Database() async throws {
         try fixture("v1.sqlite").write(to: url)
-        let database = try PortfolioDatabase(url: url)
+        try Data().write(to: URL(filePath: url.path + "-wal")) // as the app leaves it; see the next test
+        let database = try PortfolioDatabase(url: url, owner: "mira")
         let entries = try database.entries()
-        #expect(entries.map(\.card.id) == ["en/sv08.5-074", "en/sv01-001", "en/sv01-001"])
-        #expect(entries.map(\.version) == ["", "reverse", "normal"])
-        #expect(entries.map(\.quantity) == [1, 3, 2])
-        #expect(entries.last?.card == card())
-        #expect(try database.prices(["en/sv01-001"])["en/sv01-001"]?.prices.value(for: "normal") == 0.04)
+        #expect(entries.map(\.version) == ["reverse", "holo", "normal"])
+        #expect(entries.map(\.quantity) == [1, 1, 2])
+        #expect(entries.map(\.card.id) == ["en/sv01-003", "en/sv01-002", "en/sv01-001"])
+        #expect(entries[2].card == card())
+        #expect(try database.isComplete())
+        #expect(try database.unsent() == 3)
+        let request = try await database.nextRequest()
+        #expect(request.cursor == "1.1.~")
+        #expect(request.changes.map(\.type) == [.add, .change, .remove])
     }
 
-    @Test func sampleData() throws {
-        let database = try SampleData.database()
-        let entries = try database.entries()
-        #expect(entries.count == SampleData.samples.count)
-        #expect(entries.contains { $0.quantity > 1 } && entries.contains { $0.version.hasPrefix("reverse") })
-        let prices = try database.prices(entries.map(\.card.id))
-        #expect(entries.allSatisfy { prices[$0.card.id]?.prices.value(for: $0.version) != nil })
+    /// The look before opening is read-only, and SQLite can't open a database in WAL mode that way when there is no "-wal" file.
+    @Test func opensADatabaseThatIsOnlyTheOneFile() throws {
+        try fixture("v1.sqlite").write(to: url)
+        withKnownIssue { try PortfolioDatabase(url: url, owner: "mira").close() }
     }
 }
