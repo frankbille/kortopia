@@ -1,0 +1,45 @@
+import CardScanner
+import KortopiaKit
+import SwiftUI
+
+/// The found card, or one of the offered ones, large, to compare with the card in the hand. An offered one is only chosen by adding
+/// it here.
+struct ScanPreview: View {
+    let model: ScanModel
+    let card: Card
+    @State private var version: String
+    /// What the result had added when this was opened. Nothing changes it meanwhile: adding closes the view, and it must not say
+    /// that it is about one more while it closes.
+    @State private var added: Set<String>
+    @State private var numberOnly: Bool
+
+    init(model: ScanModel, card: Card) {
+        (self.model, self.card) = (model, card)
+        // Only a found card has a result while it is looked at.
+        let result: ScanResult? = if case .found(let result) = model.state { result } else { nil }
+        _version = State(initialValue: result?.version ?? card.versions.first ?? "")
+        _added = State(initialValue: Set((result?.added ?? [:]).keys))
+        _numberOnly = State(initialValue: result?.numberOnly ?? false)
+    }
+
+    var body: some View {
+        CardPreview(portfolio: model.portfolio, card: SavedCard(card), version: $version, added: added) {
+            VStack(spacing: 10) {
+                if numberOnly {
+                    Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                addButton
+            }
+        }
+        .onChange(of: version) { model.select(version: version) }
+    }
+
+    private var addButton: some View {
+        Button { model.addPreviewed(version: version) } label: {
+            AddLabel(added: 0, more: added.contains(version), available: model.portfolio.available)
+        }
+        .buttonStyle(AddButtonStyle())
+        .disabled(!model.portfolio.available)
+    }
+}

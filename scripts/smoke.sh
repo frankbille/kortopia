@@ -48,6 +48,7 @@ look() {
 }
 
 look scan -preview
+look found-preview -preview -screen found-preview
 look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
 look recent -preview -screen recent

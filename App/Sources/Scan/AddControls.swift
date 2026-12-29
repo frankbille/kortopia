@@ -77,9 +77,11 @@ struct AddControls: View {
     private func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }
 }
 
-/// "Add", "Added (2)", or why nothing can be added.
+/// "Add", "Add one more", "Added (2)", or why nothing can be added.
 struct AddLabel: View {
     let added: Int
+    /// Where there is no "+1" beside it: there are some already.
+    var more = false
     let available: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -89,7 +91,7 @@ struct AddLabel: View {
                 Image(systemName: added > 0 ? "checkmark" : "plus")
                     .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
                     .accessibilityHidden(true)
-                Text(added > 0 ? "Added (\(added))" : "Add")
+                Text(added > 0 ? "Added (\(added))" : more ? "Add one more" : "Add")
                     .contentTransition(reduceMotion ? .identity : .numericText())
             }
         } else {
