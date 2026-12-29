@@ -46,7 +46,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
 
     init(log: ScanLog? = nil) { self.log = log }
 
-    /// Off while the scanner isn't what the user sees. Takes effect with the next frame.
+    /// Off while the scanner isn't what the user sees. Takes effect at once, also for the frame that is being looked at.
     var active: Bool {
         get { settings.withLock { $0.active } }
         set { settings.withLock { $0.active = newValue } }
@@ -94,6 +94,8 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
             if errors == 10 { send(ScanUpdate(failure: error.localizedDescription)) }
             return
         }
+        // Something covered the scanner meanwhile: the frame counts for nothing, so the card can still be reported afterwards.
+        guard self.active else { return }
         let event = tracker.feed(result, numberOnly: index.numberOnly, now: CardRecognizer.now())
         let unknown = tracker.unknownNumber(setSizes: index.setSizes)
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown)
