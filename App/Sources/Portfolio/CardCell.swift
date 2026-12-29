@@ -70,6 +70,8 @@ struct CardCell: View {
                 .padding(.horizontal, 4).padding(.vertical, 1)
                 .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.quaternary) }
                 .fixedSize()
+                // Takes no more height than the text, so that prices beside each other stay level.
+                .padding(.vertical, -2)
             let beside = HStack(spacing: 6) {
                 text.lineLimit(1)
                 Spacer(minLength: 0)
