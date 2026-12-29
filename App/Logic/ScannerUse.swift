@@ -15,6 +15,8 @@ struct ScannerUse: Equatable {
         /// Behind something of the system's, such as Control Center.
         case inactive
         case background
+        /// On its way from the background to the user.
+        case returning
     }
 
     enum Camera {
@@ -37,8 +39,8 @@ struct ScannerUse: Equatable {
 
     var camera: Camera {
         if app == .background { return .off }
-        // Already while the cover is leaving, so that the picture is there when it has gone.
-        return visible && cover != .covered && app == .active ? .on : .offSoon
+        // Already while the user is on the way back, so that the picture is there when they arrive.
+        return visible && cover != .covered && app != .inactive ? .on : .offSoon
     }
 
     /// Whether the torch stays as the user set it. It is only lit while the camera runs.

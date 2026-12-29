@@ -14,10 +14,25 @@ final class Scanner {
     private(set) var frame: UIImage?
 
     /// The Scan tab is showing.
-    var visible = true { didSet { update() } }
+    var visible = true {
+        didSet {
+            // The camera needn't wait until the screen is back. If something is in front of it after all, `CoverWatcher` says so right away.
+            if visible, !oldValue { cover = .leaving } else { update() }
+        }
+    }
     /// What is in front of the scan screen, whatever it is.
     var cover = ScannerUse.Cover.none { didSet { update() } }
-    var phase = ScenePhase.active { didSet { update() } }
+    var phase = ScenePhase.active {
+        didSet {
+            switch phase {
+            case .active: app = .active
+            case .background: app = .background
+            default: if app == .active { app = .inactive } else if app == .background { app = .returning }
+            }
+            update()
+        }
+    }
+    @ObservationIgnored private var app = ScannerUse.App.active
 
     @ObservationIgnored let pipeline: ScanPipeline
     @ObservationIgnored private(set) var device: Camera?
@@ -84,10 +99,10 @@ final class Scanner {
     @ObservationIgnored private var cameraUse = ScannerUse.Camera.on
 
     private func update() {
-        let use = ScannerUse(visible: visible, cover: cover, app: phase == .active ? .active : phase == .background ? .background : .inactive)
+        let use = ScannerUse(visible: visible, cover: cover, app: app)
         pipeline.active = use.scans
         if !use.keepsTorch, torch { toggleTorch() }
-        UIApplication.shared.isIdleTimerDisabled = visible && phase != .background
+        UIApplication.shared.isIdleTimerDisabled = visible && app != .background
         // Only when it changes: asking to stop again would begin the delay anew.
         guard use.camera != cameraUse else { return }
         cameraUse = use.camera

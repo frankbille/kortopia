@@ -35,6 +35,13 @@ struct ScannerUseTests {
         #expect(use.camera == .on)
     }
 
+    @Test func comingFromTheBackgroundStartsTheCameraBeforeTheScanning() {
+        #expect(!ScannerUse(app: .returning).scans)
+        #expect(ScannerUse(app: .returning).camera == .on)
+        #expect(ScannerUse(visible: false, app: .returning).camera == .offSoon)
+        #expect(ScannerUse(cover: .covered, app: .returning).camera == .offSoon)
+    }
+
     /// Something can close on the other tab too, or while the app is behind Control Center.
     @Test(arguments: [ScannerUse(visible: false, cover: .leaving), ScannerUse(cover: .leaving, app: .inactive)])
     func onlyComingBackToTheScannerStartsTheCamera(use: ScannerUse) {

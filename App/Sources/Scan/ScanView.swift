@@ -17,7 +17,7 @@ struct ScanView: View {
             default: scanning
             }
         }
-        .background(CoverWatcher { scanner.cover = $0 })
+        .background(CoverWatcher { if scanner.cover != $0 { scanner.cover = $0 } })
         .sheet(isPresented: $showRecent) { RecentView(model: scanner.model) }
         .onChange(of: returns) { showRecent = false }
         .sheet(item: previewed) { ChoicePreview(model: scanner.model, card: $0) }

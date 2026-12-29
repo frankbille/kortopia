@@ -26,6 +26,7 @@ struct RootView: View {
             }
         }
         .environment(\.returns, returns)
+        .onChange(of: returns) { closeTheRest() }
         // A camera screen is dark, whatever the rest of the app is.
         .preferredColorScheme(tab == .scan ? .dark : nil)
         .onChange(of: tab, initial: true) { app.scanner.visible = tab == .scan }
@@ -40,6 +41,12 @@ struct RootView: View {
                 app.scanner.model.leaveChoices()
             }
         }
+    }
+
+    /// Whatever is still in front of the scanner and doesn't look at `returns`, such as an open menu. At once: the user wants to scan.
+    private func closeTheRest() {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        windows.first?.rootViewController?.dismiss(animated: false)
     }
 
     /// The glass of the tab bar takes its shade from what is behind it, and can stay as dark as the scan screen made it
