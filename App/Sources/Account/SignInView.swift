@@ -5,6 +5,7 @@ import SwiftUI
 struct SignInView: View {
     let model: SignInModel
     @FocusState private var typing: Bool
+    @State private var height: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -42,10 +43,11 @@ struct SignInView: View {
             }
             .frame(maxWidth: 440)
             .padding(24)
-            .frame(maxWidth: .infinity)
+            // In the middle when there is room, and from the top when the text is so large that it has to scroll.
+            .frame(maxWidth: .infinity, minHeight: height)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .scrollBounceBehavior(.basedOnSize)
-        .defaultScrollAnchor(.center, for: .alignment)
         .scrollDismissesKeyboard(.interactively)
         .task { if model.again != nil, model.step == .address { await model.connect() } }
         .onChange(of: model.trouble) {
