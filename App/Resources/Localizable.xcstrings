@@ -261,6 +261,16 @@
         }
       }
     },
+    "About" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "da" : {
@@ -401,12 +411,42 @@
         }
       }
     },
+    "Card data" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kortdata"
+          }
+        }
+      }
+    },
+    "Card pictures" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kortbilleder"
+          }
+        }
+      }
+    },
     "Cards" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kort"
+          }
+        }
+      }
+    },
+    "Cards in the scanner" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kort i scanneren"
           }
         }
       }
@@ -501,6 +541,16 @@
         }
       }
     },
+    "Counting" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tæller op"
+          }
+        }
+      }
+    },
     "Damaged by something other than play: torn, soaked or drawn on." : {
       "localizations" : {
         "da" : {
@@ -517,6 +567,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dato tilføjet"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slet"
+          }
+        }
+      }
+    },
+    "Delete card pictures" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slet kortbilleder"
+          }
+        }
+      }
+    },
+    "Delete the card pictures?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slet kortbillederne?"
+          }
+        }
+      }
+    },
+    "Deleting" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sletter"
           }
         }
       }
@@ -581,12 +671,32 @@
         }
       }
     },
+    "Kortopia is not made or approved by Nintendo or The Pokémon Company." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kortopia er ikke lavet eller godkendt af Nintendo eller The Pokémon Company."
+          }
+        }
+      }
+    },
     "Kortopia needs a camera to scan cards." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kortopia skal bruge et kamera for at scanne kort."
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprog"
           }
         }
       }
@@ -711,6 +821,16 @@
         }
       }
     },
+    "Newest set" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyeste sæt"
+          }
+        }
+      }
+    },
     "No camera" : {
       "localizations" : {
         "da" : {
@@ -747,6 +867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen scannede kort"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen"
           }
         }
       }
@@ -831,6 +961,16 @@
         }
       }
     },
+    "Opens the Settings app" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner appen Indstillinger"
+          }
+        }
+      }
+    },
     "Order" : {
       "localizations" : {
         "da" : {
@@ -847,6 +987,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Perfekt, også helt tæt på. Det er de færreste kort."
+          }
+        }
+      }
+    },
+    "Pictures" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billeder"
+          }
+        }
+      }
+    },
+    "Pictures of the latest scans, for making the scanner better. They never leave this device by themselves." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billeder af de seneste scanninger, så scanneren kan blive bedre. De forlader aldrig denne enhed af sig selv."
           }
         }
       }
@@ -897,6 +1057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pris pr. kort"
+          }
+        }
+      }
+    },
+    "Prices" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priser"
           }
         }
       }
@@ -971,6 +1141,16 @@
         }
       }
     },
+    "Saved scans" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemte scanninger"
+          }
+        }
+      }
+    },
     "Scan" : {
       "localizations" : {
         "da" : {
@@ -1027,6 +1207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sæt"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indstillinger"
           }
         }
       }
@@ -1101,6 +1291,16 @@
         }
       }
     },
+    "Signed out" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logget ud"
+          }
+        }
+      }
+    },
     "Something went wrong. The app tries again by itself." : {
       "localizations" : {
         "da" : {
@@ -1117,6 +1317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sortér"
+          }
+        }
+      }
+    },
+    "Sources" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilder"
           }
         }
       }
@@ -1277,6 +1487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det er de trin, Cardmarket bruger. Priserne i appen er de samme uanset kortets stand."
+          }
+        }
+      }
+    },
+    "They are downloaded again when they are needed. Until then, cards show their name and number." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De hentes igen, når der er brug for dem. Indtil da viser kortene navn og nummer."
           }
         }
       }

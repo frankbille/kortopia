@@ -7,7 +7,7 @@ enum DebugScreens {
     static var tab: AppTab {
         switch DebugLaunch.screen {
         case "portfolio", "set", "set-card", "set-unknown", "card", "conditions", "condition-help", "portfolio-empty", "database-error",
-             "account", "sign-in-again", "first-sync", "no-answer": .portfolio
+             "settings", "sign-in-again", "first-sync", "no-answer": .portfolio
         default: .scan
         }
     }
@@ -60,9 +60,25 @@ enum DebugScreens {
             default: break
             }
         }
-        let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync)
+        let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync,
+                        scans: screen == "settings" ? sampleScans() : nil)
         prepare(portfolio: portfolio, scanner: home.scanner)
         return home
+    }
+
+    /// As many scans as are kept, in a folder of their own that is made for the screen that shows them: never the real ones.
+    private static func sampleScans() -> URL {
+        let scans = URL.temporaryDirectory.appending(path: "scans-\(ProcessInfo.processInfo.processIdentifier)")
+        let files = FileManager.default, frames = scans.appending(path: "frames")
+        try? files.createDirectory(at: frames, withIntermediateDirectories: true)
+        for number in 1...300 {
+            let url = frames.appending(path: "\(number).jpg")
+            guard files.createFile(atPath: url.path, contents: nil), let file = try? FileHandle(forWritingTo: url) else { continue }
+            // A size without anything in it, which takes no room.
+            try? file.truncate(atOffset: 400_000)
+            try? file.close()
+        }
+        return scans
     }
 
     /// Whole sets for the sample cards, from the scanner's own files, as the server isn't there to ask.

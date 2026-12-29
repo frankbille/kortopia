@@ -3,8 +3,8 @@ import ImageIO
 
 public enum CardImageSize: String, Sendable { case small, large }
 
-/// Card pictures: kept on disk for good once they have been shown. A new picture of a card has another version, and takes the old one's place
-/// when it has come; until then the old one is shown.
+/// Card pictures: kept on disk once they have been shown, until the user deletes them. A new picture of a card has another version, and takes
+/// the old one's place when it has come; until then the old one is shown.
 public actor CardImageStore {
     /// How a picture is fetched.
     public typealias Source = @Sendable (_ cardID: String, CardImageSize, _ version: String) async throws -> Data
@@ -55,6 +55,31 @@ public actor CardImageStore {
         defer { running[file] = nil }
         return try await task.value
     }
+
+    /// What the pictures take, also what a deletion that was cut off has left. Downloads don't wait for it.
+    public nonisolated func size() async throws -> FolderSize { try await FolderSize.of([folder] + Self.deleted(folder)) }
+
+    /// Deletes all the pictures, and nothing else: the cards and prices are beside them.
+    ///
+    /// Their folder is renamed first, so that they are gone all at once. A picture that is on its way then lands in a new folder, or is shown
+    /// without being kept. The removal goes on when the caller is cancelled, and downloads don't wait for it.
+    public func deleteAll() async {
+        let folder = folder
+        // Without pictures there is nothing to rename.
+        try? FileManager.default.moveItem(at: folder, to: folder.deletingLastPathComponent().appending(path: Self.deletedName(folder) + UUID().uuidString))
+        await Task.detached(priority: .utility) {
+            for left in Self.deleted(folder) { try? FileManager.default.removeItem(at: left) }
+        }.value
+    }
+
+    /// The folders that are on their way out, also from a deletion that was cut off.
+    private static func deleted(_ folder: URL) -> [URL] {
+        let parent = folder.deletingLastPathComponent(), start = deletedName(folder)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? []
+        return names.filter { $0.hasPrefix(start) }.map { parent.appending(path: $0) }
+    }
+
+    private static func deletedName(_ folder: URL) -> String { "\(folder.lastPathComponent)-deleted-" }
 
     /// One folder for each card: "en/sv01-001". An id can have characters that a file can't.
     private nonisolated func folder(of cardID: String) -> URL {

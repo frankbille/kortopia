@@ -76,6 +76,11 @@ nothing without the verifier that only this attempt has.
 (`catalog-<version>.sqlite`) and the pictures. They are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
 second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again.
 
+**Deleting the pictures** (`CardImageStore.deleteAll`, in the settings) renames their folder and then removes it, so that all are gone at once and a download
+meanwhile harms nothing. Only `pictures` and what a deletion that was cut off has left (`pictures-deleted-…`) are ever touched: the prices and cards are
+in the same folder, and the portfolio, what waits to be sent and the saved scans are elsewhere. `PictureDeletionTests` compares every other file before and after.
+On a Mac, 40,000 pictures take 1 second to count and 6 to delete. Neither makes a download or the scanner wait.
+
 **The sync** (`Sync/SyncEngine`): the portfolio, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
 it came, so it can be cut off anywhere and goes on from there. **Another kind of data**, such as the portfolio's value for each day, is one more
 `Feed` with its table.
@@ -319,7 +324,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
   `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
-  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `VersionName`, `CardCondition` and `PriceText`.
+  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
   out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
 - **The sign-in window is in a framework that isn't linked** (`SignInWindowLoader`): linking `AuthenticationServices` made every start 0.1 seconds
@@ -366,6 +371,14 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - **The guide is smaller than the prototype's** (62% of the picture's width on an iPhone, not 72%), to make room for the panel. Replaying the
   real photos shrunk to that size gave the same result: none wrong.
 - When recognising fails ten frames in a row the panel says so, and scanning goes on by itself as soon as a frame works again.
+- **The settings** (`SettingsView`) open from the gear in the portfolio, and nowhere else: the scan screen has only what is needed while scanning. The account
+  is their first section, so that signing out and signing in again are one tap from there. The gear has a mark when the session has ended. When the line at the
+  top of the portfolio is used, the sheet opens on signing in at once.
+  - The language is changed in iOS. `UIPrefersShowingLanguageSettings` makes iOS show the choice also on a phone with only one language.
+  - The sizes are counted each time the screen opens, behind everything else, and the counting stops when it closes.
+  - The cards and the newest set are the scanner's own (`CardData`), not the server's: what can be scanned.
+  - The sources are what the server's data comes from today: `kortopia-sync` has them. Change the texts when it gets another.
+    The European Central Bank isn't one yet: the server has its rates, but the app shows a fixed one until #32.
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
   sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards
   without a price are last, in both directions.
@@ -420,7 +433,7 @@ GitHub starts the app.
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder.
 - DEBUG: `-screen scan|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
-  `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|account|sign-in-again|first-sync|no-answer`. The last six need `-preview`. Without `-preview` it uses the real data.
+  `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|sign-in-again|first-sync|no-answer`. The last six need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.

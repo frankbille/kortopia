@@ -11,6 +11,7 @@ final class Home {
     let scanner: Scanner
     let cardList: CardList
     let sync: SyncModel
+    let settings: SettingsModel
     /// Set while the user signs in again after the session has ended.
     var again: SignInModel?
     /// Nil with the sample data, which has no server.
@@ -24,7 +25,8 @@ final class Home {
     @ObservationIgnored private var closed = false
 
     init(account: Account, accounts: AccountStore) {
-        let start = ScannerStart(log: ScanLog(directory: URL.documentsDirectory.appending(path: "scans")))
+        let log = ScanLog(directory: URL.documentsDirectory.appending(path: "scans"))
+        let start = ScannerStart(log: log)
         let connection = accounts.connection(for: account)
         let folder = accounts.catalogFolder(of: account.server)
         // Without room on the phone all of it still works, and is fetched again next time.
@@ -43,6 +45,7 @@ final class Home {
         }
         (self.account, self.accounts, self.connection, self.catalog, self.engine) = (account, accounts, connection, catalog, engine)
         (self.portfolio, self.cardList, self.images) = (portfolio, cardList, images)
+        settings = Self.settings(images, scans: log.directory)
         sync = SyncModel(portfolio: portfolio, defaults: .standard) { try await engine.sync($0) }
         sync.reachable = { images.retry() }
         scanner = Scanner(portfolio: portfolio, start: start)
@@ -50,12 +53,17 @@ final class Home {
     }
 
     /// The sample data.
-    init(account: Account, portfolio: Portfolio, catalog: Catalog, images: CardImages, sync: SyncModel) {
+    init(account: Account, portfolio: Portfolio, catalog: Catalog, images: CardImages, sync: SyncModel, scans: URL?) {
+        settings = Self.settings(images, scans: scans)
         (self.account, self.portfolio, self.catalog, self.images, self.sync) = (account, portfolio, catalog, images, sync)
         (accounts, connection, engine) = (nil, nil, nil)
         cardList = CardList(catalog: catalog)
         scanner = Scanner(portfolio: portfolio, start: ScannerStart())
         scanner.begin { [weak self] in self?.scannerIsReady() }
+    }
+
+    private static func settings(_ images: CardImages, scans: URL?) -> SettingsModel {
+        SettingsModel(pictures: images.store, scans: scans, cardData: Bundle.main.resourceURL?.appending(path: "CardData")) { images.forget() }
     }
 
     private func scannerIsReady() {
