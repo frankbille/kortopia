@@ -3,8 +3,9 @@
 
     scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--pictures 200] [--group]
 
+It needs Docker: the server's database is PostgreSQL in a container of its own, and with --image the server runs in one too.
 The app uses https://localhost:<port> (trust the CA that is printed: xcrun simctl keychain <udid> add-root-cert <path>).
-<port>+1 is the server, +2 the provider, +3 the control (plain http, GET, answers JSON):
+<port>+1 is the server, +2 the provider, +4 the database, and +3 the control (plain http, GET, answers JSON):
 /log /log/clear /person?name=mira|otto|nova|cancel| /mode?offline=1 | lose=N | cut=N | delay=MS | status=503&count=N (all with &path=) /mode/clear
 /next-day /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
 /portfolio/remove?person=&count= /portfolio/fill?person=&copies=
@@ -132,6 +133,34 @@ def certificates(folder):
     text = run("openssl", "rsa", "-in", path("oidc.key"), "-noout", "-text")
     part = lambda name: re.sub(r"[\s:]", "", re.search(name + r":\s*\n((?:[ \t]+[0-9a-f:]+\n)+)", text).group(1))
     return {"n": part("modulus"), "e": "10001", "d": part("privateExponent")}
+
+
+def container(name, image, settings, *options, command=()):
+    if subprocess.run(["docker", "image", "inspect", image], capture_output=True, timeout=60).returncode: run("docker", "pull", image, timeout=600)
+    # The values are passed through the environment, so that the passwords aren't in the list of processes.
+    start = subprocess.Popen(["docker", "run", "-d", "--name", name, *(part for key in settings for part in ("-e", key)), *options, image, *command],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env={**os.environ, **settings}, start_new_session=True)
+    try: error = start.communicate()[1]
+    except KeyboardInterrupt:  # Docker would go on without us, and the container come after it should have been removed.
+        start.communicate()
+        raise
+    if start.returncode: sys.exit(f"docker run {image}: {error[-2000:]}")
+
+
+def database(name, port, password, others):
+    """PostgreSQL, the same version and settings as in the server's docker-compose.yml. The other ports are for the containers that share its network."""
+    container(name, "postgres:18-alpine", {"POSTGRES_DB": "kortopia", "POSTGRES_USER": "kortopia", "POSTGRES_PASSWORD": password, "PGPORT": str(port),
+        "POSTGRES_INITDB_ARGS": "--locale-provider=builtin --builtin-locale=C.UTF-8 --encoding=UTF8"},
+        *(part for number in (port, *others) for part in ("-p", f"127.0.0.1:{number}:{number}")))
+    begin = time.time()
+    # With an address, because while it is being set up it only answers on its socket.
+    while subprocess.run(["docker", "exec", name, "pg_isready", "-q", "-h", "127.0.0.1", "-U", "kortopia"], capture_output=True, timeout=60).returncode:
+        if time.time() - begin > 90: sys.exit("The database didn't start:\n" + logs(name))
+        time.sleep(0.2)
+
+
+def logs(name):
+    return subprocess.run(["docker", "logs", name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60).stdout[-4000:]
 
 
 def java25(given):
@@ -457,7 +486,7 @@ def main():
         threading.Event().wait()
     if args.sets < 1 or args.cards < 6: parser.error("at least 1 set and 6 cards")
     port = args.port
-    for used in range(port, port + 4):
+    for used in range(port, port + 5):
         with socket.socket() as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try: probe.bind(("127.0.0.1", used))
@@ -473,25 +502,27 @@ def main():
         kortopia = Kortopia(port + 1, sets, cards, amounts, pick)
         settings = {"ADMIN_USERNAME": "keeper", "ADMIN_PASSWORD": kortopia.passwords["keeper"], "PUBLIC_URL": f"https://localhost:{port}",
                     "OIDC_MAIN_ISSUER": f"http://localhost:{port + 2}", "OIDC_MAIN_CLIENTID": config["client"], "OIDC_MAIN_CLIENTSECRET": config["secret"],
-                    "OIDC_MAIN_NAME": "Try provider", **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
+                    "OIDC_MAIN_NAME": "Try provider", "DB_URL": f"jdbc:postgresql://localhost:{port + 4}/kortopia", "DB_USER": "kortopia",
+                    "DB_PASSWORD": secrets.token_hex(24), **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
         env = {"SERVER_PORT": str(port + 1), **{"KORTOPIA_" + name: value for name, value in settings.items()}}
+        name = "kortopia-try-" + secrets.token_hex(4)
+        containers.append(name + "-db")
+        database(name + "-db", port + 4, settings["DB_PASSWORD"], () if args.jar else (port + 1, port + 2))
         if args.jar:
             provider(config, port + 2, "127.0.0.1")
             mine = {k: v for k, v in os.environ.items() if not k.startswith(("KORTOPIA_", "SPRING_", "SERVER_", "JDK_JAVA"))}
             with open(folder + "/server.log", "wb") as out:
                 process = subprocess.Popen([java25(args.java), "-jar", os.path.abspath(args.jar)], cwd=folder, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
                                            env={**mine, **env, "SERVER_ADDRESS": "127.0.0.1", "KORTOPIA_DATA_DIR": folder + "/data"})
-        else:  # Untried: the provider shares the server's network, so that localhost is the same for both.
-            name = "kortopia-try-" + secrets.token_hex(4)
+        else:  # The server and the provider share the database's network, so that localhost is the same for all three.
+            network = ("--network", f"container:{name}-db")
             with open(folder + "/provider.json", "w") as f: json.dump(config, f)
             containers.append(name)
-            # The values are passed through the environment, so that the passwords aren't in the list of processes.
-            os.environ.update(env)
-            run("docker", "run", "-d", "--name", name, "-p", f"127.0.0.1:{port + 1}:{port + 1}", "-p", f"127.0.0.1:{port + 2}:{port + 2}",
-                *(part for key in env for part in ("-e", key)), args.image, timeout=600)
+            # Without the image's own check, which asks port 8080 and would call the container unhealthy.
+            container(name, args.image, env, *network, "--no-healthcheck")
             containers.append(name + "-provider")
-            run("docker", "run", "-d", "--name", name + "-provider", "--network", "container:" + name, "-v", os.path.abspath(__file__) + ":/try/try_server.py:ro",
-                "-v", folder + "/provider.json:/try/provider.json:ro", "python:3-alpine", "python", "-I", "/try/try_server.py", "--provider-only", "/try/provider.json", timeout=600)
+            container(name + "-provider", "python:3-alpine", {}, *network, "-v", os.path.abspath(__file__) + ":/try/try_server.py:ro",
+                "-v", folder + "/provider.json:/try/provider.json:ro", command=("python", "-I", "/try/try_server.py", "--provider-only", "/try/provider.json"))
         begin = time.time()
         while True:
             try:
@@ -499,7 +530,7 @@ def main():
                 break
             except (OSError, http.client.HTTPException):
                 if time.time() - begin > 90 or (process and process.poll() is not None):
-                    log = open(folder + "/server.log", errors="replace").read() if process else run("docker", "logs", containers[0])
+                    log = open(folder + "/server.log", errors="replace").read() if process else logs(name)
                     sys.exit("The server didn't start:\n" + log[-4000:])
                 time.sleep(0.2)
         print("Delivering cards, prices and pictures...", flush=True)
