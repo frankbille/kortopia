@@ -3,6 +3,7 @@ import SwiftUI
 /// What the steps mean, for somebody who asks.
 struct ConditionHelp: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -30,7 +31,8 @@ struct ConditionHelp: View {
                 ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        // Half of an iPad on its side, or half a screen of very large text, shows next to nothing.
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private func description(_ step: CardCondition) -> LocalizedStringResource {
