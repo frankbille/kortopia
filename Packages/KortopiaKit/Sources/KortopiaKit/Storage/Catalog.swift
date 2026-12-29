@@ -1,0 +1,217 @@
+import Foundation
+import GRDB
+
+/// A set, with its cards by their place in the list.
+public struct CatalogSet: Hashable, Sendable {
+    /// Language and set id, such as "en/sv01".
+    public let id: String
+    public let name: String
+    /// Such as "2023-03-31".
+    public let releaseDate: String?
+    /// Printed set size, or 0 if the set doesn't print one.
+    public let official: Int
+    public let cards: [SavedCard]
+
+    public init(id: String, name: String, releaseDate: String?, official: Int, cards: [SavedCard]) {
+        (self.id, self.name, self.releaseDate, self.official, self.cards) = (id, name, releaseDate, official, cards)
+    }
+}
+
+/// Which pictures there are of a card. The values are part of their addresses, and change when the picture does.
+public struct CardPictures: Hashable, Sendable {
+    public let small: String?
+    public let large: String?
+}
+
+/// The server's cards and prices, as far as they have come. Only a copy: when the file can't be used, a new one is fetched.
+///
+/// In a file of its own, so that saving 25,000 cards never makes a change to the portfolio wait. Reading never waits for writing.
+public final class Catalog: Sendable {
+    let db: any DatabaseWriter
+
+    /// Part of the file's name. Raise it when the tables change or more is to be kept of what the server sends: then all is fetched again.
+    private static let version = 1
+
+    public convenience init(folder: URL) throws {
+        let files = FileManager.default
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "catalog-\(Self.version).sqlite"
+        for old in try files.contentsOfDirectory(atPath: folder.path) where old.hasPrefix("catalog-") && !old.hasPrefix(name) {
+            try? files.removeItem(at: folder.appending(path: old))
+        }
+        let path = folder.appending(path: name).path
+        do {
+            try self.init(path: path)
+        } catch {
+            for end in ["", "-wal", "-shm"] { try? files.removeItem(atPath: path + end) }
+            try self.init(path: path)
+        }
+    }
+
+    private convenience init(path: String) throws {
+        var configuration = Configuration()
+        // Behind the camera and everything the user does.
+        configuration.qos = .utility
+        try self.init(db: DatabasePool(path: path, configuration: configuration))
+    }
+
+    /// For tests and previews, and when there is no room for a file.
+    public static func inMemory() -> Catalog { try! Catalog(db: DatabaseQueue()) }
+
+    private init(db: any DatabaseWriter) throws {
+        self.db = db
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("tables") { db in
+            try db.create(table: "cardSet") { t in
+                t.primaryKey("id", .text)
+                t.column("name", .text).notNull()
+                t.column("releaseDate", .text)
+                t.column("official", .integer).notNull()
+                t.column("round", .integer).notNull()
+            }
+            try db.create(table: "card") { t in
+                t.primaryKey("id", .text)
+                t.column("setID", .text).notNull().indexed()
+                t.column("name", .text).notNull()
+                t.column("number", .text).notNull()
+                t.column("versions", .text).notNull()
+                t.column("small", .text)
+                t.column("large", .text)
+                t.column("round", .integer).notNull()
+            }
+            // All sources and currencies the server has, although only prices in euro are shown.
+            try db.create(table: "price", options: .withoutRowID) { t in
+                t.column("cardID", .text).notNull()
+                t.column("version", .text).notNull()
+                t.column("source", .text).notNull()
+                t.column("currency", .text).notNull()
+                t.column("market", .integer)
+                t.column("low", .integer)
+                t.column("round", .integer).notNull()
+                t.primaryKey(["cardID", "version", "source", "currency"])
+            }
+            try db.create(table: "priceDay") { t in
+                t.column("source", .text).notNull()
+                t.column("currency", .text).notNull()
+                t.column("day", .text).notNull()
+                t.primaryKey(["source", "currency"])
+            }
+            try FeedPosition.create(db)
+        }
+        try migrator.migrate(db)
+    }
+
+    public func close() { try? db.close() }
+
+    // MARK: Reading
+
+    // What can't be read is as if it hadn't come yet.
+
+    public func card(_ id: String) -> SavedCard? {
+        try? db.read { db -> SavedCard? in
+            try Row.fetchOne(db, sql: "\(Self.cards) WHERE card.id = ?", arguments: [id]).map(Self.card)
+        }
+    }
+
+    public func set(_ id: String) -> CatalogSet? {
+        try? db.read { db -> CatalogSet? in
+            guard let set = try Row.fetchOne(db, sql: "SELECT * FROM cardSet WHERE id = ?", arguments: [id]) else { return nil }
+            let cards = try Row.fetchAll(db, sql: "\(Self.cards) WHERE card.setID = ? ORDER BY card.id", arguments: [id]).map(Self.card)
+            return CatalogSet(id: id, name: set["name"], releaseDate: set["releaseDate"], official: set["official"], cards: cards)
+        }
+    }
+
+    public func pictures(_ cardID: String) -> CardPictures? {
+        try? db.read { db -> CardPictures? in
+            try Row.fetchOne(db.cachedStatement(sql: "SELECT small, large FROM card WHERE id = ?"), arguments: [cardID])
+                .map { CardPictures(small: $0["small"], large: $0["large"]) }
+        }
+    }
+
+    /// In euro. Cards without a price are left out.
+    public func prices(_ cardIDs: [String]) -> [String: CardPrices] { (try? db.read { try Self.prices($0, cardIDs) }) ?? [:] }
+
+    /// The same without holding up the caller.
+    public func currentPrices(_ cardIDs: [String]) async -> [String: CardPrices] { (try? await db.read { try Self.prices($0, cardIDs) }) ?? [:] }
+
+    /// Whether everything has come once: what isn't here then isn't on the server either.
+    public func isComplete(_ data: SyncedData) -> Bool { (try? db.read { try FeedPosition.read($0, data.name).complete }) ?? false }
+
+    private static let cards = """
+        SELECT card.*, cardSet.name AS setName, cardSet.official FROM card LEFT JOIN cardSet ON cardSet.id = card.setID
+        """
+
+    private static func card(_ row: Row) -> SavedCard {
+        let set: String = row["setID"], versions: String = row["versions"], number: String = row["number"]
+        let setID = String(set.drop { $0 != "/" }.dropFirst())
+        return SavedCard(id: row["id"], name: row["name"], number: shown(number, official: row["official"] ?? 0), setID: setID,
+                         setName: row["setName"] ?? setID, versions: (try? JSONDecoder().decode([String].self, from: Data(versions.utf8))) ?? [])
+    }
+
+    /// As the scanner's `Card.displayNumber`.
+    static func shown(_ number: String, official: Int) -> String {
+        official > 0 && number.first?.isNumber == true ? "\(number)/\(String(format: "%03d", official))" : "#\(number)"
+    }
+
+    private static func prices(_ db: Database, _ cardIDs: [String]) throws -> [String: CardPrices] {
+        let days = try Dictionary(Row.fetchAll(db, sql: "SELECT source, day FROM priceDay WHERE currency = 'EUR'").map { ($0["source"] as String, $0["day"] as String) }) { a, _ in a }
+        // Cardmarket's first, if there should be others.
+        let statement = try db.makeStatement(sql: """
+            SELECT version, source, market, low FROM price WHERE cardID = ? AND currency = 'EUR' ORDER BY source <> 'cardmarket', source, version
+            """)
+        var found: [String: CardPrices] = [:]
+        for id in Set(cardIDs) {
+            let rows = try Row.fetchAll(statement, arguments: [id])
+            guard let source: String = rows.first?["source"] else { continue }
+            func euro(_ cents: Int?) -> Double? { cents.map { Double($0) / 100 } }
+            found[id] = CardPrices(cardID: id, day: days[source], prices: rows.filter { $0["source"] == source }.map {
+                VersionPrice(version: $0["version"], eur: euro($0["market"]), eurLow: euro($0["low"]))
+            })
+        }
+        return found
+    }
+
+    // MARK: For previews and tests
+
+    public func store(_ set: CatalogSet) throws {
+        try db.write { db in
+            try db.execute(sql: "INSERT OR REPLACE INTO cardSet VALUES (?, ?, ?, ?, 1)", arguments: [set.id, set.name, set.releaseDate, set.official])
+            for card in set.cards {
+                // "001/198" and "#044" back to how the server has it.
+                let number = card.number.hasPrefix("#") ? String(card.number.dropFirst()) : String(card.number.prefix { $0 != "/" })
+                try db.execute(sql: "INSERT OR REPLACE INTO card VALUES (?, ?, ?, ?, ?, 'preview', 'preview', 1)",
+                               arguments: [card.id, set.id, card.name, number, String(decoding: JSONEncoder().encode(card.versions), as: UTF8.self)])
+            }
+        }
+    }
+
+    public func store(_ prices: CardPrices) throws {
+        try db.write { db in
+            for price in prices.prices {
+                func cents(_ euro: Double?) -> Int? { euro.map { Int(($0 * 100).rounded()) } }
+                try db.execute(sql: "INSERT OR REPLACE INTO price VALUES (?, ?, 'cardmarket', 'EUR', ?, ?, 1)",
+                               arguments: [prices.cardID, price.version, cents(price.eur), cents(price.eurLow)])
+            }
+            if let day = prices.day { try db.execute(sql: "INSERT OR REPLACE INTO priceDay VALUES ('cardmarket', 'EUR', ?)", arguments: [day]) }
+        }
+    }
+
+    /// As when all of it has come from the server.
+    public func markComplete() throws {
+        try db.write { db in
+            for data in [SyncedData.prices, .cards] {
+                try FeedPosition(cursor: nil, round: 1, fetchingAll: false, complete: true).save(db, data.name)
+            }
+        }
+    }
+}
+
+extension SyncedData {
+    var name: String {
+        switch self {
+        case .portfolio: PortfolioDatabase.feed
+        case .prices: "prices"
+        case .cards: "cards"
+        }
+    }
+}

@@ -31,7 +31,7 @@ extension Portfolio {
         // `entries` is newest first.
         case .newest: list = order.reversed ? found.reversed() : found
         case .name: list = CardSorting.byName(found, descending: order.reversed) { $0.card.name }
-        case .value: list = CardSorting.byValue(found, lowestFirst: order.reversed, amount: amount(of:))
+        case .value: list = CardSorting.byValue(found, lowestFirst: order.reversed, value: value(of:))
         }
         let copies = Self.copies(list)
         return [Group(id: "", setName: nil, entries: list, shown: copies, total: copies)]

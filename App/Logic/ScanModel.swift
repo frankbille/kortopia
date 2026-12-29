@@ -147,14 +147,15 @@ final class ScanModel {
         // Frames are recognised again.
         if case .failed = phase { phase = .idle }
         switch update.event {
-        case .accept(let card, let how):
+        case .accept(let found, let how):
+            let card = portfolio.named(found)
             show(scan(for: card), numberOnly: how == .numberOnly, stamp: update.stamp)
             foundCount += 1
         case .choose(let cards):
             others = 0
             discarded = false
             chooseStamp = update.stamp
-            phase = .choose(cards)
+            phase = .choose(cards.map(portfolio.named))
         case .none, .abandoned:
             others = update.other ? others + 1 : 0
             let seen = update.present && (update.other || !discarded)
@@ -195,7 +196,7 @@ final class ScanModel {
         }
         list(scan)
         phase = .found
-        showPrices(scan.card)
+        portfolio.prices.load([scan.card.id])
     }
 
     /// Keeps a listed scan in its place. A new or removed one goes to the top, and then removing can no longer be undone.
@@ -211,17 +212,11 @@ final class ScanModel {
         }
     }
 
-    /// The stored price at once, then a fresh one if it is old.
-    private func showPrices(_ card: Card) {
-        portfolio.prices.load([card.id])
-        Task { await portfolio.prices.refresh([card.id], olderThan: PriceBook.scanAge) }
-    }
-
     /// Looking at a choice doesn't choose it: that happens when it is added.
     func preview(_ card: Card) {
         guard case .choose(let cards) = phase, cards.contains(card) else { return }
         previewed = card
-        showPrices(card)
+        portfolio.prices.load([card.id])
     }
 
     func closePreview() { previewed = nil }

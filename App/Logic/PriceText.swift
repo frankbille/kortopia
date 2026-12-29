@@ -8,7 +8,7 @@ struct ShownCurrency: Equatable {
 
     static let euro = ShownCurrency(code: "EUR", perEuro: 1)
     /// Temporary: a fixed rate, good enough because the krone is pegged to the euro. Real exchange rates and a choice of currency
-    /// replace it: https://github.com/frankbille/kortopia/issues/6
+    /// replace it: https://github.com/frankbille/kortopia/issues/32
     static let krone = ShownCurrency(code: "DKK", perEuro: 7.47)
 
     /// Decided by the region of the phone, not by the language of the app.
@@ -16,31 +16,32 @@ struct ShownCurrency: Equatable {
 }
 
 enum PriceText {
-    /// The euro price if there is one, in the currency it is shown in, else dollars. Nil without any price.
+    /// In the currency it is shown in. Nil without a price.
     static func amount(_ price: VersionPrice?, locale: Locale = .autoupdatingCurrent) -> String? {
-        if let eur = price?.eur ?? price?.eurLow { return euro(eur, locale: locale) }
-        return price?.usd.map { money($0, "USD", locale) }
+        price?.value.map { euro($0, locale: locale) }
     }
 
+    /// - Parameter prices: nil when they haven't come yet.
     static func text(_ prices: CardPrices?, version: String, locale: Locale = .autoupdatingCurrent) -> String {
-        amount(prices?.prices.first { $0.version == version }, locale: locale) ?? none
-    }
-
-    /// Both prices of a version whose price is uncertain, else nil.
-    static func uncertain(_ price: VersionPrice?, locale: Locale = .autoupdatingCurrent) -> (cardmarket: String, tcgplayer: String)? {
-        guard let price, price.isUncertain, let eur = price.eur ?? price.eurLow, let usd = price.usd else { return nil }
-        return (euro(eur, locale: locale), money(usd, "USD", locale))
+        guard let prices else { return unknown }
+        return amount(prices.prices.first { $0.version == version }, locale: locale) ?? none
     }
 
     /// An amount in euro, in the currency it is shown in.
     static func euro(_ value: Double, locale: Locale = .autoupdatingCurrent) -> String {
         let currency = ShownCurrency.of(locale)
-        return money(value * currency.perEuro, currency.code, locale)
+        return (value * currency.perEuro).formatted(.currency(code: currency.code).locale(locale))
+    }
+
+    /// The day in UTC, wherever the phone is.
+    static func day(_ text: String?) -> Date? { text.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } }
+
+    static func day(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return date.formatted(Date.FormatStyle(date: .long, time: .omitted, calendar: calendar, timeZone: .gmt))
     }
 
     static var none: String { String(localized: "No price") }
-
-    private static func money(_ value: Double, _ currency: String, _ locale: Locale) -> String {
-        value.formatted(.currency(code: currency).locale(locale))
-    }
+    static let unknown = "–"
 }

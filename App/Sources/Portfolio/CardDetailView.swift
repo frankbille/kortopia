@@ -3,7 +3,7 @@ import SwiftUI
 
 struct CardDetailView: View {
     let portfolio: Portfolio
-    let id: UUID
+    let id: PortfolioEntry.ID
     /// To open the set of the card. Nil: the card was opened from its set, which is right behind it.
     var cardList: CardList?
     @State private var openSet: SetModel?
@@ -57,7 +57,7 @@ struct CardDetailView: View {
     }
 
     private func picture(_ entry: PortfolioEntry) -> some View {
-        CardImageView(entry.card, size: .high)
+        CardImageView(entry.card, size: .large)
             .shadow(radius: 8, y: 4)
     }
 
@@ -86,7 +86,7 @@ struct CardDetailView: View {
                 .tint(.primary)
                 .accessibilityHint(Text("Shows the set"))
                 LabeledContent("Number", value: entry.card.number)
-                Stepper(value: quantity(entry), in: 1...999) {
+                Stepper(value: quantity(entry), in: 1...max(999, entry.quantity)) {
                     LabeledContent("Quantity", value: entry.quantity.formatted())
                 }
                 let choices = unique(entry.card.versions + [entry.version]).filter { !$0.isEmpty || entry.version.isEmpty }
@@ -101,21 +101,18 @@ struct CardDetailView: View {
                     LabeledContent {
                         VStack(alignment: .trailing) {
                             Text(verbatim: PriceText.amount(price) ?? PriceText.none).foregroundStyle(.primary).monospacedDigit()
-                            Text(verbatim: price.eur ?? price.eurLow != nil ? "Cardmarket" : "TCGplayer").font(.caption)
-                            if let both = PriceText.uncertain(price) {
-                                Text("Uncertain: \(both.tcgplayer) at TCGplayer").font(.caption).foregroundStyle(.orange)
-                            }
+                            Text(verbatim: "Cardmarket").font(.caption)
                         }
                     } label: {
                         Text(verbatim: names[price.version] ?? price.version)
                             .fontWeight(price.version == entry.version ? .semibold : .regular)
                     }
                 }
-                if prices?.prices.isEmpty ?? true { Text("No price") }
+                if prices == nil { Text("Price not fetched yet") } else if prices?.prices.isEmpty == true { Text("No price") }
             } header: {
                 Text("Price per card")
             } footer: {
-                if let fetched = prices?.fetchedAt { Text("Fetched \(fetched.formatted(.relative(presentation: .named)))") }
+                if let day = PriceText.day(prices?.day) { Text("Prices from \(PriceText.day(day))") }
             }
             Section {
                 Button("Remove from portfolio", systemImage: "trash", role: .destructive) { confirmRemove = true }

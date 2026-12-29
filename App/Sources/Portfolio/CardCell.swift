@@ -29,11 +29,15 @@ struct CardCell: View {
         return "\(card.number) · \(VersionName.names(card.versions)[version] ?? VersionName.name(version))"
     }
 
-    /// Euro if there is a price in euro, else dollars.
-    static func value(_ amount: CardSorting.Amount) -> String {
-        if let eur = amount.eur { return PriceText.euro(eur) }
-        return PriceText.amount(VersionPrice(version: "", usd: amount.usd)) ?? PriceText.none
+    /// - Parameter known: false when the prices haven't come yet.
+    static func value(_ euro: Double?, known: Bool) -> String { euro.map { PriceText.euro($0) } ?? (known ? PriceText.none : PriceText.unknown) }
+
+    static func value(of entry: PortfolioEntry, in portfolio: Portfolio) -> String {
+        value(portfolio.value(of: entry), known: portfolio.prices[entry.card.id] != nil)
     }
+
+    /// "–" says nothing when it is read aloud.
+    static func spoken(_ value: String) -> String { value == PriceText.unknown ? String(localized: "Price not fetched yet") : value }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -70,8 +74,8 @@ struct CardCell: View {
 extension CardCell {
     /// An entry of the portfolio.
     init(portfolio: Portfolio, entry: PortfolioEntry) {
-        let detail = Self.detail(entry.card, version: entry.version), value = Self.value(portfolio.amount(of: entry))
+        let detail = Self.detail(entry.card, version: entry.version), value = Self.value(of: entry, in: portfolio)
         self.init(card: entry.card, detail: detail, value: value, quantity: entry.quantity,
-                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(value)", state: Text("\(entry.quantity) cards"))
+                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(value))", state: Text("\(entry.quantity) cards"))
     }
 }

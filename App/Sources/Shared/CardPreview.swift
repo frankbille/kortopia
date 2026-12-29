@@ -63,7 +63,7 @@ struct CardPreview<Footer: View>: View {
     }
 
     private var picture: some View {
-        CardImageView(card, size: .high)
+        CardImageView(card, size: .large)
             .shadow(radius: 8, y: 4)
     }
 
@@ -76,9 +76,6 @@ struct CardPreview<Footer: View>: View {
                 Text(verbatim: "\(card.setName) · \(card.number)").font(.subheadline).foregroundStyle(.secondary)
             }
             if owned > 0 { Text("You have \(owned)").font(.footnote.weight(.semibold)) }
-            if let both = PriceText.uncertain(prices?.prices.first { $0.version == version }) {
-                Text("Uncertain price: \(both.cardmarket) or \(both.tcgplayer)").font(.caption).foregroundStyle(.orange)
-            }
             VersionChips(versions: card.versions, version: version, prices: prices, height: chipHeight, added: added) { version = $0 }
         }
         .fixedSize(horizontal: false, vertical: true)

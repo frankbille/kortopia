@@ -3,64 +3,74 @@ import KortopiaKit
 import Observation
 import SwiftUI
 
-/// Card pictures: kept in memory, else read from the app or the disk, else downloaded.
+/// Card pictures: kept in memory, else read from the phone, else fetched from the server and kept.
 @Observable
 final class CardImages {
+    @ObservationIgnored private let catalog: Catalog
     @ObservationIgnored private let store: CardImageStore
     @ObservationIgnored private let cache = NSCache<NSString, UIImage>()
-    @ObservationIgnored private let bundled = Bundle.main.resourceURL?.appending(path: "CardImages")
+    /// Rises when a picture that couldn't be shown may be there now.
+    private(set) var tries = 0
 
-    init(directory: URL, offline: Bool) {
-        store = offline
-            ? CardImageStore(directory: directory, bundled: bundled) { _ in throw URLError(.notConnectedToInternet) }
-            : CardImageStore(directory: directory, bundled: bundled)
+    init(catalog: Catalog, store: CardImageStore) { (self.catalog, self.store) = (catalog, store) }
+
+    /// Other cards, or other pictures of them, have come from the server.
+    func changed() {
+        cache.removeAllObjects()
+        tries += 1
     }
 
+    /// The server can be reached again.
+    func retry() { tries += 1 }
+
     /// What can be shown at once.
-    func now(_ cardID: String, _ image: String?, _ size: CardImageSize) -> UIImage? {
+    func now(_ cardID: String, _ size: CardImageSize) -> UIImage? {
         let key = "\(size.rawValue) \(cardID)" as NSString
         if let found = cache.object(forKey: key) { return found }
-        var found = image.flatMap { store.stored($0, size: size) }.flatMap(UIImage.init(data:))
-        // Some cards have a picture in the app but no address to download it from.
-        if found == nil, size == .low, cardID.hasPrefix("en/"), let bundled {
-            found = UIImage(contentsOfFile: bundled.appending(path: "\(cardID.dropFirst(3)).webp").path)
-        }
-        if let found { cache.setObject(found, forKey: key) }
+        guard let found = store.stored(cardID, size, version: version(cardID, size)).flatMap(UIImage.init(data:)) else { return nil }
+        cache.setObject(found, forKey: key)
         return found
     }
 
-    func load(_ cardID: String, _ image: String?, _ size: CardImageSize) async -> UIImage? {
-        if let found = now(cardID, image, size) { return found }
-        guard let image, let data = try? await store.data(for: image, size: size), let loaded = UIImage(data: data) else { return nil }
+    /// Nil: the server has no picture, or can't be reached.
+    func load(_ cardID: String, _ size: CardImageSize) async -> UIImage? {
+        guard let version = version(cardID, size), let data = try? await store.data(for: cardID, size, version: version),
+              let loaded = UIImage(data: data) else { return now(cardID, size) }
         cache.setObject(loaded, forKey: "\(size.rawValue) \(cardID)" as NSString)
         return loaded
+    }
+
+    private func version(_ cardID: String, _ size: CardImageSize) -> String? {
+        let pictures = catalog.pictures(cardID)
+        return size == .small ? pictures?.small : pictures?.large
     }
 }
 
 /// A card picture, or a drawn stand-in with the name and number.
 struct CardImageView: View {
     let cardID: String
-    let image: String?
     let name: String
     let number: String
-    var size = CardImageSize.low
+    var size = CardImageSize.small
 
     @Environment(CardImages.self) private var images
     @State private var loaded: (id: String, image: UIImage)?
 
-    init(_ card: Card, size: CardImageSize = .low) {
-        (cardID, image, name, number) = (card.id, card.image, card.name, card.displayNumber)
+    private struct Wanted: Hashable { let cardID: String, tries: Int }
+
+    init(_ card: Card, size: CardImageSize = .small) {
+        (cardID, name, number) = (card.id, card.name, card.displayNumber)
         self.size = size
     }
 
-    init(_ card: SavedCard, size: CardImageSize = .low) {
-        (cardID, image, name, number) = (card.id, card.image, card.name, card.number)
+    init(_ card: SavedCard, size: CardImageSize = .small) {
+        (cardID, name, number) = (card.id, card.name, card.number)
         self.size = size
     }
 
     var body: some View {
-        let shown = (loaded?.id == cardID ? loaded?.image : nil) ?? images.now(cardID, image, size)
-            ?? (size == .high ? images.now(cardID, image, .low) : nil)
+        let shown = (loaded?.id == cardID ? loaded?.image : nil) ?? images.now(cardID, size)
+            ?? (size == .large ? images.now(cardID, .small) : nil)
         Color.clear
             .aspectRatio(CardGeometry.aspect, contentMode: .fit)
             .overlay {
@@ -85,8 +95,8 @@ struct CardImageView: View {
                 }
             }
             .accessibilityHidden(true)
-            .task(id: cardID) {
-                if let image = await images.load(cardID, image, size) { loaded = (cardID, image) }
+            .task(id: Wanted(cardID: cardID, tries: images.tries)) {
+                if let image = await images.load(cardID, size) { loaded = (cardID, image) }
             }
     }
 }

@@ -1,19 +1,19 @@
 import CardScanner
 import Foundation
 import KortopiaKit
-import Synchronization
 import Testing
 @testable import AppLogic
 
 private func listed(_ cards: [Card], set: String = "sv01", language: String = "en", official: Int = 0,
-                    released: String = "2023-03-31") -> CardSetInfo {
-    CardSetInfo(language: language, setID: set, name: "Scarlet & Violet", releaseDate: released, official: official, cards: cards[...])
+                    released: String = "2023-03-31") -> CatalogSet {
+    CatalogSet(id: "\(language)/\(set)", name: "Scarlet & Violet", releaseDate: released, official: official, cards: cards.map(SavedCard.init))
 }
 
-private func cardList(_ sets: CardSetInfo...) -> CardList {
-    let list = CardList()
-    list.loaded(sets)
-    return list
+/// A card list that has all come.
+private func cardList(_ sets: CatalogSet..., in catalog: Catalog = .inMemory()) -> CardList {
+    for set in sets { try! catalog.store(set) }
+    try! catalog.markComplete()
+    return CardList(catalog: catalog)
 }
 
 /// Cards 001 to 004, of which 003 is named to come first by name.
@@ -24,19 +24,9 @@ private func model(_ owned: Portfolio, _ list: CardList, id: String = "en/sv01")
     SetModel(id: id, name: "Scarlet & Violet", portfolio: owned, list: list)
 }
 
-private func numbers(_ items: [SetModel.Item]) -> [Int] { items.map { Int($0.card.number.prefix(3))! } }
+private func numbers(_ items: [SetModel.Item]) -> [Int] { items.map { Int($0.card.number.drop { $0 == "#" }.prefix(3))! } }
 
-private func priced(_ prices: [String: VersionPrice]) -> Portfolio {
-    Portfolio(source: FixedPrices(prices: prices)) { try .inMemory() }
-}
-
-private final class CountingPrices: PriceSource {
-    let asked = Mutex<[String]>([])
-    func prices(for cardID: String) async throws -> [VersionPrice] {
-        asked.withLock { $0.append(cardID) }
-        return []
-    }
-}
+private func priced(_ prices: [String: [VersionPrice]]) throws -> Portfolio { portfolio(catalog: try catalog(prices: prices)) }
 
 struct SetCards {
     @Test func oneCardWhateverTheVersionsAndCopies() {
@@ -51,33 +41,26 @@ struct SetCards {
         #expect(all.map(\.owned) == [false, true, false, false])
     }
 
-    @Test func aMissingCardIsWorthOneOfItsMostCommonVersion() async {
-        let owned = priced(["en/sv01-001": VersionPrice(version: "reverse", eur: 9)])
+    @Test func aMissingCardIsWorthOneOfItsMostCommonVersion() throws {
+        let owned = try priced(["en/sv01-001": [euro(9, "reverse")]])
         owned.add(card("sv01-002"), version: "normal")
         let set = model(owned, cardList(listed(cards)))
-        await set.refreshMissing(among: ["en/sv01-001"])
         let missing = set.items(.all, .init(.number))[0]
         #expect(set.isPriceKnown(missing))
-        #expect(set.amount(missing) == CardSorting.Amount()) // never the reverse version's price
+        #expect(set.value(missing) == nil) // never the reverse version's price
     }
 
-    @Test func ourCardsAreWorthAllVersionsInEuroElseInDollars() async {
-        let owned = priced(["en/sv01-001": VersionPrice(version: "normal", eur: 2, usd: 3),
-                            "en/sv01-002": VersionPrice(version: "normal", usd: 4)])
-        for number in [1, 1, 2, 2] { owned.add(cards[number - 1], version: "normal") }
+    @Test func ourCardsAreWorthAllCopiesOfAllVersions() throws {
+        let owned = try priced(["en/sv01-001": [euro(2)], "en/sv01-002": [euro(nil, low: 4)]])
+        for number in [1, 1, 2, 2, 3] { owned.add(cards[number - 1], version: "normal") }
         owned.add(cards[0], version: "reverse")
-        await owned.refreshPrices()
         let mine = model(owned, cardList(listed(cards)))
-        #expect(mine.items(.owned, .init(.number)).map(mine.amount) == [.init(eur: 4), .init(usd: 8)])
+        #expect(mine.items(.owned, .init(.number)).map(mine.value) == [4, 8, nil])
     }
 
-    @Test func sortedBothWaysWithUnknownPricesLast() async {
-        let owned = priced(["en/sv01-001": VersionPrice(version: "normal", eur: 1),
-                            "en/sv01-002": VersionPrice(version: "normal", eur: 5),
-                            "en/sv01-003": VersionPrice(version: "normal", usd: 100)])
+    @Test func sortedBothWaysWithUnknownPricesLast() throws {
+        let owned = try priced(["en/sv01-001": [euro(1)], "en/sv01-002": [euro(5)]])
         let set = model(owned, cardList(listed(cards)))
-        await set.refreshMissing(among: cards.map(\.id))
-        set.settle()
         func order(_ sort: SetModel.Sort, _ reversed: Bool) -> [Int] { numbers(set.items(.all, .init(sort, reversed: reversed))) }
         #expect(order(.number, false) == [1, 2, 3, 4] && order(.number, true) == [4, 3, 2, 1])
         // Cards with the same name stay by number.
@@ -85,14 +68,16 @@ struct SetCards {
         #expect(order(.value, false) == [2, 1, 3, 4] && order(.value, true) == [1, 2, 3, 4])
     }
 
-    @Test func cardsDontMoveWhilePricesComeIn() async {
-        let owned = priced(["en/sv01-004": VersionPrice(version: "normal", eur: 1)])
+    @Test func cardsDontMoveWhilePricesComeIn() async throws {
+        let catalog = Catalog.inMemory(), owned = portfolio(catalog: catalog)
         owned.add(cards[0], version: "normal")
-        let set = model(owned, cardList(listed(cards)))
-        await set.refreshMissing(among: cards.map(\.id))
+        let set = model(owned, cardList(listed(cards), in: catalog))
         let byValue = SetModel.Order(.value)
         #expect(numbers(set.items(.all, byValue)) == [1, 2, 3, 4])
-        #expect(set.amount(set.items(.all, byValue)[3]).eur == 1) // shown at once
+        try catalog.store(CardPrices(cardID: "en/sv01-004", prices: [euro(1)]))
+        await owned.prices.reload()
+        #expect(numbers(set.items(.all, byValue)) == [1, 2, 3, 4])
+        #expect(set.value(set.items(.all, byValue)[3]) == 1) // shown at once
         owned.setQuantity(5, of: owned.entries[0])
         #expect(numbers(set.items(.all, byValue)) == [1, 2, 3, 4])
         set.settle()
@@ -130,19 +115,20 @@ struct SetCards {
         #expect(model(portfolio(), cardList(listed(cards, official: 198))).total == 198)
     }
 
-    @Test func theListMayArriveLater() {
-        let list = CardList(), owned = portfolio()
+    @Test func theListMayArriveLater() throws {
+        let catalog = Catalog.inMemory(), list = CardList(catalog: catalog), owned = portfolio()
         owned.add(cards[1], version: "normal")
         let set = model(owned, list)
         #expect(set.loading && !set.listed && set.items(.all, .init(.number)).count == 1)
-        list.loaded([listed(cards)])
+        try catalog.store(listed(cards))
+        try catalog.markComplete()
+        list.changed()
         #expect(!set.loading && set.listed && set.items(.all, .init(.number)).count == 4)
-    }
-
-    @Test func aListThatFailedToLoadIsNotWaitedFor() {
-        let list = CardList()
-        list.loaded(nil)
-        #expect(!list.loading && list["en/sv01"] == nil)
+        // And it may grow with a later sync.
+        try catalog.store(listed([card("sv01-005")]))
+        #expect(set.total == 4)
+        list.changed()
+        #expect(set.total == 5)
     }
 
     @Test func twoLanguagesWithTheSameSetAreKeptApart() {
@@ -157,19 +143,6 @@ struct SetCards {
     @Test func releasedOnADayInUTC() {
         #expect(model(portfolio(), cardList(listed(cards))).released == Date(timeIntervalSince1970: 1_680_220_800))
         #expect(model(portfolio(), cardList(listed(cards, released: "soon"))).released == nil)
-    }
-
-    @Test func openingASetFetchesNothing() async {
-        let source = CountingPrices()
-        let owned = Portfolio(source: source) { try .inMemory() }
-        owned.add(cards[0], version: "normal")
-        let set = model(owned, cardList(listed(cards)))
-        _ = set.items(.all, .init(.value))
-        set.settle()
-        try? await Task.sleep(for: .milliseconds(100))
-        #expect(source.asked.withLock { $0 }.isEmpty)
-        await set.refreshMissing(among: ["en/sv01-001", "en/sv01-003"])
-        #expect(source.asked.withLock { $0 } == ["en/sv01-003"]) // the other one is ours
     }
 
     @Test(arguments: SetModel.Sort.allCases)

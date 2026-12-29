@@ -66,12 +66,8 @@ struct FoundPanel: View {
         if result.numberOnly {
             Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
                 .font(.caption).foregroundStyle(.orange).lineLimit(2).minimumScaleFactor(0.8)
-        } else {
-            if let owned = result.ownership.text { Text(verbatim: owned).font(.footnote.weight(.semibold)) }
-            if let both = PriceText.uncertain(result.prices?.prices.first { $0.version == result.version }) {
-                Text("Uncertain price: \(both.cardmarket) or \(both.tcgplayer)")
-                    .font(.caption).foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.7)
-            }
+        } else if let owned = result.ownership.text {
+            Text(verbatim: owned).font(.footnote.weight(.semibold))
         }
     }
 }

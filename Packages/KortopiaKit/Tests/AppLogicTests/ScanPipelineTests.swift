@@ -14,7 +14,8 @@ struct ScanPipelineTests {
 
     init() {
         // There are no cards here. That is said, and forgotten.
-        pipeline.load(cardData: .temporaryDirectory.appending(path: UUID().uuidString)) { [updates] in updates.all.append($0) }
+        pipeline.load(cardData: .temporaryDirectory.appending(path: UUID().uuidString))
+        pipeline.begin { [updates] in updates.all.append($0) }
     }
 
     /// What is reported about a frame that shows this card with its number.

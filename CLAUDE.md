@@ -12,12 +12,12 @@ Keep that file and this one up to date in the same commit when something they de
 - **Scanning is super fast.** It is used while trading with someone, so the app opens on the scanner, ready to scan. Never trade this away.
 - **A wrong card is worse than no card.** Its price would be wrong too, in the middle of a trade.
 - **The portfolio may be wiped, for now.** The app is pre-release, and the owner accepts a wipe when a change needs it. Say so in the pull request.
-  Don't wipe without a reason: keep it when that is easy. The owner says when this ends; then the portfolio must never be lost, since the
-  device has the only copy.
-- Everything works offline. Only prices, and images that aren't on the device yet, need a connection.
+  Don't wipe without a reason: keep it when that is easy. The owner says when this ends. What hasn't reached the server is only on the
+  device, so a change to the portfolio must never be lost on the way.
+- Everything works offline, from the copy of the server's data on the device. Only what is new, and images that aren't there yet, need a connection.
 - **The scanner is a library of its own**, so that new cards or a better scanner don't mean running every test, and the other way round.
 - A modern, native look. Danish matters as much as English.
-- Japanese and Chinese cards will be added later, perhaps from another source than TCGdex. Don't build anything that assumes English cards.
+- Japanese and Chinese cards will be added later, perhaps from another source than the English ones. Don't build anything that assumes English cards.
 
 The name is Kortopia: one word, capital K, `kortopia` in identifiers. It is decided. Never put "Pokémon" or a Pokémon's name in the app's
 name, and no official logos or characters in the icon or branding.

@@ -6,233 +6,329 @@ public enum PortfolioError: Error, Equatable {
     case newerVersion
     /// The database fails SQLite's integrity check. It has not been touched.
     case damaged
-    case entryNotFound
+    /// It belongs to somebody else than the one who is signed in. It has not been touched.
+    case anotherUser
 }
 
-/// The owner's portfolio and the last known prices. The device holds the only copy of the portfolio,
-/// so nothing here ever answers a storage error by deleting data.
+/// One user's portfolio: a row for each physical copy, and a queue of what was done here and hasn't reached the server.
+///
+/// **A change and its place in the queue are saved in the same transaction**, so there is never one without the other. The queue may be the only
+/// place a change exists, so nothing here ever answers a storage error by deleting data.
 public final class PortfolioDatabase: Sendable {
-    let queue: DatabaseQueue
+    let db: any DatabaseWriter
+    static let feed = "portfolio"
+    /// The most changes in one request. The server takes 5,000, and a body of 8 MB.
+    static let mostChanges = 1000
+    /// Few enough copies in an answer that saving them never keeps somebody waiting who adds a card meanwhile.
+    static let mostCopies = 500
 
-    public convenience init(url: URL) throws {
+    /// - Parameter owner: the server's id for the user. The first one is written in the database, and from then on nobody else can open it.
+    public convenience init(url: URL, owner: String) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try self.init(queue: DatabaseQueue(path: url.path, configuration: Self.configuration))
+        if FileManager.default.fileExists(atPath: url.path) { try Self.look(url, owner: owner) }
+        // A pool, so that reading never waits for a sync that writes.
+        let pool = try DatabasePool(path: url.path)
+        try pool.writeWithoutTransaction { db in
+            // Makes a committed write survive power loss on Apple devices.
+            try db.execute(sql: "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON")
+        }
+        try self.init(db: pool, owner: owner)
     }
 
     /// For tests and previews.
-    public static func inMemory() throws -> PortfolioDatabase {
-        try PortfolioDatabase(queue: DatabaseQueue(configuration: configuration))
+    public static func inMemory(owner: String = "nobody") throws -> PortfolioDatabase {
+        try PortfolioDatabase(db: DatabaseQueue(), owner: owner)
     }
 
-    private init(queue: DatabaseQueue) throws {
-        self.queue = queue
-        // Look before writing anything.
-        try queue.read { db in
-            if try Self.migrator.hasBeenSuperseded(db) { throw PortfolioError.newerVersion }
-            if try String.fetchOne(db, sql: "PRAGMA quick_check") != "ok" { throw PortfolioError.damaged }
+    private init(db: any DatabaseWriter, owner: String) throws {
+        self.db = db
+        try Self.migrator.migrate(db)
+        try db.write { db in
+            let known = try String.fetchOne(db, sql: "SELECT user FROM owner")
+            if known == nil { try db.execute(sql: "INSERT INTO owner (user) VALUES (?)", arguments: [owner]) }
+            if let known, known != owner { throw PortfolioError.anotherUser }
         }
-        try Self.migrator.migrate(queue)
     }
 
-    private static var configuration: Configuration {
+    /// Before anything is written, not even what opening a database writes.
+    private static func look(_ url: URL, owner: String) throws {
+        // Without this file beside it, as in a copy of the database, SQLite can't open it only to read. An empty one says nothing.
+        let log = url.path + "-wal"
+        if !FileManager.default.fileExists(atPath: log) { FileManager.default.createFile(atPath: log, contents: nil) }
         var configuration = Configuration()
-        // Makes a committed write survive power loss on Apple devices.
-        configuration.prepareDatabase { try $0.execute(sql: "PRAGMA fullfsync = ON") }
-        return configuration
+        configuration.readonly = true
+        try DatabaseQueue(path: url.path, configuration: configuration).read { db in
+            if try String.fetchOne(db, sql: "PRAGMA quick_check") != "ok" { throw PortfolioError.damaged }
+            if try migrator.hasBeenSuperseded(db) { throw PortfolioError.newerVersion }
+            if try db.tableExists("owner"), let known = try String.fetchOne(db, sql: "SELECT user FROM owner"), known != owner {
+                throw PortfolioError.anotherUser
+            }
+        }
     }
+
+    /// Nothing more can be saved, also not by an answer that is still on its way.
+    public func close() { try? db.close() }
 
     /// Released migrations are never edited. A new one needs a new test fixture.
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1") { db in
-            try db.create(table: "entry") { t in
+            try db.create(table: "owner") { t in t.column("user", .text).notNull() }
+            try db.create(table: "copy") { t in
                 t.primaryKey("id", .text)
-                t.column("cardID", .text).notNull()
+                t.column("cardID", .text).notNull().indexed()
                 t.column("version", .text).notNull()
-                t.column("quantity", .integer).notNull()
-                t.column("addedAt", .double).notNull()
-                t.column("updatedAt", .double).notNull()
+                t.column("condition", .text).notNull()
+                t.column("addedAt", .integer).notNull()
                 t.column("name", .text).notNull()
                 t.column("number", .text).notNull()
                 t.column("setID", .text).notNull()
                 t.column("setName", .text).notNull()
-                t.column("image", .text)
                 t.column("versions", .text).notNull()
-                t.uniqueKey(["cardID", "version"])
+                // The server has said that it has this copy.
+                t.column("onServer", .boolean).notNull()
+                t.column("round", .integer).notNull()
             }
-            try db.create(table: "cardPrices") { t in
-                t.primaryKey("cardID", .text)
-                t.column("fetchedAt", .double).notNull()
-                t.column("checkedAt", .double).notNull()
-                t.column("prices", .text).notNull()
+            try db.create(table: "change") { t in
+                t.autoIncrementedPrimaryKey("place")
+                t.column("id", .text).notNull().unique()
+                t.column("type", .text).notNull()
+                t.column("copy", .text).notNull().indexed()
+                t.column("card", .text)
+                t.column("version", .text)
+                t.column("condition", .text)
+                t.column("at", .integer).notNull()
             }
+            try FeedPosition.create(db)
         }
         return migrator
     }
 
-    // MARK: Portfolio
+    // MARK: Reading
 
     /// Newest first.
-    public func entries() throws -> [PortfolioEntry] {
-        try queue.read { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM entry ORDER BY addedAt DESC, rowid DESC").map(Self.entry)
+    public func entries() throws -> [PortfolioEntry] { try db.read { try Self.entries($0) } }
+
+    /// The same without holding up the caller.
+    public func currentEntries() async throws -> [PortfolioEntry] { try await db.read { try Self.entries($0) } }
+
+    /// The entries of these cards, newest first.
+    public func entries(of cardIDs: Set<String>) throws -> [PortfolioEntry] {
+        try db.read { db in
+            try Self.entries(db, where: "WHERE cardID IN (\(databaseQuestionMarks(count: cardIDs.count)))", StatementArguments(Array(cardIDs)))
         }
     }
 
-    /// Inserts, or raises the quantity of the entry with this card and version.
+    /// Cards with something that hasn't reached the server.
+    public func unsent() throws -> Int {
+        try db.read { db in
+            // While everything is fetched once more, the server may have lost what hasn't come yet.
+            let position = try FeedPosition.read(db, Self.feed), again = position.fetchingAll && position.complete
+            return try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM (SELECT copy FROM change UNION SELECT id FROM copy WHERE NOT onServer OR (? AND round <> ?))
+                """, arguments: [again, position.round])!
+        }
+    }
+
+    /// The whole portfolio has been fetched once, so what is here is what there is.
+    public func isComplete() throws -> Bool { try db.read { try FeedPosition.read($0, Self.feed).complete } }
+
+    private static func entries(_ db: Database, where condition: String = "", _ arguments: StatementArguments = []) throws -> [PortfolioEntry] {
+        var found: [PortfolioEntry.ID: (card: SavedCard, copies: [PortfolioCopy])] = [:]
+        // Most cards have the same few versions.
+        var versions: [String: [String]] = [:]
+        let rows = try Row.fetchCursor(db, sql: "SELECT *, rowid AS row FROM copy \(condition) ORDER BY addedAt DESC, row DESC", arguments: arguments)
+        while let row = try rows.next() {
+            let copy = PortfolioCopy(id: row["id"], addedAt: Date(milliseconds: row["addedAt"]), row: row["row"])
+            let id = PortfolioEntry.ID(cardID: row["cardID"], version: row["version"])
+            if found[id] == nil {
+                let text: String = row["versions"]
+                if versions[text] == nil { versions[text] = decode(text) }
+                found[id] = (SavedCard(id: id.cardID, name: row["name"], number: row["number"], setID: row["setID"], setName: row["setName"],
+                                       versions: versions[text]!), [])
+            }
+            found[id]!.copies.append(copy)
+        }
+        return found.map { PortfolioEntry(card: $1.card, version: $0.version, copies: $1.copies) }.sorted(by: PortfolioEntry.isNewer)
+    }
+
+    private static func decode(_ versions: String) -> [String] { (try? JSONDecoder().decode([String].self, from: Data(versions.utf8))) ?? [] }
+
+    // MARK: Changes made here
+
+    // They are about copies and never about a number of them: "one less" of what was on the screen stays right, whatever another device
+    // did in the meantime.
+
+    /// The new copies, in the order they were added.
     @discardableResult
-    public func add(_ card: SavedCard, version: String, quantity: Int = 1) throws -> PortfolioEntry {
-        let quantity = max(quantity, 1)
-        return try queue.write { db in
-            let now = Date()
-            guard var entry = try Self.entry(db, cardID: card.id, version: version) else {
-                let entry = PortfolioEntry(card: card, version: version, quantity: quantity, addedAt: now, updatedAt: now)
-                try Self.save(entry, db)
-                return entry
+    public func add(_ card: SavedCard, version: String, count: Int = 1, at time: Date = Date()) throws -> [String] {
+        let ids = (0..<count).map { _ in Self.newID() }
+        try db.write { db in
+            let round = try FeedPosition.read(db, Self.feed).round
+            for id in ids {
+                try Self.save(db, PortfolioAnswer.Copy(id: id, card: card, version: version, condition: "", addedAt: time.milliseconds), onServer: false, round: round)
+                try Self.queue(db, PortfolioChange(id: Self.newID(), type: .add, copy: id, card: card, version: version, at: time.milliseconds))
             }
-            entry.quantity += quantity
-            entry.updatedAt = now
-            try Self.save(entry, db)
-            return entry
         }
+        return ids
     }
 
-    /// 0 removes the entry and returns nil.
-    @discardableResult
-    public func setQuantity(_ quantity: Int, of entry: PortfolioEntry) throws -> PortfolioEntry? {
-        try queue.write { db in
-            if quantity <= 0 {
-                try Self.delete(entry.id, db)
-                return nil
-            }
-            guard var current = try Self.entry(db, id: entry.id) else { throw PortfolioError.entryNotFound }
-            current.quantity = quantity
-            current.updatedAt = Date()
-            try Self.save(current, db)
-            return current
-        }
-    }
-
-    public func remove(_ entry: PortfolioEntry) throws {
-        try queue.write { try Self.delete(entry.id, $0) }
-    }
-
-    /// Undo: puts back the entry exactly as given. If the same card and version has meanwhile got another entry,
-    /// that one gets the earlier quantity instead.
-    public func restore(_ entry: PortfolioEntry) throws {
-        try queue.write { db in
-            if var other = try Self.entry(db, cardID: entry.card.id, version: entry.version), other.id != entry.id {
-                try Self.delete(entry.id, db)
-                other.quantity = entry.quantity
-                other.updatedAt = entry.updatedAt
-                if other.quantity > 0 { try Self.save(other, db) } else { try Self.delete(other.id, db) }
-            } else if entry.quantity > 0 {
-                try Self.save(entry, db)
-            } else {
-                try Self.delete(entry.id, db)
+    /// Those that are already gone are left out.
+    public func remove(_ copies: [String], at time: Date = Date()) throws {
+        try db.write { db in
+            for id in copies {
+                try db.execute(sql: "DELETE FROM copy WHERE id = ?", arguments: [id])
+                if db.changesCount > 0 { try Self.queue(db, PortfolioChange(id: Self.newID(), type: .remove, copy: id, at: time.milliseconds)) }
             }
         }
     }
 
-    /// Merges into an existing entry of that version; the returned entry is the one that remains.
-    /// To undo, `restore` both entries as they were before.
-    @discardableResult
-    public func changeVersion(_ entry: PortfolioEntry, to version: String) throws -> PortfolioEntry {
-        try queue.write { db in
-            guard var current = try Self.entry(db, id: entry.id) else { throw PortfolioError.entryNotFound }
-            if current.version == version { return current }
-            if var other = try Self.entry(db, cardID: current.card.id, version: version) {
-                other.quantity += current.quantity
-                other.updatedAt = Date()
-                try Self.delete(current.id, db)
-                try Self.save(other, db)
-                return other
+    public func change(_ copies: [String], to version: String, at time: Date = Date()) throws {
+        try db.write { db in
+            for id in copies {
+                try db.execute(sql: "UPDATE copy SET version = ? WHERE id = ? AND version <> ?", arguments: [version, id, version])
+                if db.changesCount > 0 {
+                    try Self.queue(db, PortfolioChange(id: Self.newID(), type: .change, copy: id, version: version, at: time.milliseconds))
+                }
             }
-            current.version = version
-            current.updatedAt = Date()
-            try Self.save(current, db)
-            return current
         }
     }
 
-    private static func entry(_ db: Database, id: UUID) throws -> PortfolioEntry? {
-        try Row.fetchOne(db, sql: "SELECT * FROM entry WHERE id = ?", arguments: [id.uuidString]).map(entry)
+    /// For previews: as if the server had it all.
+    func pretendSent() throws {
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM change")
+            try db.execute(sql: "UPDATE copy SET onServer = 1")
+            try FeedPosition(cursor: nil, round: 1, fetchingAll: false, complete: true).save(db, Self.feed)
+        }
     }
 
-    private static func entry(_ db: Database, cardID: String, version: String) throws -> PortfolioEntry? {
-        try Row.fetchOne(db, sql: "SELECT * FROM entry WHERE cardID = ? AND version = ?",
-                         arguments: [cardID, version]).map(entry)
+    private static func newID() -> String { UUID().uuidString.lowercased() }
+
+    private static func queue(_ db: Database, _ change: PortfolioChange) throws {
+        let card = try change.card.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        try db.execute(sql: "INSERT INTO change (id, type, copy, card, version, condition, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [change.id, change.type.rawValue, change.copy, card, change.version, change.condition, change.at])
     }
 
-    private static func entry(_ row: Row) -> PortfolioEntry {
-        let versions: String = row["versions"]
-        let card = SavedCard(id: row["cardID"], name: row["name"], number: row["number"], setID: row["setID"],
-                             setName: row["setName"], image: row["image"],
-                             versions: (try? JSONDecoder().decode([String].self, from: Data(versions.utf8))) ?? [])
-        // Dates are stored as seconds, so that they come back exactly.
-        return PortfolioEntry(id: UUID(uuidString: row["id"]) ?? UUID(), card: card, version: row["version"],
-                              quantity: row["quantity"],
-                              addedAt: Date(timeIntervalSinceReferenceDate: row["addedAt"]),
-                              updatedAt: Date(timeIntervalSinceReferenceDate: row["updatedAt"]))
-    }
-
-    private static func save(_ entry: PortfolioEntry, _ db: Database) throws {
-        let card = entry.card
-        let versions = String(decoding: try JSONEncoder().encode(card.versions), as: UTF8.self)
+    private static func save(_ db: Database, _ copy: PortfolioAnswer.Copy, onServer: Bool, round: Int) throws {
+        let card = copy.card
+        // An update, not a replacement: a copy keeps its row, and so its place among those from the same moment.
         try db.execute(sql: """
-            INSERT INTO entry (id, cardID, version, quantity, addedAt, updatedAt,
-                               name, number, setID, setName, image, versions)
+            INSERT INTO copy (id, cardID, version, condition, addedAt, name, number, setID, setName, versions, onServer, round)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET cardID = excluded.cardID, version = excluded.version,
-                quantity = excluded.quantity, addedAt = excluded.addedAt, updatedAt = excluded.updatedAt,
-                name = excluded.name, number = excluded.number, setID = excluded.setID,
-                setName = excluded.setName, image = excluded.image, versions = excluded.versions
-            """, arguments: [entry.id.uuidString, card.id, entry.version, entry.quantity,
-                             entry.addedAt.timeIntervalSinceReferenceDate,
-                             entry.updatedAt.timeIntervalSinceReferenceDate,
-                             card.name, card.number, card.setID, card.setName, card.image, versions])
+            ON CONFLICT(id) DO UPDATE SET cardID = excluded.cardID, version = excluded.version, condition = excluded.condition,
+                addedAt = excluded.addedAt, name = excluded.name, number = excluded.number, setID = excluded.setID,
+                setName = excluded.setName, versions = excluded.versions, onServer = excluded.onServer, round = excluded.round
+            """, arguments: [copy.id.lowercased(), card.id, copy.version, copy.condition, copy.addedAt, card.name, card.number, card.setID, card.setName,
+                             String(decoding: try JSONEncoder().encode(card.versions), as: UTF8.self), onServer, round])
     }
 
-    private static func delete(_ id: UUID, _ db: Database) throws {
-        try db.execute(sql: "DELETE FROM entry WHERE id = ?", arguments: [id.uuidString])
-    }
+    // MARK: The sync
 
-    // MARK: Prices
-
-    /// `checkedAt` is when the card was last asked about, which can be later than `fetchedAt`.
-    func prices(_ cardIDs: [String]) throws -> [String: (prices: CardPrices, checkedAt: Date)] {
-        try queue.read { db in
-            var result: [String: (CardPrices, Date)] = [:]
-            for id in cardIDs {
-                result[id] = try Self.prices(db, id)
+    /// What to send now. While everything is being fetched nothing is sent: what the server lacks is only known afterwards.
+    ///
+    /// An "add" has a new id each time. The answer to it tells if another device has removed the copy, and the server only says so for a change
+    /// it hasn't seen: with the same id, a copy whose first answer got lost would stay here for ever. It isn't added twice, as the copy's id
+    /// is the same.
+    func nextRequest() async throws -> PortfolioRequest {
+        try await db.write { db in
+            let position = try FeedPosition.read(db, Self.feed)
+            if !position.fetchingAll {
+                for place in try Int64.fetchAll(db, sql: "SELECT place FROM (SELECT place, type FROM change ORDER BY place LIMIT \(Self.mostChanges)) WHERE type = 'add'") {
+                    try db.execute(sql: "UPDATE change SET id = ? WHERE place = ?", arguments: [Self.newID(), place])
+                }
             }
-            return result
+            let changes = position.fetchingAll ? [] : try Self.changes(db, where: "ORDER BY place LIMIT \(Self.mostChanges)")
+            return PortfolioRequest(cursor: position.cursor, limit: Self.mostCopies, changes: changes)
         }
     }
 
-    private static func prices(_ db: Database, _ cardID: String) throws -> (CardPrices, Date)? {
-        guard let row = try Row.fetchOne(db, sql: "SELECT * FROM cardPrices WHERE cardID = ?", arguments: [cardID])
-        else { return nil }
-        let json: String = row["prices"]
-        guard let prices = try? JSONDecoder().decode([VersionPrice].self, from: Data(json.utf8)) else { return nil }
-        return (CardPrices(cardID: cardID, fetchedAt: Date(timeIntervalSinceReferenceDate: row["fetchedAt"]),
-                           prices: prices),
-                Date(timeIntervalSinceReferenceDate: row["checkedAt"]))
+    /// There is something to send, or everything has to be fetched again.
+    func isBehind() async throws -> Bool {
+        try await db.read { db in
+            try FeedPosition.read(db, Self.feed).fetchingAll || Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM change)")!
+        }
     }
 
-    /// Stores an answer and returns what is now stored. An answer without prices never replaces known ones.
-    @discardableResult
-    func store(_ answer: CardPrices) throws -> CardPrices {
-        try queue.write { db in
-            var kept = answer
-            if answer.prices.isEmpty, let old = try Self.prices(db, answer.cardID)?.0, !old.prices.isEmpty {
-                kept = old
+    func startOver() async throws { try await db.write { try FeedPosition.startOver($0, Self.feed) } }
+
+    /// Saves an answer to `request`, all of it or nothing. Whether the portfolio became another one.
+    ///
+    /// **The rule for what was changed in two places:** the server's word counts, and then what has been done here since the request was made is
+    /// done again on top of it. The server does the same with it when it gets there, so both end with the same.
+    func save(_ answer: PortfolioAnswer, to request: PortfolioRequest) async throws -> Bool {
+        try await db.write { db in
+            let before = db.totalChangesCount
+            var lost = false
+            for refused in answer.refused {
+                guard let change = try Self.changes(db, where: "WHERE id = ?", [refused.id.lowercased()]).first else { continue }
+                // A refused "add" leaves a copy that is only here, which `unsent` counts. If anything else is refused for a copy that is here,
+                // the two disagree about it: then everything is compared.
+                if change.type != .add, try Self.exists(db, change.copy) { lost = true }
             }
-            let json = String(decoding: try JSONEncoder().encode(kept.prices), as: UTF8.self)
-            try db.execute(sql: "INSERT OR REPLACE INTO cardPrices (cardID, fetchedAt, checkedAt, prices) VALUES (?, ?, ?, ?)",
-                           arguments: [kept.cardID, kept.fetchedAt.timeIntervalSinceReferenceDate,
-                                       answer.fetchedAt.timeIntervalSinceReferenceDate, json])
-            return kept
+            for change in request.changes { try db.execute(sql: "DELETE FROM change WHERE id = ?", arguments: [change.id]) }
+            let queueOnly = db.totalChangesCount - before
+
+            let round = try FeedPosition.read(db, Self.feed).round
+            for copy in answer.copies {
+                let id = copy.id.lowercased()
+                var now: PortfolioAnswer.Copy? = copy
+                for change in try Self.changes(db, where: "WHERE copy = ? ORDER BY place", [id]) {
+                    switch change.type {
+                    case .add: break // it is there
+                    case .change:
+                        if let version = change.version { now?.version = version }
+                        if let condition = change.condition { now?.condition = condition }
+                    case .remove: now = nil
+                    }
+                }
+                if let now { try Self.save(db, now, onServer: true, round: round) }
+            }
+            // Gone for good: what waits in the queue for such a copy changes nothing on the server either.
+            for id in answer.removed { try db.execute(sql: "DELETE FROM copy WHERE id = ?", arguments: [id.lowercased()]) }
+            let changed = db.totalChangesCount - before > queueOnly
+
+            try FeedPosition.advance(db, Self.feed, cursor: answer.cursor, more: answer.more) { round in
+                // The server doesn't have these. Each is added as it is now, with the id it had. What was changed about it is sent after that all
+                // the same: another device can have added the copy first, and then the "add" does nothing.
+                for copy in try Self.copies(db, where: "WHERE round <> ? OR NOT onServer", [round]) {
+                    let waiting = try Self.changes(db, where: "WHERE copy = ? AND type = 'change' ORDER BY place", [copy.id])
+                    try db.execute(sql: "DELETE FROM change WHERE copy = ?", arguments: [copy.id])
+                    try Self.queue(db, PortfolioChange(id: Self.newID(), type: .add, copy: copy.id, card: copy.card, version: copy.version,
+                                                       condition: copy.condition.isEmpty ? nil : copy.condition, at: copy.addedAt))
+                    for change in waiting { try Self.queue(db, change) }
+                }
+                try db.execute(sql: "UPDATE copy SET onServer = 0, round = ? WHERE round <> ?", arguments: [round, round])
+                // The server does nothing for a change it has seen, although the answer to it may never have reached us. What came just now
+                // has it already, or something later, so without new ids the two could end with something different.
+                for place in try Int64.fetchAll(db, sql: "SELECT place FROM change") {
+                    try db.execute(sql: "UPDATE change SET id = ? WHERE place = ?", arguments: [Self.newID(), place])
+                }
+            }
+            if lost { try FeedPosition.startOver(db, Self.feed) }
+            return changed
+        }
+    }
+
+    private static func exists(_ db: Database, _ copy: String) throws -> Bool {
+        try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM copy WHERE id = ?)", arguments: [copy])!
+    }
+
+    private static func copies(_ db: Database, where condition: String, _ arguments: StatementArguments) throws -> [PortfolioAnswer.Copy] {
+        try Row.fetchAll(db, sql: "SELECT * FROM copy \(condition) ORDER BY addedAt, rowid", arguments: arguments).map { row in
+            PortfolioAnswer.Copy(id: row["id"], card: SavedCard(id: row["cardID"], name: row["name"], number: row["number"], setID: row["setID"],
+                                                                setName: row["setName"], versions: decode(row["versions"])),
+                                 version: row["version"], condition: row["condition"], addedAt: row["addedAt"])
+        }
+    }
+
+    private static func changes(_ db: Database, where condition: String, _ arguments: StatementArguments = []) throws -> [PortfolioChange] {
+        try Row.fetchAll(db, sql: "SELECT * FROM change \(condition)", arguments: arguments).map { row in
+            let card: String? = row["card"]
+            return PortfolioChange(id: row["id"], type: PortfolioChange.Kind(rawValue: row["type"])!, copy: row["copy"],
+                                   card: try card.map { try JSONDecoder().decode(SavedCard.self, from: Data($0.utf8)) },
+                                   version: row["version"], condition: row["condition"], at: row["at"])
         }
     }
 }

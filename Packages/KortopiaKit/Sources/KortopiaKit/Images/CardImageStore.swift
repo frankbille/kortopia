@@ -1,78 +1,74 @@
 import Foundation
 import ImageIO
 
-public enum CardImageSize: String, Sendable { case low, high }
+public enum CardImageSize: String, Sendable { case small, large }
 
-/// Card images by base URL: from the folder bundled with the app, else from disk, else downloaded and kept.
+/// Card pictures: kept on disk for good once they have been shown. A new picture of a card has another version, and takes the old one's place
+/// when it has come; until then the old one is shown.
 public actor CardImageStore {
-    private let directory: URL
-    private let bundled: URL?
-    private let transport: Transport
-    private var running: [String: Task<Data, any Error>] = [:]
+    /// How a picture is fetched.
+    public typealias Source = @Sendable (_ cardID: String, CardImageSize, _ version: String) async throws -> Data
 
-    /// `bundled` holds small images named "<ref>.webp". `directory` is left out of device backups,
-    /// so it must hold nothing but these images.
-    public init(directory: URL, bundled: URL? = nil) {
-        self.init(directory: directory, bundled: bundled, transport: HTTP.transport)
+    private let folder: URL
+    private let source: Source
+    private var running: [URL: Task<Data, any Error>] = [:]
+
+    public init(folder: URL, source: @escaping Source) {
+        self.folder = folder
+        self.source = source
     }
 
-    public init(directory: URL, bundled: URL? = nil, transport: @escaping Transport) {
-        self.directory = directory
-        self.bundled = bundled
-        self.transport = transport
-        Self.prepare(directory)
+    /// From the server, as the user who is signed in.
+    public init(folder: URL, server: ServerConnection) {
+        self.init(folder: folder) { cardID, size, version in
+            let parts = cardID.split(separator: "/", maxSplits: 1).map(ServerAddress.encoded)
+            guard parts.count == 2 else { throw ServerError.unreadable }
+            return try await server.data("GET", "/images/\(parts[0])/\(parts[1])/\(size.rawValue)", query: [URLQueryItem(name: "v", value: version)])
+        }
     }
 
     /// What is on the device already, for the first render.
-    public nonisolated func stored(_ image: String, size: CardImageSize) -> Data? {
-        if size == .low, let bundled, let ref = Self.bundledRef(image),
-           let data = try? Data(contentsOf: bundled.appending(path: ref + ".webp")) {
-            return data
-        }
-        return try? Data(contentsOf: file(image, size))
+    /// - Parameter version: nil if the card list has none, or hasn't come. A picture from before is still shown.
+    public nonisolated func stored(_ cardID: String, _ size: CardImageSize, version: String?) -> Data? {
+        let folder = folder(of: cardID)
+        if let version, let data = try? Data(contentsOf: folder.appending(path: Self.name(size, version))) { return data }
+        return Self.files(in: folder, size).first.flatMap { try? Data(contentsOf: $0) }
     }
 
-    public func data(for image: String, size: CardImageSize) async throws -> Data {
-        if let data = stored(image, size: size) { return data }
-        let file = file(image, size)
-        let key = file.lastPathComponent
-        if let task = running[key] { return try await task.value }
-        let task = Task { [transport, directory] in
-            guard let url = URL(string: "\(image)/\(size.rawValue).webp") else { throw URLError(.badURL) }
-            let data = try await HTTP.get(url, using: transport)
-            guard Self.isImage(data) else { throw URLError(.cannotDecodeContentData) }
-            Self.prepare(directory)
-            // If the disk is full the image is still shown; it is downloaded again next time.
-            try? data.write(to: file, options: .atomic)
+    public func data(for cardID: String, _ size: CardImageSize, version: String) async throws -> Data {
+        let folder = folder(of: cardID), file = folder.appending(path: Self.name(size, version))
+        if let data = try? Data(contentsOf: file) { return data }
+        if let task = running[file] { return try await task.value }
+        // Only those from before: a newer one can come while this is on its way.
+        let old = Self.files(in: folder, size)
+        let task = Task { [source] in
+            let data = try await source(cardID, size, version)
+            guard Self.isImage(data) else { throw ServerError.unreadable }
+            // If the disk is full the picture is still shown; it is fetched again next time.
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if (try? data.write(to: file, options: .atomic)) != nil {
+                for other in old where other.lastPathComponent != file.lastPathComponent { try? FileManager.default.removeItem(at: other) }
+            }
             return data
         }
-        running[key] = task
-        defer { running[key] = nil }
+        running[file] = task
+        defer { running[file] = nil }
         return try await task.value
     }
 
-    /// ".../en/sv/sv08.5/001" -> "sv08.5-001". Only English images are bundled.
-    static func bundledRef(_ image: String) -> String? {
-        guard let path = URL(string: image)?.pathComponents.filter({ $0 != "/" }),
-              path.count == 4, path[0] == "en" else { return nil }
-        return "\(path[2])-\(path[3])"
+    /// One folder for each card: "en/sv01-001". An id can have characters that a file can't.
+    private nonisolated func folder(of cardID: String) -> URL {
+        cardID.split(separator: "/", maxSplits: 1).reduce(folder) { $0.appending(path: ServerAddress.encoded($1)) }
     }
 
-    private nonisolated func file(_ image: String, _ size: CardImageSize) -> URL {
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: ".-_"))
-        let name = image.addingPercentEncoding(withAllowedCharacters: allowed) ?? "image"
-        return directory.appending(path: "\(name)-\(size.rawValue).webp")
+    private static func name(_ size: CardImageSize, _ version: String) -> String { "\(size.rawValue)-\(ServerAddress.encoded(version).suffix(100))" }
+
+    private static func files(in folder: URL, _ size: CardImageSize) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { $0.hasPrefix(size.rawValue + "-") }.map { folder.appending(path: $0) }
     }
 
-    private static func prepare(_ directory: URL) {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        var url = directory
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? url.setResourceValues(values)
-    }
-
-    /// Rejects error pages and cut-off downloads.
+    /// Rejects error pages. That a download is whole, HTTP takes care of.
     private static func isImage(_ data: Data) -> Bool {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetStatus(source) == .statusComplete else { return false }

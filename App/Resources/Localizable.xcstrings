@@ -241,6 +241,16 @@
         }
       }
     },
+    "Account" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        }
+      }
+    },
     "Add" : {
       "localizations" : {
         "da" : {
@@ -321,6 +331,16 @@
         }
       }
     },
+    "Another server" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En anden server"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "da" : {
@@ -337,6 +357,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kort"
+          }
+        }
+      }
+    },
+    "Changes to %lld cards haven't been sent to the server. They are lost if you sign out now." : {
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ændringer til %lld kort er ikke sendt til serveren. De går tabt, hvis du logger ud nu."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ændringer til %lld kort er ikke sendt til serveren. De går tabt, hvis du logger ud nu."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Changes to %lld card haven't been sent to the server. They are lost if you sign out now."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Changes to %lld cards haven't been sent to the server. They are lost if you sign out now."
+                }
+              }
+            }
           }
         }
       }
@@ -361,6 +421,16 @@
         }
       }
     },
+    "Continue" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsæt"
+          }
+        }
+      }
+    },
     "Date added" : {
       "localizations" : {
         "da" : {
@@ -371,12 +441,12 @@
         }
       }
     },
-    "Fetched %@" : {
+    "Getting your cards…" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hentet %@"
+            "value" : "Henter dine kort…"
           }
         }
       }
@@ -417,6 +487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kortopia skal bruge et kamera for at scanne kort."
+          }
+        }
+      }
+    },
+    "Last updated" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sidst opdateret"
           }
         }
       }
@@ -487,6 +567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Navn, nummer eller sæt"
+          }
+        }
+      }
+    },
+    "Never" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aldrig"
           }
         }
       }
@@ -671,6 +761,16 @@
         }
       }
     },
+    "Prices from %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priser fra %@"
+          }
+        }
+      }
+    },
     "Quantity" : {
       "localizations" : {
         "da" : {
@@ -761,6 +861,26 @@
         }
       }
     },
+    "Server" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        }
+      }
+    },
+    "Server address" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverens adresse"
+          }
+        }
+      }
+    },
     "Set" : {
       "localizations" : {
         "da" : {
@@ -791,12 +911,92 @@
         }
       }
     },
+    "Sign in" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind"
+          }
+        }
+      }
+    },
+    "Sign in again" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind igen"
+          }
+        }
+      }
+    },
+    "Sign in with %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind med %@"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ud"
+          }
+        }
+      }
+    },
+    "Sign out?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ud?"
+          }
+        }
+      }
+    },
+    "Something went wrong. The app tries again by itself." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noget gik galt. Appen prøver igen af sig selv."
+          }
+        }
+      }
+    },
     "Sort" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sortér"
+          }
+        }
+      }
+    },
+    "That can't be the address of a server. Check it for typing mistakes." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan ikke være adressen på en server. Se efter, om der er tastefejl."
+          }
+        }
+      }
+    },
+    "That is another user. Sign in as %@, or sign out first." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er en anden bruger. Log ind som %@, eller log ud først."
           }
         }
       }
@@ -861,12 +1061,102 @@
         }
       }
     },
+    "The server doesn't answer. Check the address and your connection." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren svarer ikke. Tjek adressen og din forbindelse."
+          }
+        }
+      }
+    },
+    "The server doesn't answer. It goes on by itself when there is a connection." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren svarer ikke. Det fortsætter af sig selv, når der er forbindelse."
+          }
+        }
+      }
+    },
+    "The server has a new user called %@. If the server was set up again, your cards are only on this device, and signing out removes them." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren har en ny bruger, der hedder %@. Hvis serveren er sat op forfra, findes dine kort kun på denne enhed, og de fjernes, hvis du logger ud."
+          }
+        }
+      }
+    },
+    "The server has no way to sign in yet. It has to be set up first." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Man kan ikke logge ind på serveren endnu. Det skal sættes op først."
+          }
+        }
+      }
+    },
+    "The server is newer than the app. Update the app." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren er nyere end appen. Opdater appen."
+          }
+        }
+      }
+    },
+    "The sign-in couldn't be saved. Try again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit login kunne ikke gemmes. Prøv igen."
+          }
+        }
+      }
+    },
+    "There is no Kortopia server at that address." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der er ingen Kortopia-server på den adresse."
+          }
+        }
+      }
+    },
+    "Too many tries. Wait a little and try again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For mange forsøg. Vent lidt, og prøv igen."
+          }
+        }
+      }
+    },
     "Torch" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lommelygte"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv igen"
           }
         }
       }
@@ -891,6 +1181,16 @@
         }
       }
     },
+    "User" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bruger"
+          }
+        }
+      }
+    },
     "Value" : {
       "localizations" : {
         "da" : {
@@ -911,12 +1211,32 @@
         }
       }
     },
+    "Waiting to be sent" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venter på at blive sendt"
+          }
+        }
+      }
+    },
     "Which one is it?" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hvilket er det?"
+          }
+        }
+      }
+    },
+    "Which server are your cards on?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvilken server ligger dine kort på?"
           }
         }
       }
@@ -941,6 +1261,36 @@
         }
       }
     },
+    "You can scan meanwhile." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan scanne imens."
+          }
+        }
+      }
+    },
+    "You don't have a user on this server. Ask the one who runs it." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har ikke en bruger på serveren. Spørg den, der står for den."
+          }
+        }
+      }
+    },
+    "You don't have access to this server. Ask the one who runs it." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har ikke adgang til serveren. Spørg den, der står for den."
+          }
+        }
+      }
+    },
     "You have %lld" : {
       "localizations" : {
         "da" : {
@@ -961,12 +1311,72 @@
         }
       }
     },
+    "You have been signed out. Your changes are kept here until you sign in again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du er blevet logget ud. Dine ændringer bliver gemt her, til du logger ind igen."
+          }
+        }
+      }
+    },
     "You have no cards from this set" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du har ingen kort fra dette sæt"
+          }
+        }
+      }
+    },
+    "You were signed in as %@. Your cards are still here, and what you have changed is sent when you have signed in." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du var logget ind som %@. Dine kort er her stadig, og det, du har ændret, bliver sendt, når du er logget ind."
+          }
+        }
+      }
+    },
+    "You weren't signed in. Try again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du blev ikke logget ind. Prøv igen."
+          }
+        }
+      }
+    },
+    "Your cards are removed from this device, and the server can't be asked right now whether it has them all." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kort fjernes fra denne enhed, og serveren kan ikke spørges lige nu, om den har dem alle."
+          }
+        }
+      }
+    },
+    "Your cards are removed from this device. They are still on the server." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kort fjernes fra denne enhed. De ligger stadig på serveren."
+          }
+        }
+      }
+    },
+    "Your cards haven't come yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kort er ikke hentet endnu"
           }
         }
       }
@@ -987,32 +1397,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Din portefølje blev ikke ændret. Prøv igen."
-          }
-        }
-      }
-    },
-    "Uncertain price: %@ or %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Uncertain price: %1$@ or %2$@"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usikker pris: %1$@ eller %2$@"
-          }
-        }
-      }
-    },
-    "Uncertain: %@ at TCGplayer" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usikker: %@ på TCGplayer"
           }
         }
       }

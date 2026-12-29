@@ -1,4 +1,8 @@
+import CoreGraphics
 import Foundation
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
 import os
 @testable import KortopiaKit
 
@@ -13,40 +17,245 @@ func fixture(_ name: String) throws -> Data {
 }
 
 func card(_ ref: String = "sv01-001", language: String = "en") -> SavedCard {
-    SavedCard(id: "\(language)/\(ref)", name: "Pineco", number: "001/198", setID: "sv01", setName: "Scarlet & Violet",
-              image: "https://assets.tcgdex.net/\(language)/sv/sv01/001", versions: ["normal", "reverse"])
+    SavedCard(id: "\(language)/\(ref)", name: "Pineco", number: "001/198", setID: "sv01", setName: "Scarlet & Violet", versions: ["normal", "reverse"])
 }
 
-/// A transport that counts requests and answers as told.
-final class FakeServer: Sendable {
+let picture: Data = {
+    let context = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+    CGImageDestinationFinalize(destination)
+    return data as Data
+}()
+
+/// A server as the contract describes it, in memory: users, their keys and portfolios, cards and prices. It can lose answers, refuse and start over.
+final class PretendServer: Sendable {
+    struct Copy { var card: SavedCard, version: String, condition: String, addedAt: Int64, removed: Bool, rev: Int }
+    struct User { var copies: [String: Copy] = [:], seen: Set<String> = [], rev = 0 }
     struct State {
-        var requests: [URLRequest] = []
-        var active = 0
-        var mostActive = 0
+        var users: [String: User] = [:]
+        /// Key -> user.
+        var keys: [String: String] = [:]
+        /// Raised when the server is put back to an earlier time: all cursors from before are refused.
+        var epoch = 1
+        /// The rows of each feed, with the number of the change they came with. Nil: removed.
+        var cards: [(id: String, name: String?, rev: Int)] = []
+        var prices: [(id: String, market: Int?, rev: Int)] = []
+        var pageSize = 1000
+        var requests: [(method: String, path: String, user: String?, body: Data?)] = []
+        /// What to do with the next requests to a path that ends like this, before they are answered as usual.
+        var trouble: [Trouble] = []
+        var refusedVersions: Set<String> = []
+        var newKeys = 0
+        var busy = 0, mostAtOnce = 0
     }
-    private let state = OSAllocatedUnfairLock(initialState: State())
-    private let answer: @Sendable (URL) throws -> (Int, Data)
-    private let delay: Duration
+    enum Trouble { case noAnswer, loseAnswer, cutOff, status(Int, String?), answer(Int, String), slow(Duration), meanwhile(@Sendable () async throws -> Void) }
 
-    init(delay: Duration = .zero, answer: @escaping @Sendable (URL) throws -> (Int, Data)) {
-        self.delay = delay
-        self.answer = answer
+    let state = OSAllocatedUnfairLock(uncheckedState: State())
+    let address = ServerAddress("cards.example.org")!
+
+    func change<T>(_ body: (inout State) throws -> T) rethrows -> T { try state.withLockUnchecked(body) }
+    var paths: [String] { change { $0.requests.map(\.path) } }
+    func copies(_ user: String) -> [String: Copy] { change { ($0.users[user]?.copies ?? [:]).filter { !$0.value.removed } } }
+
+    /// As another device would do it.
+    func edit(_ user: String, _ body: (inout Copy) -> Void, copy: String) {
+        change { state in
+            state.users[user]!.rev += 1
+            body(&state.users[user]!.copies[copy]!)
+            state.users[user]!.copies[copy]!.rev = state.users[user]!.rev
+        }
     }
 
-    var requests: [URLRequest] { state.withLock { $0.requests } }
-    var mostActive: Int { state.withLock { $0.mostActive } }
+    func add(_ user: String, _ card: SavedCard, version: String = "normal", copy: String = UUID().uuidString.lowercased(), at: Int64 = 1000) -> String {
+        change { state in
+            state.users[user, default: User()].rev += 1
+            state.users[user]!.copies[copy] = Copy(card: card, version: version, condition: "", addedAt: at, removed: false, rev: state.users[user]!.rev)
+        }
+        return copy
+    }
+
+    func deliver(cards: [String: String?] = [:], prices: [String: Int?] = [:]) {
+        change { state in
+            let rev = (state.cards.map(\.rev) + state.prices.map(\.rev)).max() ?? 0
+            for (id, name) in cards { state.cards.removeAll { $0.id == id }; state.cards.append((id, name, rev + 1)) }
+            for (id, market) in prices { state.prices.removeAll { $0.id == id }; state.prices.append((id, market, rev + 1)) }
+        }
+    }
 
     var transport: Transport {
         { request in
-            self.state.withLock {
-                $0.requests.append(request)
-                $0.active += 1
-                $0.mostActive = max($0.mostActive, $0.active)
+            let path = String(request.url!.path(percentEncoded: true).dropFirst("/api/v1".count))
+            let key = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "")
+            let trouble: Trouble? = self.change { state in
+                state.busy += 1
+                state.mostAtOnce = max(state.mostAtOnce, state.busy)
+                state.requests.append((request.httpMethod!, path, key.flatMap { state.keys[$0] }, request.httpBody))
+                return state.trouble.isEmpty ? nil : state.trouble.removeFirst()
             }
-            defer { self.state.withLock { $0.active -= 1 } }
-            try await Task.sleep(for: self.delay)
-            let (status, data) = try self.answer(request.url!)
-            return (data, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+            defer { self.change { $0.busy -= 1 } }
+            switch trouble {
+            case .answer(let status, let body):
+                return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+            case .noAnswer: throw URLError(.notConnectedToInternet)
+            case .status(let status, let code): return self.problem(request, status, code)
+            case .slow(let time): try await Task.sleep(for: time)
+            default: break
+            }
+            let answer = try self.answer(request, path, key)
+            switch trouble {
+            case .loseAnswer: throw URLError(.networkConnectionLost)
+            case .cutOff: return (answer.0.prefix(answer.0.count / 2), answer.1)
+            case .meanwhile(let work): try await work()
+            default: break
+            }
+            return answer
         }
+    }
+
+    private func reply(_ request: URLRequest, _ status: Int, _ body: Any) -> (Data, URLResponse) {
+        (try! JSONSerialization.data(withJSONObject: body), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+    }
+
+    private func problem(_ request: URLRequest, _ status: Int, _ code: String?) -> (Data, URLResponse) {
+        guard let code else { return (Data("<html>".utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!) }
+        return reply(request, status, ["status": status, "code": code, "detail": "For people"])
+    }
+
+    private func answer(_ request: URLRequest, _ path: String, _ key: String?) throws -> (Data, URLResponse) {
+        guard let user = change({ state in key.flatMap { state.keys[$0] } }) else { return problem(request, 401, "not_signed_in") }
+        let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        switch path {
+        case "/portfolio/sync": return try portfolio(request, user)
+        case "/changes/cards":
+            return feed(request, query, rows: change { $0.cards.map { ($0.rev, $0.id, $0.name.map { $0 as Any }) } }) { page in
+                ["sets": page.isEmpty ? [] : [["id": "en/sv01", "language": "en", "name": "Scarlet & Violet", "releaseDate": "2023-03-31", "official": 198]],
+                 "cards": page.compactMap { _, id, name in name.map { ["id": id, "set": "en/sv01", "name": $0, "number": "001", "versions": ["normal"], "reprinted": false,
+                                                                      "stamped": false, "images": ["small": "v1"], "new-field": 1] as [String: Any] } },
+                 "removedSets": [], "removedCards": page.filter { $0.2 == nil }.map(\.1)]
+            }
+        case "/changes/prices":
+            return feed(request, query, rows: change { $0.prices.map { ($0.rev, $0.id, $0.market.map { $0 as Any }) } }) { page in
+                ["sources": [["source": "cardmarket", "currency": "EUR", "day": "2026-12-28"]],
+                 "prices": page.map { _, id, market in
+                     ["card": id, "version": "normal", "source": "cardmarket", "currency": "EUR", "day": "2026-12-28"].merging(market.map { ["market": $0] } ?? [:]) { $1 } }]
+            }
+        case "/auth/renew":
+            return change { state in
+                state.newKeys += 1
+                let new = "renewed-\(state.newKeys)"
+                state.keys[new] = user // the old one works until this one is used; the tests end it themselves
+                return reply(request, 200, ["key": new, "expiresAt": 1, "user": ["id": user, "username": user, "administrator": false]])
+            }
+        case "/auth/sign-out":
+            change { state in state.keys[key!] = nil }
+            return (Data(), HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!)
+        default:
+            if path.hasPrefix("/images/") { return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!) }
+            return problem(request, 404, "not_found")
+        }
+    }
+
+    /// "<epoch>.<rev>.<id>": after that row.
+    private func position(_ cursor: String?, epoch: Int) -> (rev: Int, id: String)?? {
+        guard let cursor else { return .some(nil) }
+        let parts = cursor.split(separator: ".", maxSplits: 2, omittingEmptySubsequences: false)
+        return Int(parts[0]) == epoch ? .some((Int(parts[1])!, String(parts[2]))) : nil
+    }
+
+    private func feed(_ request: URLRequest, _ query: [URLQueryItem], rows: [(Int, String, Any?)],
+                      _ body: ([(Int, String, Any?)]) -> [String: Any]) -> (Data, URLResponse) {
+        let (epoch, size) = change { ($0.epoch, $0.pageSize) }
+        guard let after = position(query.first { $0.name == "cursor" }?.value, epoch: epoch) else { return problem(request, 410, "cursor_expired") }
+        let left = rows.filter { row in after.map { (row.0, row.1) > ($0.rev, $0.id) } ?? (row.2 != nil) }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+        let page = Array(left.prefix(size)), more = left.count > size
+        let last = more ? (page.last!.0, page.last!.1) : (rows.map(\.0).max() ?? 0, "~")
+        return reply(request, 200, body(page).merging(["cursor": "\(epoch).\(last.0).\(last.1)", "more": more]) { $1 })
+    }
+
+    /// The same rules as the server's `Portfolio.kt`.
+    private func portfolio(_ request: URLRequest, _ user: String) throws -> (Data, URLResponse) {
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+        let cursor = body["cursor"] as? String
+        return change { state in
+            guard let after = position(cursor, epoch: state.epoch) else { return problem(request, 410, "cursor_expired") }
+            var mine = state.users[user] ?? User()
+            var refused: [[String: String]] = [], stillRemoved: [String] = []
+            let before = mine.copies, rev = mine.rev + 1
+            for change in body["changes"] as! [[String: Any]] {
+                let id = change["id"] as! String, copy = change["copy"] as! String, type = change["type"] as! String
+                if mine.seen.contains(id) { continue }
+                func refuse(_ code: String) { refused.append(["id": id, "code": code, "detail": ""]) }
+                if let version = change["version"] as? String, state.refusedVersions.contains(version) { refuse("invalid"); continue }
+                if type == "add" {
+                    if let there = mine.copies[copy] {
+                        if there.removed { stillRemoved.append(copy) }
+                    } else {
+                        let card = try! JSONDecoder().decode(SavedCard.self, from: JSONSerialization.data(withJSONObject: change["card"]!))
+                        mine.copies[copy] = Copy(card: card, version: change["version"] as! String, condition: change["condition"] as? String ?? "",
+                                                 addedAt: (change["at"] as! NSNumber).int64Value, removed: false, rev: rev)
+                    }
+                } else {
+                    guard mine.copies[copy] != nil else { refuse("unknown_copy"); continue }
+                    if type == "remove" { mine.copies[copy]!.removed = true }
+                    if type == "change" {
+                        if let version = change["version"] as? String { mine.copies[copy]!.version = version }
+                        if let condition = change["condition"] as? String { mine.copies[copy]!.condition = condition }
+                    }
+                }
+                mine.seen.insert(id)
+            }
+            // What ends as it began isn't sent to anybody.
+            for (id, copy) in mine.copies {
+                let old = before[id]
+                if old == nil || old!.version != copy.version || old!.condition != copy.condition || old!.removed != copy.removed {
+                    mine.copies[id]!.rev = rev
+                    mine.rev = rev
+                }
+            }
+            state.users[user] = mine
+            let size = min(state.pageSize, body["limit"] as? Int ?? 2000)
+            let left = mine.copies.filter { id, copy in after.map { (copy.rev, id) > ($0.rev, $0.id) } ?? !copy.removed }.sorted { ($0.value.rev, $0.key) < ($1.value.rev, $1.key) }
+            let page = left.prefix(size), more = left.count > size
+            let next = more ? "\(state.epoch).\(page.last!.value.rev).\(page.last!.key)" : "\(state.epoch).\(mine.rev).~"
+            let copies: [[String: Any]] = page.filter { !$0.value.removed }.map { id, copy in
+                ["id": id, "version": copy.version, "condition": copy.condition, "addedAt": copy.addedAt,
+                 "card": try! JSONSerialization.jsonObject(with: JSONEncoder().encode(copy.card))]
+            }
+            return reply(request, 200, ["cursor": next, "more": more, "refused": refused, "copies": copies,
+                                        "removed": page.filter(\.value.removed).map(\.key) + stillRemoved])
+        }
+    }
+}
+
+/// One phone with one user signed in.
+final class Phone: Sendable {
+    let server: PretendServer
+    let store: AccountStore
+    let keys = KeysInMemory()
+    let folder = temporaryDirectory()
+    let connection: ServerConnection
+    let portfolio: PortfolioDatabase
+    let catalog = Catalog.inMemory()
+    let engine: SyncEngine
+    let changed = OSAllocatedUnfairLock(initialState: [SyncedData]())
+
+    init(_ server: PretendServer, user: String = "mira", key: String = UUID().uuidString) throws {
+        self.server = server
+        server.change { $0.keys[key] = user }
+        store = AccountStore(folder: folder, keys: keys, transport: server.transport)
+        let account = try store.signIn(ServerSession(key: key, user: ServerUser(id: user, username: user)), to: server.address)
+        connection = store.connection(for: account)
+        portfolio = try store.portfolio(of: account)
+        engine = SyncEngine(server: connection, portfolio: portfolio, catalog: catalog) { [changed] data in changed.withLock { $0.append(data) } }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: folder) }
+
+    /// Copy id -> version.
+    var copies: [String: String] {
+        get throws { Dictionary(uniqueKeysWithValues: try portfolio.entries().flatMap { entry in entry.copies.map { ($0.id, entry.version) } }) }
     }
 }

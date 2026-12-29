@@ -19,6 +19,7 @@ package struct CardEntry: Codable, Equatable, Sendable {
     package var refs: [String]
     package var printed: String?
     package var versions: [String]
+    /// Where TCGdex has the picture. Only for the tools.
     package var image: String?
     /// Left out of the file when false.
     package var reprinted: Bool?
@@ -69,7 +70,7 @@ package struct CardSet: Codable, Equatable, Sendable {
 
     package func card(_ e: CardEntry) -> Card {
         Card(id: "\(language)/\(e.id)", name: e.name, number: e.number, setID: id, setName: name, official: official,
-             refs: e.refs, printed: e.printed, versions: e.versions, image: e.image, reprinted: e.reprinted ?? false,
+             refs: e.refs, printed: e.printed, versions: e.versions, reprinted: e.reprinted ?? false,
              stamped: e.stamped ?? false, illustrator: e.illustrator,
              numberOnRight: releaseDate < "2017-01-01")
     }

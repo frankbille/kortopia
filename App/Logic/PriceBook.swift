@@ -2,28 +2,41 @@ import Foundation
 import KortopiaKit
 import Observation
 
-/// The prices in memory, shared by the scanner and the portfolio. Stored ones show at once; newer ones replace them.
+/// The prices in memory, shared by the scanner and the portfolio. They come from the phone at once, and again when a sync brought new ones.
 @Observable
 final class PriceBook {
-    static let scanAge: TimeInterval = 3600, portfolioAge: TimeInterval = 24 * 3600, pullAge: TimeInterval = 5 * 60
+    private var prices: [String: CardPrices] = [:]
+    @ObservationIgnored private var loaded: Set<String> = []
+    @ObservationIgnored private let catalog: Catalog
 
-    private(set) var prices: [String: CardPrices] = [:]
-    @ObservationIgnored private let store: PriceStore
+    init(catalog: Catalog) { self.catalog = catalog }
 
-    init(store: PriceStore) { self.store = store }
-
+    /// Without prices in it: the server has none. Nil: we don't know yet, as the prices haven't all come.
     subscript(cardID: String) -> CardPrices? { prices[cardID] }
 
     func load(_ cardIDs: [String]) {
-        prices.merge(store.stored(cardIDs)) { $1 }
+        let new = cardIDs.filter { !loaded.contains($0) }
+        guard !new.isEmpty else { return }
+        put(new, catalog.prices(new), complete: catalog.isComplete(.prices))
     }
 
-    func refresh(_ cardIDs: [String], olderThan age: TimeInterval) async {
-        load(cardIDs)
-        await store.refresh(cardIDs, olderThan: age) { [weak self] fetched in
-            await self?.put(fetched)
-        }
+    /// The same in the background, for many cards.
+    func prepare(_ cardIDs: [String]) async { await read(cardIDs.filter { !loaded.contains($0) }) }
+
+    /// After a sync.
+    func reload() async { await read(Array(loaded)) }
+
+    private func read(_ cards: [String]) async {
+        guard !cards.isEmpty else { return }
+        let catalog = catalog
+        let (found, complete) = await Task.detached(priority: .utility) { (await catalog.currentPrices(cards), catalog.isComplete(.prices)) }.value
+        put(cards, found, complete: complete)
     }
 
-    private func put(_ fetched: CardPrices) { prices[fetched.cardID] = fetched }
+    private func put(_ cardIDs: [String], _ found: [String: CardPrices], complete: Bool) {
+        loaded.formUnion(cardIDs)
+        var prices = prices
+        for id in cardIDs { prices[id] = found[id] ?? (complete ? CardPrices(cardID: id, prices: []) : nil) }
+        if prices != self.prices { self.prices = prices }
+    }
 }

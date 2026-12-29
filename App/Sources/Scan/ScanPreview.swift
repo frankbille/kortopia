@@ -8,8 +8,8 @@ struct ScanPreview: View {
     let model: ScanModel
     let card: Card
     @State private var version: String
-    /// What the result had added when this was opened. Nothing changes it meanwhile: adding closes the view, and it must not say
-    /// that it is about one more while it closes.
+    /// What the result had added when this was opened. It stays like that: adding closes the view, and it must not say that it is about
+    /// one more while it closes.
     @State private var added: Set<String>
     @State private var numberOnly: Bool
 

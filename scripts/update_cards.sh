@@ -15,12 +15,6 @@ done
 
 python3 -I "$ROOT/Packages/CardScanner/Tools/tcgdex.py" $REFRESH
 
-# Small thumbnails for the app; only makes the missing ones.
-mkdir -p "$SHARED/thumbs" "$ROOT/CardData"
-(cd "$SHARED/images" && ls | sed -n 's/\.high\.webp$//p') | while read -r ref; do
-  [ -s "$SHARED/thumbs/$ref.webp" ] || echo "$ref"
-done | S="$SHARED" xargs -P 8 -I{} sh -c 'magick "$S/images/$1.high.webp" -resize 220x -quality 30 -define webp:method=6 "webp:$S/thumbs/.$1.$$" &&
-  mv "$S/thumbs/.$1.$$" "$S/thumbs/$1.webp"' sh {}
-
+mkdir -p "$ROOT/CardData"
 swift build -c release --package-path "$ROOT/Packages/CardScanner" --product cardtool
 KORTOPIA_CARDDATA="$ROOT/CardData" "$ROOT/Packages/CardScanner/.build/release/cardtool" index $FLAGS

@@ -1,0 +1,154 @@
+import Foundation
+
+/// Sends what was done here, and fetches what is new. One run at a time; asked for more meanwhile, it goes on when it is done.
+///
+/// Every step is saved with how far it came, so it can be stopped at any point: the next run goes on from there.
+public actor SyncEngine {
+    public enum Scope: Sendable {
+        /// Only the portfolio: after a change.
+        case portfolio
+        /// Everything: when the app is opened.
+        case everything
+    }
+
+    private let server: ServerConnection
+    private let portfolio: PortfolioDatabase?
+    private let feeds: [any Feed]
+    private let changed: @Sendable (SyncedData) async -> Void
+    private var wanted: Scope?
+    private var running: Task<Void, any Error>?
+    private var stopped = false
+
+    /// - Parameters:
+    ///   - portfolio: nil if it can't be opened. The rest is fetched all the same.
+    ///   - changed: something of this kind is different on the phone now, or all of it has come for the first time.
+    public init(server: ServerConnection, portfolio: PortfolioDatabase?, catalog: Catalog, changed: @escaping @Sendable (SyncedData) async -> Void) {
+        self.server = server
+        self.portfolio = portfolio
+        self.changed = changed
+        // The prices first: they are what a trade needs, and the scanner knows the names itself.
+        feeds = [PriceFeed(catalog: catalog), CardFeed(catalog: catalog)]
+    }
+
+    /// Returns when all that was asked for is done. Throws a `ServerError`, or what the phone's own storage says.
+    public func sync(_ scope: Scope) async throws {
+        guard !stopped else { throw CancellationError() }
+        if wanted != .everything { wanted = scope }
+        if running == nil {
+            running = Task {
+                defer { running = nil }
+                while let scope = wanted {
+                    wanted = nil
+                    try await run(scope)
+                }
+            }
+        }
+        try await running?.value
+    }
+
+    /// For good, before the user is signed out.
+    public func stop() {
+        stopped = true
+        wanted = nil
+        running?.cancel()
+    }
+
+    private func run(_ scope: Scope) async throws {
+        var failures = [try await failure { try await server.renewIfOld() }]
+        if let portfolio { failures.append(try await failure { try await exchange(portfolio) }) }
+        if scope == .everything {
+            for feed in feeds { failures.append(try await failure { try await fetch(feed) }) }
+        }
+        if let first = failures.compactMap(\.self).first { throw first }
+    }
+
+    /// Something wrong with one kind of data doesn't keep the others back: it is returned. No connection and an ended session are thrown.
+    private func failure(_ work: () async throws -> Void) async throws -> (any Error)? {
+        do {
+            try await work()
+            return nil
+        } catch let error where error is CancellationError || [.noAnswer, .signedOut].contains(error as? ServerError) {
+            throw error
+        } catch {
+            return error
+        }
+    }
+
+    private func exchange(_ portfolio: PortfolioDatabase) async throws {
+        let first = try !portfolio.isComplete()
+        var different = false
+        // What was saved before something went wrong is shown too.
+        let failed = await error { try await exchange(portfolio, &different) }
+        if different || first && failed == nil { await changed(.portfolio) }
+        if let failed { throw failed }
+    }
+
+    private func error(_ work: () async throws -> Void) async -> (any Error)? {
+        do {
+            try await work()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func exchange(_ portfolio: PortfolioDatabase, _ different: inout Bool) async throws {
+        var restarted = false
+        var more = true
+        while more {
+            try Task.checkCancellation()
+            let request = try await portfolio.nextRequest()
+            let answer: PortfolioAnswer
+            do {
+                answer = try await server.post("/portfolio/sync", request)
+            } catch ServerError.startOver where request.cursor != nil && !restarted {
+                restarted = true
+                try await portfolio.startOver()
+                continue
+            }
+            try Self.check(answer.cursor, answer.more, after: request.cursor)
+            if try await portfolio.save(answer, to: request) { different = true }
+            let behind = try await portfolio.isBehind()
+            more = answer.more || behind
+        }
+    }
+
+    private func fetch(_ feed: some Feed) async throws {
+        var different = false
+        let failed = await error { try await fetch(feed, &different) }
+        if different { await changed(feed.data) }
+        if let failed { throw failed }
+    }
+
+    private func fetch(_ feed: some Feed, _ different: inout Bool) async throws {
+        var restarted = false
+        var more = true
+        while more {
+            try Task.checkCancellation()
+            let cursor = try await feed.cursor()
+            do {
+                let page = try await page(of: feed, cursor)
+                try Self.check(page.cursor, page.more, after: cursor)
+                if try await feed.save(page) { different = true }
+                more = page.more
+            } catch ServerError.startOver where cursor != nil && !restarted {
+                restarted = true
+                try await feed.startOver()
+            }
+            // Something was changed here meanwhile: it isn't kept back by 25,000 cards.
+            if wanted == .portfolio, let portfolio {
+                wanted = nil
+                try await exchange(portfolio)
+            }
+        }
+    }
+
+    private func page<F: Feed>(of feed: F, _ cursor: String?) async throws -> F.Page {
+        try await server.get(feed.path, query: feed.query + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []))
+    }
+
+    /// A server that never gets further would keep the phone busy for ever.
+    private static func check(_ cursor: String, _ more: Bool, after before: String?) throws {
+        if more, cursor == before { throw ServerError.unreadable }
+    }
+}

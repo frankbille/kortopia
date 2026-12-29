@@ -1,25 +1,32 @@
 # Architecture
 
 Native SwiftUI app (iOS/iPadOS 26.1+, Swift 6) that recognises physical Pokémon cards with the camera and keeps a portfolio of them.
+Cards, prices, pictures and the portfolio come from the user's own server ([kortopia-server](https://github.com/frankbille/kortopia-server));
+the app keeps a copy and works without a connection.
 
 - `Packages/CardScanner`: recognising cards. Camera, recogniser, decision rules, card list and search, and `cardtool`, the command-line
   tool that builds and checks the card data. Knows nothing about portfolios or prices: frames go in, a `Card` comes out.
 - `CardData/`: the cards the scanner knows, one pair of files per set. The app bundles the folder. Made by `scripts/update_cards.sh`.
-- `Packages/KortopiaKit`: the portfolio (SQLite through GRDB), prices and card images. Knows nothing about the scanner.
+- `Packages/KortopiaKit`: the server, signing in to it, the sync, and what is kept of it on the phone: the portfolio, the cards and prices (SQLite
+  through GRDB) and the pictures. Knows nothing about the scanner.
 - `App/Logic`: what the app decides, without needing iOS. The app compiles it, and so does KortopiaKit's package as the target `AppLogic`
   (a relative link to the folder), only to test it on a Mac. It must build for macOS. This is where the scanner and the portfolio meet.
 - `App/Sources`: SwiftUI and what needs iOS.
+- `App/SignInWindow`: a framework with the system's sign-in window, which the app loads when somebody signs in.
 - `project.yml`: source of truth for `Kortopia.xcodeproj`. Run `xcodegen generate` after adding files.
 
 Both packages also build for macOS, so that `swift test` runs without a simulator.
 
 ## Principles
 
-1. **Everything is local and fast.** The app opens on the scanner. Screens show stored data at once, without spinners; prices and images are
-   refreshed behind them. Nothing about scanning waits for the network.
-2. **Never lose the owner's data.** (Not in force yet: before the release a wipe is accepted when a change needs it, see `CLAUDE.md`.) The device has the only copy. A new version of the app must open data saved by an older one: the
-   database has named migrations that are never edited, and a saved file from every version in the tests. Never solve a storage error by
-   deleting data; a file that can't be opened is left untouched and the app says so.
+1. **Everything is local and fast.** The app opens on the scanner. Screens show what is on the phone at once, without spinners; what is new is
+   fetched behind them. Nothing about scanning waits for the network, and nothing that is added may make the start slower: the camera and the
+   scanner's cards are begun before anything else is opened (`ScannerStart`), and the sync only when the scanner is ready.
+2. **A change to the portfolio is never lost.** It is saved on the phone first, together with its place in the queue, and stays there until the
+   server has said that it has it. The server has the portfolio; the phone has a copy, and is the only one with what hasn't been sent. So a new
+   version of the app must open data saved by an older one: the database has named migrations that are never edited, and a saved file from
+   every version in the tests. Never solve a storage error by deleting data; a file that can't be opened is left untouched and the app says so.
+   (Before the release a wipe is accepted when a change needs it, see `CLAUDE.md`.)
 3. **A wrong card is worse than no card.** When the scanner can't tell, it asks or keeps looking.
 4. **The parts are independent**, so that a change runs only its own tests. `scripts/changed_areas.sh` holds the rules, for this Mac and for
    GitHub, and `scripts/changed_areas_test.sh` tests them.
@@ -32,22 +39,65 @@ Settled with the owner or learned the hard way; don't undo them by accident.
 
 - **A portfolio entry is a copy** of the card's name, number, set and versions (`SavedCard`), not a reference to the card list. New or
   changed card data can never break a portfolio.
-- **Card ids never change or disappear**: language + "/" + the source's id, such as `en/sv01-001`. Prices are looked up by them. `cardtool`
+- **Card ids never change or disappear**: language + "/" + the source's id, such as `en/sv01-001`. The server has the same ones: a scanned card
+  finds its name, versions, price and picture by its id. `cardtool`
   refuses to drop one, and `scripts/check_card_ids.sh` compares with `main`.
-- **Every card has a language** and nothing but the TCGdex tool and price source assumes TCGdex, because Japanese and Chinese cards will be added.
-- **One entry per card and version** ("normal", "reverse", "reverse-pokeball"...) with a quantity. The scanner recognises the card, not the version.
-- **Card images are copyrighted** and never in the repo. `~/Library/Application Support/Kortopia` on the owner's Mac holds them for all
-  worktrees; a build phase copies the small ones into the app. Without them, as on GitHub, the app downloads an image when it is shown and keeps it.
-- **Prices**: Cardmarket's trend in euro, else its lowest offer. TCGplayer's dollars are only shown when there is no euro price, and never
-  added to euros. The last known price stays when a new one can't be fetched.
+- **Every card has a language** and nothing but the tool that makes `CardData` assumes TCGdex, because Japanese and Chinese cards will be added.
+- **One row for each physical copy**, on the phone and on the server. The app shows them as one entry per card and version ("normal", "reverse",
+  "reverse-pokeball"...) with a quantity. The scanner recognises the card, not the version.
+- **Card images are copyrighted** and never in the repo, nor in the app. The app fetches a picture from the server when it is shown, and keeps it.
+  Without a connection a card whose picture isn't on the phone shows its name and number.
+- **What the scanner needs stays in the app** (`CardData`): scanning works before anything has come from the server, and without it.
+- **Prices**: Cardmarket's trend in euro, else its lowest offer, as the server has them. There are no other prices in the app.
   - **Shown in kroner in Denmark**: when the phone's region is Denmark, whatever the language, a euro price is shown in Danish kroner.
-    Prices are stored, added up and compared in euro, and only `PriceText` turns them into text. Dollars stay dollars. The rate is fixed,
-    7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). **This is temporary**: #6 replaces it with real exchange rates and a choice of currency.
-  - In older sets several versions often share one Cardmarket or TCGplayer product. Its price is then shown only on the most ordinary of
-    them, and the others have none: a 1st Edition or Shadowless card never shows the ordinary card's price (`TCGdexOlderPrices.swift`).
-  - A price is **uncertain** when Cardmarket and TCGplayer are more than five times apart and the higher one is at least 5
-    (`VersionPrice.isUncertain`; the two currencies are compared as they are). The scan result and the card detail then show both, and
-    the euro price still counts in the portfolio's total.
+    Prices are stored, added up and compared in euro, and only `PriceText` turns them into text. The rate is fixed,
+    7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). **This is temporary**: #32 replaces it with real exchange rates and a choice of currency.
+  - "–" is a price that hasn't come yet. "No price" is said only when all prices have come and there is none.
+
+## The server and the phone's copy
+
+The API is described in the server's `openapi.yaml`. Everything is under `/api/v1`, and always https.
+
+**Signing in** (`Server/`). The first start asks for the address, then shows the providers that the server lists. The provider's page opens in the
+system's sign-in window, so the app never sees a password. The answer comes back on `dk.frankbille.kortopia:/signed-in` with a code that is worth
+nothing without the verifier that only this attempt has.
+
+- The window is always a private one: it remembers nobody, so on a shared iPad the next user isn't signed in as the one before.
+- `AccountStore` keeps who is signed in. Each sign-in gets a folder and a key of its own, by an id of our own making, so nothing of one user can be
+  found or sent as another. `account.json` is written last and removed first: without it, nobody is signed in.
+- The key is in the Keychain, on this device only and not in backups, and is renewed when it is a week old. The old one works until the new one has been used.
+- **When the session has ended**, scanning and the portfolio go on and changes wait. The portfolio has a mark on its tab and a line at the top. Only the
+  same user can sign in again: anybody else is turned away before anything is sent.
+- **Signing out** removes the user's portfolio, queue and key. The cards, prices and pictures stay for the next one, and so does the address. The app says
+  that the cards are still on the server only when the server has just said so (`SyncModel.loss`).
+
+**The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite`, and in `servers/<hash of the address>/` the cards and prices
+(`catalog-<version>.sqlite`) and the pictures. They are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
+second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again.
+
+**The sync** (`Sync/SyncEngine`): the portfolio, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
+it came, so it can be cut off anywhere and goes on from there. **Another kind of data**, such as the portfolio's value for each day, is one more
+`Feed` with its table.
+
+- `SyncModel` decides when: when the app opens or comes to the front (everything), a second after a change (the portfolio), when the connection
+  is back, on pull to refresh, and again after 3, 15 and then every 60 seconds while it fails. Changes that wait are sent when the app is left.
+  It runs with low priority.
+- **A change is about copies, never a number**: "one less" of what was on the screen is right whatever another device did meanwhile. A change that is sent
+  twice does nothing the second time.
+- **When the same thing was changed in two places**, the server's word counts, and then what was done here since is done again on top of it. The
+  server does the same when it gets there, so both end with the same. What was removed anywhere is gone.
+- **An "add" has a new change id each time it is sent.** The answer to it says if another device has removed the copy, and the server says so only for
+  a change it hasn't seen.
+- **When the server says "start over"** (410, after it was put back to an earlier time) everything is fetched once more on top of what is there. Nothing
+  is sent until all has come. Copies that the server lacks are sent again. For the ones it has, its word counts: a version changed, or a copy removed,
+  after the backup was made is as it was before. After a restore the server's cursors have to be expired, as its own documentation says: the app can't
+  see it by itself.
+- A new user on the server with the same name is another user. When a server has been set up from nothing, the phone has the only copy, and the app says so.
+
+**How long it takes** (on a Mac, the app's own code, a server with 25,000 invented cards, 40,000 prices and 2,000 copies): the first sync is 52
+requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 3 requests and less than 1 KB, and a day's
+new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
+the scanner was not slower.
 
 ## Recognising a card
 
@@ -114,8 +164,8 @@ What is in it is English cards since 1999, without jumbo cards and the digital g
 
 When a new set is out, or TCGdex has got pictures it lacked:
 
-1. `scripts/update_cards.sh`. It needs ImageMagick (`brew install imagemagick`). It downloads what is new, makes the missing fingerprints and
-   thumbnails, and says what was added; without news it takes half a minute and changes nothing.
+1. `scripts/update_cards.sh`. It needs ImageMagick (`brew install imagemagick`). It downloads what is new, makes the missing fingerprints, and says what was added; without news it takes half
+   a minute and changes nothing.
 2. Check the scanner, see below: also cards that were there before can now have a lookalike.
 3. Commit the changes in `CardData`, and update the counts here.
 
@@ -123,12 +173,11 @@ When a new set is out, or TCGdex has got pictures it lacked:
 - `--force` makes every fingerprint again. Needed when a picture in `images` was replaced under the same name.
 - `Packages/CardScanner/Tools/tcgdex.py` lists the series. It writes a catalog, `.build/catalog/<language>.json`, that doesn't say where it came
   from, and `cardtool` reads only that. A new source needs a tool that writes the same.
-- **Before adding another language**, make the names of its pictures its own: `images`, `thumbs` and `cards` have no folder per language, the
-  names are TCGdex ids, and the Japanese ones may be the same as English ones. The app finds a thumbnail by the card id without its language
-  (`CardImages`).
+- **Before adding another language**, make the names of its pictures its own: `images` and `cards` have no folder per language, the
+  names are TCGdex ids, and the Japanese ones may be the same as English ones.
 
-21,439 cards, 21,441 reference images: `CardData` is 68 MB and the thumbnails about 180 MB on disk (220 px wide for those made since the
-older series were added, 245 px before).
+21,439 cards, 21,441 reference images: `CardData` is 68 MB. The server has the same card ids. A card that is only in one of them is still found: one that
+the server lacks has no price or picture, and one that the scanner lacks is only on the set's screen.
 
 **Where the pictures come from.** The first of these that has the card is used, one source at a time:
 
@@ -138,10 +187,10 @@ older series were added, 245 px before).
 | images.pokemontcg.io | `<id>`, new ones `<id>.pokemontcg` | 876 | `Tools/sources.py`, checked by name |
 | CardCorpus | `<id>.cardcorpus` | 675 | `Tools/cardcorpus.json`, one picture for each card, every one checked |
 
-- **A better source wins by itself**: on the day TCGdex has a picture, `update_cards.sh` fetches it, and the card's fingerprint and thumbnail are
+- **A better source wins by itself**: on the day TCGdex has a picture, `update_cards.sh` fetches it, and the card's fingerprint is
   made from it. That works because no picture is ever replaced under the same name. Where a picture from pokemontcg.io has the plain
   name, TCGdex's is called `<id>.tcgdex`. `Tools/test_tcgdex.py` tests this.
-- Only cards with a picture at TCGdex have an `image` address. For the others the app shows the bundled thumbnail, also when a card is opened.
+- `image` in the lists is TCGdex's address of the picture. Only the tools use it.
 - TCGdex sometimes names the wrong illustrator, and the scanner takes two cards by different people for different artwork. `ILLUSTRATORS` in
   `Tools/sources.py` corrects the one that was found: a trainer kit's Piplup, which has the artwork of DP 93.
 - **More cards from CardCorpus**: find the card in https://pokemon.cardcorpus.com/v1/cards/english.json by set, number and name, and
@@ -191,13 +240,12 @@ from. A holder of rights can have a picture removed. It can disappear, but then 
 | Folder | What | If it is lost |
 |---|---|---|
 | `images` | Reference images, 1.6 GB | `update_cards.sh` downloads them again |
-| `thumbs` | Small ones, which the build copies into the app | `update_cards.sh` makes them again |
 | `cards` | TCGdex's details of each card | `update_cards.sh` downloads them again |
 | `scan-photos` | Real camera frames with the right answers | **Gone.** Never delete or change them: they can't be made again, and are the best test there is |
 
 - Files are only added, so a branch can add cards without disturbing the others. Never delete or replace any while another session may be working.
 - `update_cards.sh` and `cardtool` take turns between worktrees, with a lock on the folder: "waiting for another worktree" is not an error.
-- The app only gets the thumbnails of the cards in its own `CardData`.
+- `thumbs`, small pictures that the app had inside before the server came, isn't used any more. Leave it while an older branch may still be built.
 - `KORTOPIA_SHARED` points the scripts to another folder, to try something out.
 
 ### Checking the scanner
@@ -228,9 +276,12 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 ## The app
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
-  `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList`, `PriceBook`
-  (prices in memory, shared by the screens), `VersionName` and `PriceText`.
-- `App/Sources`: `AppModel` puts it together; `Scan/Scanner` decides when the camera and the recogniser run.
+  `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
+  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `VersionName` and `PriceText`.
+- `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
+  out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
+- **The sign-in window is in a framework that isn't linked** (`SignInWindowLoader`): linking `AuthenticationServices` made every start 0.1 seconds
+  slower, for something that is used once. Import it nowhere else.
 - **The guide is where nothing covers the preview** (`CardGeometry.guide(in:view:clear:)`), and the panel has a fixed height, so the guide
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
 - **A found card stays** after it has left the view, and goes when another card has been in view for two updates, or when the user
@@ -259,40 +310,36 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   chooses nothing: the recogniser, the log and the recent scans only hear of it when it is added. The choices are also left when the app
   returns to the scanner after 5 minutes away.
 - The camera starts at launch, side by side with loading the cards. It stops in the background.
+- While nobody is signed in there is no scanner and no camera: both belong to `Home`, begin the moment somebody has signed in, and stop for good at once
+  when they sign out (`Scanner.end`).
 - **Nothing is scanned while anything is in front of the scanner**, and the camera stops 10 seconds later (`ScannerUse`). That goes for another tab,
   a sheet, an alert, a menu and Control Center alike. Within the 10 seconds the camera is still running when the user is back. After that it
   starts again as soon as what is in front begins to close, while scanning waits until it is gone.
   - No view says that it covers the scanner: `CoverWatcher` asks UIKit what is presented. A new view needs nothing, unless it is drawn
     within the scan screen itself.
   - After 5 minutes away `RootView` closes everything in front of the scanner, also what a new view presents. Views that look at `returns` do it
-    themselves, with their own state.
+    themselves, with their own state. The one thing that stays open is signing in again (`Home.again`), and nothing is scanned behind it.
   - The torch is only lit while the camera runs. It comes back with the camera after a look at something, but not after leaving the tab or the app.
 - The scan screen is always dark, and so is the app around it while it shows (`preferredColorScheme` in `RootView`).
 - **The guide is smaller than the prototype's** (62% of the picture's width on an iPhone, not 72%), to make room for the panel. Replaying the
   real photos shrunk to that size gave the same result: none wrong.
 - When recognising fails ten frames in a row the panel says so, and scanning goes on by itself as soon as a frame works again.
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
-  sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards with
-  only a dollar price come after those in euro, and cards without a price last, in both directions.
+  sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards
+  without a price are last, in both directions.
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
   "2 of your 6 cards" while a search hides some of them. It opens the set screen.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
   never pile up. The card can be removed or change version meanwhile: `Portfolio.current` finds the entry that has its copies now, and
   when there is none, the set has a close button instead of a way back.
 - **The set screen** shows our cards of a set, or all its cards, one for each card whatever the number of versions.
-  - The card list is the scanner's, loaded once: the pipeline hands its sets to `CardList`. Until it is there, and for a set it doesn't
-    have, our own cards show, from the portfolio's copies.
+  - The cards are the server's (`CardList`). Until they have come, and for a set it doesn't have, our own cards show, from the portfolio's copies.
   - The set's total is the number of different cards, ours that aren't in the list included, or the printed set size if that is larger.
     Never fewer than we have.
   - A card we don't have shows the price of one copy of its first version, never another version's.
   - **Sorted by value, the order is frozen** (`SetModel.settle`): cards don't move while prices come in or a quantity changes, only
     when the sorting, the choice of cards or the card list changes, and on pull to refresh.
   - A tap on a card that we have in several versions asks which one to open. Not with a `Menu`: iOS hides the card while that is open.
-  - Opening a set fetches no prices. Those of missing cards are fetched for the cards on screen once scrolling rests, and for the one
-    that is opened.
-
-Prices are refreshed when a scanned card's (or an opened missing card's) are an hour old, when the portfolio is shown or a missing card
-is on the set screen and they are a day old, and on pull to refresh.
 
 ## Development
 
@@ -314,7 +361,9 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
 - **On the owner's iPhone**, only when they offer it: find it with `xcrun devicectl list devices`, build with `xcodebuild -project Kortopia.xcodeproj
   -scheme Kortopia -configuration Release -destination 'platform=iOS,id=<id>' -derivedDataPath .build/dd-phone -allowProvisioningUpdates build`, and
   install with `xcrun devicectl device install app --device <id> .build/dd-phone/Build/Products/Release-iphoneos/Kortopia.app`. That keeps the portfolio.
-  Uninstalling the app deletes it, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
+  Uninstalling the app deletes what hasn't been sent to the server, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
+- `scripts/try_server.py` runs a server to try the app against, with invented cards, a pretend provider and https, and can lose answers, end sessions,
+  go away and so on. Its help says how. It needs the server as a jar or an image. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -325,13 +374,14 @@ GitHub starts the app.
 
 ## Launch arguments
 
-- `-preview`: sample portfolio in memory, a found sample card, no camera and no network.
+- `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
+  such as `images` in the shared folder.
 - DEBUG: `-screen scan|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
-  `portfolio-empty|database-error`. Without `-preview` it uses the real data.
+  `portfolio-empty|database-error|address|providers|no-user|account|sign-in-again|first-sync|no-answer`. The last six need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
-- DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions, `sm12-66` an
-  uncertain price. Without it, Eevee. With `-screen choose-preview` it is the card whose preview is open, added to the choices if it
+- DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
+  With `-screen choose-preview` it is the card whose preview is open, added to the choices if it
   isn't among them; without it, the first choice.
 - DEBUG: `-frames <file or folder>` scans JPEG frames from the Mac instead of the camera, 4 seconds each. **Not in the simulator**,
   see below; it is for a device or a Mac that can run Vision.
@@ -350,7 +400,8 @@ GitHub starts the app.
   tests that use Vision belong in a `.serialized` suite.
 - The tab bar's glass takes its shade from what is behind it. Coming from the black scan screen to a screen that scrolls but has
   little content, it stayed dark (iOS 26.5 simulator), whatever the colour scheme; `RootView` hides it for a moment to reset it.
-- Card images are copied into the app by a build phase that Xcode doesn't follow, so `copy_card_images.sh` touches `Info.plist` to make it sign again.
+- The Keychain isn't there for `swift test`: tests keep keys in memory, and the real one is only tried in the app.
+- Safari's page in the sign-in window needs a certificate that the simulator trusts: `xcrun simctl keychain <simulator> add-root-cert <file>`.
 - An object that does something when it is created (`AppModel`) belongs in `KortopiaApp`, not in a view's `@State`. Built with Xcode 26, that makes
   and discards one on every re-render; Xcode 27 makes only one, which hides the mistake.
 - Run one build at a time in a checkout. After one build, `smoke.sh` can run on two simulators at the same time.
@@ -360,4 +411,4 @@ GitHub starts the app.
 ## Not covered by tests
 
 The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, haptics, VoiceOver
-announcements, the return to the scanner and stopping the camera.
+announcements, the return to the scanner and stopping the camera. The Keychain, the sign-in window, and noticing that the connection is back.

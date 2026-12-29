@@ -36,7 +36,6 @@ check "logic app" App/Logic/A.swift
 check "app" App/Sources/A.swift
 check "app" project.yml
 check "app" Kortopia.xcodeproj/project.pbxproj
-check "app" scripts/copy_card_images.sh
 check "app strings" App/Resources/Localizable.xcstrings
 check "$all" .github/workflows/pull-request.yml
 check "$all" scripts/changed_areas.sh

@@ -3,11 +3,42 @@ import CoreImage
 import Observation
 import SwiftUI
 
+/// The camera and the cards, which take the longest to get ready. Both are begun side by side when this is made: before anything else is
+/// opened, so that nothing that is added to the app makes scanning wait.
+final class ScannerStart {
+    /// No camera and no recogniser: a launch argument says what to show.
+    static let still = DebugLaunch.preview || DebugLaunch.screen != nil
+
+    let log: ScanLog?
+    let pipeline: ScanPipeline
+    private(set) var device: Camera?
+    fileprivate var camera = Camera.State.stopped { didSet { changed(camera) } }
+    fileprivate var changed: (Camera.State) -> Void = { _ in }
+
+    init(log: ScanLog? = nil) {
+        self.log = log
+        let pipeline = ScanPipeline(log: log)
+        self.pipeline = pipeline
+        guard !Self.still, let cardData = Bundle.main.resourceURL?.appending(path: "CardData") else {
+            camera = .running
+            return
+        }
+        if DebugLaunch.frames == nil {
+            device = Camera(queue: pipeline.queue, onFrame: { pipeline.process($0) }, onState: { [weak self] state in
+                Task { @MainActor in self?.camera = state }
+            })
+            device?.start()
+        } else {
+            camera = .running
+        }
+        pipeline.load(cardData: cardData)
+    }
+}
+
 /// The camera and the recogniser behind the scan screen, and when they run.
 @Observable
 final class Scanner {
     let model: ScanModel
-    @ObservationIgnored private let cardList: CardList
     var camera = Camera.State.stopped
     private(set) var torch = false
     /// The frame from the Mac that stands in for the camera picture.
@@ -34,48 +65,36 @@ final class Scanner {
     }
     @ObservationIgnored private var app = ScannerUse.App.active
 
-    @ObservationIgnored let pipeline: ScanPipeline
-    @ObservationIgnored private(set) var device: Camera?
-    /// No camera and no recogniser: a launch argument says what to show.
-    private let still = DebugLaunch.preview || DebugLaunch.screen != nil
+    @ObservationIgnored private var ended = false
+    @ObservationIgnored private let start: ScannerStart
+    var pipeline: ScanPipeline { start.pipeline }
+    var device: Camera? { start.device }
 
-    init(portfolio: Portfolio, log: ScanLog?, cardList: CardList) {
-        self.cardList = cardList
-        let pipeline = ScanPipeline(log: log)
-        self.pipeline = pipeline
-        model = ScanModel(portfolio: portfolio, log: log) { pipeline.answered($0) }
-        if still { camera = .running }
+    init(portfolio: Portfolio, start: ScannerStart) {
+        self.start = start
+        model = ScanModel(portfolio: portfolio, log: start.log) { [pipeline = start.pipeline] in pipeline.answered($0) }
+        camera = start.camera
+        start.changed = { [weak self] in self?.camera = $0 }
     }
 
-    /// Starts the camera and loads the cards side by side.
-    func begin() {
-        guard let cardData = Bundle.main.resourceURL?.appending(path: "CardData") else { return cardList.loaded(nil) }
-        if still { return loadListOnly(cardData) }
-        if DebugLaunch.frames == nil {
-            device = Camera(queue: pipeline.queue, onFrame: { [pipeline] in pipeline.process($0) }, onState: { [weak self] state in
-                Task { @MainActor in self?.camera = state }
-            })
-            device?.start()
-        } else {
-            camera = .running
-        }
-        pipeline.load(cardData: cardData) { [weak self] update in
+    /// - Parameter ready: the phone has time for other things.
+    func begin(ready: @escaping @MainActor @Sendable () -> Void) {
+        if ScannerStart.still { return ready() }
+        pipeline.begin { [weak self] update in
             self?.receive(update)
-        } loaded: { [cardList] sets in
-            Task { @MainActor in cardList.loaded(sets) }
         } done: { [weak self] in
             Self.logTime("cards ready")
-            Task { @MainActor in self?.feedFrames() }
+            Task { @MainActor in
+                ready()
+                self?.feedFrames()
+            }
         }
     }
 
-    /// Without a recogniser, the other screens still want the card list.
-    private func loadListOnly(_ cardData: URL) {
-        guard DebugLaunch.screen != "set-unknown" else { return cardList.loaded(nil) }
-        Task.detached(priority: .userInitiated) { [cardList] in
-            let sets = try? CardIndex(directory: cardData).sets
-            await cardList.loaded(sets)
-        }
+    /// For good: the user is signed out.
+    func end() {
+        ended = true
+        update()
     }
 
     private func receive(_ update: ScanUpdate) {
@@ -99,6 +118,8 @@ final class Scanner {
     @ObservationIgnored private var cameraUse = ScannerUse.Camera.on
 
     private func update() {
+        // Signed out is like being away for good, whatever happens on the screen meanwhile.
+        let app = ended ? .background : app
         let use = ScannerUse(visible: visible, cover: cover, app: app)
         pipeline.active = use.scans
         if !use.keepsTorch, torch { toggleTorch() }
