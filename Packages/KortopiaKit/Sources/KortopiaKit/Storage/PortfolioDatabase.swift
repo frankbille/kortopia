@@ -139,7 +139,8 @@ public final class PortfolioDatabase: Sendable {
         var versions: [String: [String]] = [:]
         let rows = try Row.fetchCursor(db, sql: "SELECT *, rowid AS row FROM copy \(condition) ORDER BY addedAt DESC, row DESC", arguments: arguments)
         while let row = try rows.next() {
-            let copy = PortfolioCopy(id: row["id"], addedAt: Date(milliseconds: row["addedAt"]), row: row["row"])
+            let copy = PortfolioCopy(id: row["id"], addedAt: Date(milliseconds: row["addedAt"]), condition: row["condition"],
+                                     row: row["row"])
             let id = PortfolioEntry.ID(cardID: row["cardID"], version: row["version"])
             if found[id] == nil {
                 let text: String = row["versions"]
@@ -189,6 +190,18 @@ public final class PortfolioDatabase: Sendable {
                 try db.execute(sql: "UPDATE copy SET version = ? WHERE id = ? AND version <> ?", arguments: [version, id, version])
                 if db.changesCount > 0 {
                     try Self.queue(db, PortfolioChange(id: Self.newID(), type: .change, copy: id, version: version, at: time.milliseconds))
+                }
+            }
+        }
+    }
+
+    /// "" removes the condition.
+    public func change(_ copies: [String], condition: String, at time: Date = Date()) throws {
+        try db.write { db in
+            for id in copies {
+                try db.execute(sql: "UPDATE copy SET condition = ? WHERE id = ? AND condition <> ?", arguments: [condition, id, condition])
+                if db.changesCount > 0 {
+                    try Self.queue(db, PortfolioChange(id: Self.newID(), type: .change, copy: id, condition: condition, at: time.milliseconds))
                 }
             }
         }

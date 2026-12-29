@@ -28,6 +28,8 @@ public struct PortfolioCopy: Identifiable, Hashable, Sendable {
     /// In small letters, as the server writes it.
     public let id: String
     public let addedAt: Date
+    /// How worn it is, as the server has it. Empty: not set. Can be a code that this version doesn't know.
+    public let condition: String
     /// Orders copies that were added at the same moment.
     let row: Int64
 

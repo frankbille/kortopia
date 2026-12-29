@@ -213,6 +213,115 @@ import Testing
         try agree(phone)
     }
 
+    // MARK: Conditions
+
+    private func conditions(_ phone: Phone) throws -> [String: String] {
+        Dictionary(uniqueKeysWithValues: try phone.portfolio.entries().flatMap(\.copies).map { ($0.id, $0.condition) })
+    }
+
+    private func agreeOnConditions(_ phones: Phone..., sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let there = server.copies("mira").mapValues(\.condition)
+        for phone in phones { #expect(try conditions(phone) == there, sourceLocation: sourceLocation) }
+    }
+
+    /// The changes of the latest request, as they were sent.
+    private func sent() -> [[String: Any]] {
+        let body = server.change { $0.requests.last { $0.path == "/portfolio/sync" }!.body! }
+        return (try! JSONSerialization.jsonObject(with: body) as! [String: Any])["changes"] as! [[String: Any]]
+    }
+
+    @Test(arguments: [false, true]) func aConditionSetOfflineArrivesLater(answerLost: Bool) async throws {
+        let phone = try Phone(server)
+        let ids = try phone.portfolio.add(card(), version: "normal", count: 2)
+        try await phone.engine.sync(.portfolio)
+        try phone.portfolio.change([ids[0]], condition: "near-mint")
+        server.change { $0.trouble = [answerLost ? .loseAnswer : .noAnswer] }
+        await #expect(throws: ServerError.noAnswer) { try await phone.engine.sync(.portfolio) }
+        #expect(try phone.portfolio.unsent() == 1)
+        try await phone.engine.sync(.portfolio)
+        #expect(sent().allSatisfy { $0["version"] == nil && $0["condition"] as? String == "near-mint" })
+        #expect(server.copies("mira")[ids[0]]?.condition == "near-mint" && server.copies("mira")[ids[1]]?.condition == "")
+        try agreeOnConditions(phone)
+        try phone.portfolio.change([ids[0]], condition: "")
+        try await phone.engine.sync(.portfolio)
+        #expect(sent().map { $0["condition"] as? String } == [""])
+        #expect(server.copies("mira")[ids[0]]?.condition == "")
+        try agreeOnConditions(phone)
+        try agree(phone)
+    }
+
+    @Test func aConditionHereAndAVersionThereBothSurvive() async throws {
+        let phone = try Phone(server), tablet = try Phone(server)
+        let id = try phone.portfolio.add(card(), version: "normal")[0]
+        for device in [phone, tablet] { try await device.engine.sync(.portfolio) }
+        try tablet.portfolio.change([id], to: "reverse")
+        try phone.portfolio.change([id], condition: "good")
+        for device in [tablet, phone, tablet] { try await device.engine.sync(.portfolio) }
+        #expect(server.copies("mira")[id]?.version == "reverse" && server.copies("mira")[id]?.condition == "good")
+        try agreeOnConditions(phone, tablet)
+        try agree(phone, tablet)
+    }
+
+    @Test func theLastConditionToArriveCounts() async throws {
+        let phone = try Phone(server), tablet = try Phone(server)
+        let id = try phone.portfolio.add(card(), version: "normal")[0]
+        for device in [phone, tablet] { try await device.engine.sync(.portfolio) }
+        try phone.portfolio.change([id], condition: "mint")
+        try tablet.portfolio.change([id], condition: "played")
+        for device in [phone, tablet, phone] { try await device.engine.sync(.portfolio) }
+        #expect(server.copies("mira")[id]?.condition == "played")
+        try agreeOnConditions(phone, tablet)
+    }
+
+    @Test func aCopyRemovedElsewhereWhileItsConditionWasChangedIsGoneOnBoth() async throws {
+        let phone = try Phone(server), tablet = try Phone(server)
+        let id = try phone.portfolio.add(card(), version: "normal")[0]
+        for device in [phone, tablet] { try await device.engine.sync(.portfolio) }
+        try tablet.portfolio.remove([id])
+        try phone.portfolio.change([id], condition: "good")
+        for device in [tablet, phone, tablet] { try await device.engine.sync(.portfolio) }
+        #expect(try phone.copies.isEmpty)
+        try agree(phone, tablet)
+    }
+
+    @Test func aConditionThatThisVersionDoesNotKnowIsKept() async throws {
+        let phone = try Phone(server), portfolio = phone.portfolio
+        let id = try portfolio.add(card(), version: "normal")[0]
+        try await phone.engine.sync(.portfolio)
+        server.edit("mira", { $0.condition = "psa-10" }, copy: id)
+        try await phone.engine.sync(.portfolio)
+        let before = server.change { $0.requests.count }
+        try portfolio.change([id], to: "reverse")
+        try await phone.engine.sync(.portfolio)
+        try portfolio.add(card(), version: "reverse")
+        try await phone.engine.sync(.portfolio)
+        try portfolio.remove([try portfolio.entries()[0].copies[0].id])
+        try await phone.engine.sync(.portfolio)
+        server.change { $0.epoch += 1 }
+        try await phone.engine.sync(.portfolio)
+        #expect(try conditions(phone) == [id: "psa-10"])
+        for request in server.change({ Array($0.requests.dropFirst(before)) }) {
+            let changes = (try JSONSerialization.jsonObject(with: request.body!) as! [String: Any])["changes"] as! [[String: Any]]
+            #expect(changes.allSatisfy { $0["condition"] == nil })
+        }
+        try agreeOnConditions(phone)
+        try agree(phone)
+    }
+
+    @Test func aServerThatWasPutBackGetsTheConditionAgain() async throws {
+        let phone = try Phone(server)
+        try await phone.engine.sync(.portfolio)
+        let backup = server.change { $0.users }
+        let id = try phone.portfolio.add(card(), version: "normal")[0]
+        try phone.portfolio.change([id], condition: "excellent")
+        try await phone.engine.sync(.portfolio)
+        server.change { $0.users = backup; $0.epoch += 1 }
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira")[id]?.condition == "excellent")
+        try agreeOnConditions(phone)
+        try agree(phone)
+    }
+
     /// Two devices, and everything that can go wrong, in an order nobody thought of.
     @Test(arguments: 0..<300) func anythingInAnyOrder(seed: Int) async throws {
         let story = Story(seed: seed)
@@ -247,6 +356,7 @@ import Testing
         server.change { $0.trouble = [] }
         for device in devices + devices { try await device.engine.sync(.portfolio) }
         try agree(devices[0], devices[1])
+        try agreeOnConditions(devices[0], devices[1])
         let there = Set(server.copies("mira").keys)
         #expect(story.added.subtracting(story.removed).subtracting(there).isEmpty, "lost")
         #expect(there.subtracting(story.added).isEmpty, "from nowhere")
@@ -266,11 +376,12 @@ private final class Story: @unchecked Sendable {
 
     func act(on phone: Phone) throws {
         let here = try phone.copies.keys.sorted().shuffled(using: &dice), version = ["normal", "reverse", "holo"][roll(0...2)]
-        switch roll(0...3) {
+        switch roll(0...4) {
         case 0, 1: added.formUnion(try phone.portfolio.add(card("sv01-00\(roll(1...3))"), version: version, count: roll(1...3)))
         case 2:
             removed.formUnion(here.prefix(2))
             try phone.portfolio.remove(Array(here.prefix(2)))
+        case 3: try phone.portfolio.change(Array(here.prefix(3)), condition: ["", "near-mint", "psa-10"][roll(0...2)])
         default: try phone.portfolio.change(Array(here.prefix(3)), to: version)
         }
     }

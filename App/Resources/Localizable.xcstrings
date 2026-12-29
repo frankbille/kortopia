@@ -191,6 +191,16 @@
         }
       }
     },
+    "%lld not set" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ikke angivet"
+          }
+        }
+      }
+    },
     "%lld of %lld different cards" : {
       "localizations" : {
         "da" : {
@@ -227,6 +237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld uden pris"
+          }
+        }
+      }
+    },
+    "A little wear that you see right away, such as white spots along the edges." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lidt slid, som man ser med det samme, for eksempel hvide pletter langs kanterne."
           }
         }
       }
@@ -301,6 +321,16 @@
         }
       }
     },
+    "All %lld cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld kort"
+          }
+        }
+      }
+    },
     "All cards" : {
       "localizations" : {
         "da" : {
@@ -341,12 +371,32 @@
         }
       }
     },
+    "As worn as a card gets from being played with." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Så slidt, som et kort bliver af at blive spillet med."
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annuller"
+          }
+        }
+      }
+    },
+    "Card %lld" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kort %lld"
           }
         }
       }
@@ -421,12 +471,42 @@
         }
       }
     },
+    "Clearly used without a sleeve: white edges, scratches or dirt, but no creases." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tydeligt brugt uden sleeve: hvide kanter, ridser eller snavs, men ingen knæk."
+          }
+        }
+      }
+    },
+    "Condition" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fortsæt"
+          }
+        }
+      }
+    },
+    "Damaged by something other than play: torn, soaked or drawn on." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ødelagt af andet end spil: revet, gennemblødt eller tegnet på."
           }
         }
       }
@@ -441,12 +521,32 @@
         }
       }
     },
+    "Different" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forskellig"
+          }
+        }
+      }
+    },
     "Getting your cards…" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Henter dine kort…"
+          }
+        }
+      }
+    },
+    "Help choosing" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hjælp til at vælge"
           }
         }
       }
@@ -501,12 +601,32 @@
         }
       }
     },
+    "Look at both sides in good light. If you can't decide between two, choose the lower one." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se på begge sider i godt lys. Er du i tvivl mellem to, så vælg den laveste."
+          }
+        }
+      }
+    },
     "Looking…" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kigger…"
+          }
+        }
+      }
+    },
+    "Looks new. A tiny white spot or two is fine, but no scratches." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligner et nyt kort. En eller to bittesmå hvide pletter er okay, men ingen ridser."
           }
         }
       }
@@ -641,6 +761,16 @@
         }
       }
     },
+    "Not set" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke angivet"
+          }
+        }
+      }
+    },
     "Number" : {
       "localizations" : {
         "da" : {
@@ -707,6 +837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rækkefølge"
+          }
+        }
+      }
+    },
+    "Perfect, even up close. Very few cards are." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfekt, også helt tæt på. Det er de færreste kort."
           }
         }
       }
@@ -1131,6 +1271,16 @@
         }
       }
     },
+    "These are the steps Cardmarket uses. Prices in the app are the same whatever the condition." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er de trin, Cardmarket bruger. Priserne i appen er de samme uanset kortets stand."
+          }
+        }
+      }
+    },
     "Too many tries. Wait a little and try again." : {
       "localizations" : {
         "da" : {
@@ -1211,12 +1361,32 @@
         }
       }
     },
+    "Very worn all over, after a long time without a sleeve." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meget slidt over det hele efter lang tid uden sleeve."
+          }
+        }
+      }
+    },
     "Waiting to be sent" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Venter på at blive sendt"
+          }
+        }
+      }
+    },
+    "Which card do you want to remove?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvilket kort vil du fjerne?"
           }
         }
       }

@@ -7,7 +7,9 @@ public enum SampleData {
         let database = try PortfolioDatabase.inMemory()
         let now = Date()
         for (index, sample) in samples.enumerated() {
-            try database.add(sample.card, version: sample.version, count: sample.quantity, at: now.addingTimeInterval(TimeInterval(-index * 86_400)))
+            let ids = try database.add(sample.card, version: sample.version, count: sample.quantity, at: now.addingTimeInterval(TimeInterval(-index * 86_400)))
+            // The last one added is the newest.
+            for (id, condition) in zip(ids.reversed(), sample.conditions) { try database.change([id], condition: condition) }
         }
         try database.pretendSent()
         return database
@@ -51,15 +53,17 @@ public enum SampleData {
         var version: String
         var quantity: Int
         var prices: [VersionPrice]
+        /// Of the copies, from the newest on. The rest have none.
+        var conditions: [String] = []
     }
 
     private static func sample(_ ref: String, _ name: String, _ number: String, _ setName: String,
                                _ version: String, _ quantity: Int, _ prices: [VersionPrice],
-                               versions: [String]? = nil) -> Sample {
+                               versions: [String]? = nil, conditions: [String] = []) -> Sample {
         let setID = String(ref.prefix { $0 != "-" })
         return Sample(card: SavedCard(id: "en/\(ref)", name: name, number: number, setID: setID, setName: setName,
                                       versions: versions ?? prices.map(\.version)),
-                      version: version, quantity: quantity, prices: prices)
+                      version: version, quantity: quantity, prices: prices, conditions: conditions)
     }
 
     private static func price(_ version: String, _ eur: Double, _ low: Double) -> VersionPrice {
@@ -74,22 +78,22 @@ public enum SampleData {
             // An older card with several versions, of which only some have a price.
             sample("base1-4", "Charizard", "4/102", "Base Set", "holo", 1,
                    [price("holo", 325.01, 60), price("holo-shadowless", 3096.21, 979)],
-                   versions: ["holo", "holo-shadowless-1st-edition", "holo-shadowless", "holo-1999-2000-copyright"]),
+                   versions: ["holo", "holo-shadowless-1st-edition", "holo-shadowless", "holo-1999-2000-copyright"], conditions: ["excellent"]),
             sample("sm12-66", "Pikachu", "66/236", "Cosmic Eclipse", "normal", 1, [price("normal", 122.01, 30)]),
             sample("sv08.5-161", "Umbreon ex", "161/131", "Prismatic Evolutions", "holo", 1,
                    [price("holo", 1844.84, 690)]),
             sample("me02-125", "Mega Charizard X ex", "125/094", "Phantasmal Flames", "holo", 1,
-                   [price("holo", 527.12, 299.99)]),
+                   [price("holo", 527.12, 299.99)], conditions: ["near-mint"]),
             sample("sv03.5-199", "Charizard ex", "199/165", "151", "holo", 1, [price("holo", 327.72, 198)]),
             sample("sv08-238", "Pikachu ex", "238/191", "Surging Sparks", "holo", 1,
                    [price("holo", 217.22, 145)]),
             sample("me01-178", "Mega Gardevoir ex", "178/132", "Mega Evolution", "holo", 1,
                    [price("holo", 165.26, 77.98)]),
             sample("svp-044", "Charmander", "044", "SVP Black Star Promos", "holo", 2,
-                   [price("holo", 40.63, 20), price("holo-pokemon-center", 260.68, 185)]),
-            sample("sv03.5-006", "Charizard ex", "006/165", "151", "holo", 2, [price("holo", 8.47, 3.45)]),
+                   [price("holo", 40.63, 20), price("holo-pokemon-center", 260.68, 185)], conditions: ["near-mint", "near-mint"]),
+            sample("sv03.5-006", "Charizard ex", "006/165", "151", "holo", 2, [price("holo", 8.47, 3.45)], conditions: ["near-mint", "light-played"]),
             sample("sv08.5-074", "Eevee", "074/131", "Prismatic Evolutions", "reverse-masterball", 1, eevee),
-            sample("sv08.5-074", "Eevee", "074/131", "Prismatic Evolutions", "normal", 4, eevee),
+            sample("sv08.5-074", "Eevee", "074/131", "Prismatic Evolutions", "normal", 4, eevee, conditions: ["near-mint", "near-mint", "played"]),
             sample("sv03.5-025", "Pikachu", "025/165", "151", "reverse", 3,
                    [price("normal", 0.18, 0.02), price("reverse", 1.2, 0.03)]),
             sample("sv07-001", "Venusaur ex", "001/142", "Stellar Crown", "holo", 1,

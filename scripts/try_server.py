@@ -9,6 +9,7 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 /log /log/clear /person?name=mira|otto|nova|cancel| /mode?offline=1 | lose=N | cut=N | delay=MS | status=503&count=N (all with &path=) /mode/clear
 /next-day /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
 /portfolio/remove?person=&count= /portfolio/fill?person=&copies=
+/portfolio/condition?person=&card=&condition=&count=
 Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
 """
 import argparse, base64, colorsys, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
@@ -339,8 +340,14 @@ class Kortopia:
                  "setName": next(s["name"] for s in self.sets if s["id"] == card["set"]), "versions": versions}
         return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": version if version is not None else (versions or [""])[0], "card": saved, "at": now()}
 
+    def newest(self, person, count, card=None):
+        return sorted((c for c in self.copies(person) if card in (None, c["card"]["id"])), key=lambda c: c["addedAt"], reverse=True)[:count]
+
+    def condition(self, person, card, condition, count):
+        return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "condition": condition, "at": now()} for c in self.newest(person, count, card)])
+
     def remove(self, person, count, card=None):
-        copies = sorted((c for c in self.copies(person) if card in (None, c["card"]["id"])), key=lambda c: c["addedAt"], reverse=True)[:count]
+        copies = self.newest(person, count, card)
         return self.change(person, [{"id": str(uuid.uuid4()), "type": "remove", "copy": c["id"], "at": now()} for c in copies])
 
 
@@ -461,6 +468,7 @@ def proxy_and_control(port, server, kortopia, context):
                 if path == "/portfolio": return kortopia.portfolio(q["person"])
                 if path == "/portfolio/add": return kortopia.change(q["person"], [kortopia.addition(q["card"], q.get("version")) for _ in range(int(q.get("count", 1)))])
                 if path == "/portfolio/remove": return kortopia.remove(q["person"], int(q.get("count", 1)), q.get("card"))
+                if path == "/portfolio/condition": return kortopia.condition(q["person"], q["card"], q.get("condition", ""), int(q.get("count", 1)))
                 if path == "/portfolio/fill":
                     ids = list(kortopia.cards)
                     return kortopia.change(q["person"], [kortopia.addition(random.choice(ids), None) for _ in range(int(q.get("copies", 1000)))])
