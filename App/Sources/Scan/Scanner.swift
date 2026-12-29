@@ -15,8 +15,8 @@ final class Scanner {
 
     /// The Scan tab is showing.
     var visible = true { didSet { update() } }
-    /// A sheet is in front of the scanner.
-    var covered = false { didSet { update() } }
+    /// What is in front of the scan screen, whatever it is.
+    var cover = ScannerUse.Cover.none { didSet { update() } }
     var phase = ScenePhase.active { didSet { update() } }
 
     @ObservationIgnored let pipeline: ScanPipeline
@@ -80,19 +80,22 @@ final class Scanner {
         device?.setTorch(torch)
     }
 
+    /// What the camera was last asked. It is started at launch.
+    @ObservationIgnored private var cameraUse = ScannerUse.Camera.on
+
     private func update() {
-        let watching = visible && phase != .background
-        pipeline.active = watching && !covered
-        if !watching, torch { toggleTorch() }
-        if phase == .background {
-            device?.stop()
-        } else if visible {
-            device?.start()
-        } else {
-            // A quick look at the portfolio keeps the camera running, so that coming back is instant.
-            device?.stop(after: 10)
+        let use = ScannerUse(visible: visible, cover: cover, app: phase == .active ? .active : phase == .background ? .background : .inactive)
+        pipeline.active = use.scans
+        if !use.keepsTorch, torch { toggleTorch() }
+        UIApplication.shared.isIdleTimerDisabled = visible && phase != .background
+        // Only when it changes: asking to stop again would begin the delay anew.
+        guard use.camera != cameraUse else { return }
+        cameraUse = use.camera
+        switch use.camera {
+        case .on: device?.start()
+        case .offSoon: device?.stop(after: ScannerUse.delay)
+        case .off: device?.stop()
         }
-        UIApplication.shared.isIdleTimerDisabled = watching
     }
 
     private func feedFrames() {
