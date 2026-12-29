@@ -230,8 +230,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
   `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList`, `PriceBook`
   (prices in memory, shared by the screens), `VersionName` and `PriceText`.
-- `App/Sources`: `AppModel` puts it together; `Scan/Scanner` runs the camera and the recogniser, by the rules in
-  `App/Logic/ScannerUse`.
+- `App/Sources`: `AppModel` puts it together; `Scan/Scanner` decides when the camera and the recogniser run.
 - **The guide is where nothing covers the preview** (`CardGeometry.guide(in:view:clear:)`), and the panel has a fixed height, so the guide
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
 - **A found card stays** after it has left the view, and goes when another card has been in view for two updates, or when the user
