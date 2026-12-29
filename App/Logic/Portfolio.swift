@@ -110,6 +110,19 @@ final class Portfolio {
     @discardableResult
     func remove(_ entry: PortfolioEntry) -> Bool { setQuantity(0, of: entry) }
 
+    /// "" removes it.
+    @discardableResult
+    func setCondition(_ condition: String, of copies: [PortfolioCopy], in entry: PortfolioEntry) -> Bool {
+        save(entry.card.id) { try $0.change(copies.map(\.id), condition: condition) } != nil
+    }
+
+    /// Takes away the newest of the copies in this condition. False, and nothing changed, if there is none or it was not saved.
+    @discardableResult
+    func removeOne(of entry: PortfolioEntry, condition: String) -> Bool {
+        guard let copy = self.entry(entry.id)?.copies.first(where: { $0.condition == condition }) else { return false }
+        return save(entry.card.id) { try $0.remove([copy.id]) } != nil
+    }
+
     /// The change and what the card then has. Nil if it wasn't saved.
     private func save<T>(_ cardID: String, _ change: (PortfolioDatabase) throws -> T) -> T? {
         guard let database else {

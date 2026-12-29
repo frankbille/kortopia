@@ -119,10 +119,12 @@ struct SetView: View {
             detail = CardCell.detail(item.card, version: entry.version)
         }
         let value = CardCell.value(model.value(item), known: model.isPriceKnown(item))
+        // With several versions there is no one condition to show.
+        let copies = item.entries.count == 1 ? item.entries[0].copies : []
         return CardCell(card: item.card, detail: detail, value: value, quantity: item.quantity,
-                        checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned,
+                        checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
                         spoken: "\(item.card.name), \(detail), \(CardCell.spoken(value))",
-                        state: item.owned ? Text("You have \(item.quantity)") : Text("Missing"))
+                        state: item.owned ? CardCell.state(String(localized: "You have \(item.quantity)"), copies) : Text("Missing"))
     }
 }
 

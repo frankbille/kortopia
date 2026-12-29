@@ -8,6 +8,10 @@ struct CardDetailView: View {
     var cardList: CardList?
     @State private var openSet: SetModel?
     @State private var confirmRemove = false
+    @State private var showConditions = false
+    @State private var conditionHelp = false
+    /// Fewer copies were asked for and they differ: which one goes?
+    @State private var askWhich = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -33,6 +37,7 @@ struct CardDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
             }
+            .navigationDestination(isPresented: $showConditions) { ConditionsView(portfolio: portfolio, id: id) }
             .navigationDestination(item: $openSet) { set in
                 // The card can be removed from its set. Then there is none to go back to, only the screen it was opened from.
                 let removed = portfolio.current(id) == nil
@@ -47,6 +52,12 @@ struct CardDetailView: View {
         }
         .presentationSizing(.page)
         .saveFailedAlert(portfolio, active: openSet == nil)
+        .sheet(isPresented: $conditionHelp) { ConditionHelp() }
+        .onAppear {
+            // Set here and not from the start, so that the push happens.
+            if DebugLaunch.screen == "conditions" { showConditions = true }
+            if DebugLaunch.screen == "condition-help" { conditionHelp = true }
+        }
     }
 
     private func showSet(of card: SavedCard) {
@@ -89,12 +100,22 @@ struct CardDetailView: View {
                 Stepper(value: quantity(entry), in: 1...max(999, entry.quantity)) {
                     LabeledContent("Quantity", value: entry.quantity.formatted())
                 }
+                .confirmationDialog("Which card do you want to remove?", isPresented: $askWhich, titleVisibility: .visible) {
+                    ForEach(CardCondition.counts(entry.copies), id: \.code) { each in
+                        Button {
+                            portfolio.removeOne(of: entry, condition: each.code)
+                        } label: {
+                            Text(verbatim: CardCondition.name(each.code) + (each.count > 1 ? " · ×\(each.count)" : ""))
+                        }
+                    }
+                }
                 let choices = unique(entry.card.versions + [entry.version]).filter { !$0.isEmpty || entry.version.isEmpty }
                 if choices.count > 1 {
                     Picker("Version", selection: version(entry)) {
                         ForEach(choices, id: \.self) { Text(verbatim: names[$0] ?? $0).tag($0) }
                     }
                 }
+                condition(entry)
             }
             Section {
                 ForEach(prices?.prices ?? [], id: \.version) { price in
@@ -129,12 +150,34 @@ struct CardDetailView: View {
         }
     }
 
+    /// One copy is set right here, several have a screen of their own.
+    @ViewBuilder private func condition(_ entry: PortfolioEntry) -> some View {
+        if entry.quantity == 1 {
+            ConditionMenu(title: Text("Condition"), condition: entry.copies[0].condition, help: { conditionHelp = true }) {
+                portfolio.setCondition($0, of: entry.copies, in: entry)
+            }
+        } else {
+            Button { showConditions = true } label: {
+                LabeledContent("Condition") {
+                    HStack(spacing: 6) {
+                        Text(verbatim: CardCondition.summary(entry.copies)).multilineTextAlignment(.trailing)
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .tint(.primary)
+        }
+    }
+
     private func unique(_ versions: [String]) -> [String] {
         versions.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     private func quantity(_ entry: PortfolioEntry) -> Binding<Int> {
-        Binding(get: { entry.quantity }, set: { portfolio.setQuantity($0, of: entry) })
+        Binding(get: { entry.quantity }, set: { new in
+            if new < entry.quantity, Set(entry.copies.map(\.condition)).count > 1 { askWhich = true } else { portfolio.setQuantity(new, of: entry) }
+        })
     }
 
     private func version(_ entry: PortfolioEntry) -> Binding<String> {

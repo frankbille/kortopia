@@ -60,6 +60,8 @@ look portfolio -preview -screen portfolio
 look set -preview -screen set
 look set-card -preview -screen set-card
 look card -preview -screen card
+look conditions -preview -screen conditions
+look condition-help -preview -screen condition-help
 look portfolio-empty -preview -screen portfolio-empty
 look database-error -preview -screen database-error
 look address -preview -screen address

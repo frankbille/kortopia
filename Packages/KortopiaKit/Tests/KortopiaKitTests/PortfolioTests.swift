@@ -53,6 +53,46 @@ import Testing
         #expect(try database.entries().map(\.quantity) == [1])
     }
 
+    private func conditions(_ database: PortfolioDatabase) throws -> [String: String] {
+        Dictionary(uniqueKeysWithValues: try database.entries().flatMap(\.copies).map { ($0.id, $0.condition) })
+    }
+
+    @Test func conditionsArePerCopy() throws {
+        let ids = try database.add(card(), version: "normal", count: 3)
+        try database.change([ids[0]], condition: "near-mint")
+        try database.change([ids[2]], condition: "played")
+        #expect(try conditions(database) == [ids[0]: "near-mint", ids[1]: "", ids[2]: "played"])
+        #expect(try database.entries().map(\.quantity) == [3])
+    }
+
+    @Test func aConditionThatIsGoneOrAlreadySoIsLeftOut() throws {
+        let ids = try database.add(card(), version: "normal", count: 2)
+        try database.remove([ids[0]])
+        try database.change([ids[0], "no-such-copy", ids[1]], condition: "")
+        #expect(try queued(database) == 3)
+        try database.change([ids[1]], condition: "good")
+        try database.change([ids[1]], condition: "good")
+        #expect(try queued(database) == 4)
+    }
+
+    @Test func removingAConditionIsQueuedToo() async throws {
+        let ids = try database.add(card(), version: "normal")
+        try database.pretendSent() // nothing is sent before the portfolio has come once
+        try database.change(ids, condition: "good")
+        try database.change(ids, condition: "")
+        #expect(try conditions(database) == [ids[0]: ""])
+        let changes = try await database.nextRequest().changes
+        #expect(changes.map(\.condition) == ["good", ""])
+        #expect(changes.map(\.version) == [nil, nil])
+    }
+
+    @Test func aVersionChangeKeepsTheCondition() throws {
+        let ids = try database.add(card(), version: "normal")
+        try database.change(ids, condition: "excellent")
+        try database.change(ids, to: "reverse")
+        #expect(try conditions(database) == [ids[0]: "excellent"])
+    }
+
     @Test func entriesOfSomeCards() throws {
         try database.add(card(), version: "normal", at: at(1))
         try database.add(card("sv01-002"), version: "normal", at: at(2))
@@ -79,6 +119,7 @@ import Testing
         if changing {
             #expect(throws: DatabaseError.self) { try database.remove(ids) }
             #expect(throws: DatabaseError.self) { try database.change(ids, to: "reverse") }
+            #expect(throws: DatabaseError.self) { try database.change(ids, condition: "good") }
         } else {
             #expect(throws: DatabaseError.self) { try database.add(card(), version: "normal", count: 2) }
         }
@@ -160,6 +201,16 @@ import Testing
         let request = try await database.nextRequest()
         #expect(request.cursor == "1.1.~")
         #expect(request.changes.map(\.type) == [.add, .change, .remove])
+    }
+
+    @Test func aVersion1DatabaseHasNoConditionsAndCanGetThem() throws {
+        try fixture("v1.sqlite").write(to: url)
+        let database = try PortfolioDatabase(url: url, owner: "mira")
+        let copies = try database.entries().flatMap(\.copies)
+        #expect(copies.map(\.condition) == ["", "", "", ""])
+        try database.change([copies[0].id], condition: "poor")
+        #expect(try database.entries().flatMap(\.copies).map(\.condition) == ["poor", "", "", ""])
+        #expect(try database.entries().map(\.quantity) == [1, 1, 2])
     }
 
     /// The look before opening is read-only, and SQLite can't open a database in WAL mode that way when there is no "-wal" file.

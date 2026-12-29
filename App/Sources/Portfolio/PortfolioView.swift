@@ -29,9 +29,10 @@ struct PortfolioView: View {
         }
         .onAppear {
             portfolio.prices.load(portfolio.entries.map(\.card.id))
-            if DebugLaunch.screen == "card" {
-                let id = "en/\(DebugLaunch.card ?? "sv08.5-074")"
-                open = portfolio.entries.first { $0.card.id == id }
+            if let screen = DebugLaunch.screen, ["card", "conditions", "condition-help"].contains(screen) {
+                let id = "en/\(DebugLaunch.card ?? "sv08.5-074")", ours = portfolio.entries.filter { $0.card.id == id }
+                // The conditions are those of several copies.
+                open = screen == "conditions" ? ours.first { $0.quantity > 1 } ?? ours.first : ours.first
             }
             if let screen = DebugLaunch.screen, ["set", "set-card", "set-unknown"].contains(screen) {
                 let id = "en/\(DebugLaunch.set ?? "sv03.5")"

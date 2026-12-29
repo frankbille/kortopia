@@ -12,6 +12,8 @@ struct CardCell: View {
     var checked = false
     /// A card that we don't have.
     var dimmed = false
+    /// The condition of the copies, short. Nil: none is set.
+    var condition: String? = nil
     /// What VoiceOver says: the card, and then how many we have.
     let spoken: String
     let state: Text
@@ -48,7 +50,7 @@ struct CardCell: View {
                 }
                 .padding(.bottom, 4)
             Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            detailLine
             // A price broken over two lines reads as another price.
             Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
         }
@@ -57,6 +59,43 @@ struct CardCell: View {
         .accessibilityLabel(Text(verbatim: spoken))
         .accessibilityValue(state)
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// With the condition at its end. Not by the price, which doesn't follow the condition.
+    @ViewBuilder private var detailLine: some View {
+        let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+        let lines = typeSize.isAccessibilitySize ? 2 : 1
+        if let condition {
+            let tag = Text(verbatim: condition).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                .padding(.horizontal, 4).padding(.vertical, 1)
+                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.quaternary) }
+                .fixedSize()
+            let beside = HStack(spacing: 6) {
+                text.lineLimit(1)
+                Spacer(minLength: 0)
+                tag
+            }
+            if typeSize.isAccessibilitySize {
+                // Under it when the whole detail doesn't fit beside the tag.
+                ViewThatFits(in: .horizontal) {
+                    beside
+                    VStack(alignment: .leading, spacing: 2) {
+                        text.lineLimit(lines)
+                        tag
+                    }
+                }
+            } else {
+                beside
+            }
+        } else {
+            text.lineLimit(lines)
+        }
+    }
+
+    /// How many we have, and their conditions when one is set.
+    static func state(_ start: String, _ copies: [PortfolioCopy]) -> Text {
+        let set = copies.contains { !$0.condition.isEmpty }
+        return Text(verbatim: set ? "\(start), \(CardCondition.summary(copies))" : start)
     }
 
     private var badge: some View {
@@ -75,7 +114,8 @@ extension CardCell {
     /// An entry of the portfolio.
     init(portfolio: Portfolio, entry: PortfolioEntry) {
         let detail = Self.detail(entry.card, version: entry.version), value = Self.value(of: entry, in: portfolio)
-        self.init(card: entry.card, detail: detail, value: value, quantity: entry.quantity,
-                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(value))", state: Text("\(entry.quantity) cards"))
+        self.init(card: entry.card, detail: detail, value: value, quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
+                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(value))",
+                  state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
     }
 }
