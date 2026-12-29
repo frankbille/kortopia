@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""A Kortopia server to try the app against, on this Mac: invented cards, a pretend sign-in provider, and https that can misbehave.
+
+    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--pictures 200] [--group]
+
+The app uses https://localhost:<port> (trust the CA that is printed: xcrun simctl keychain <udid> add-root-cert <path>).
+<port>+1 is the server, +2 the provider, +3 the control (plain http, GET, answers JSON):
+/log /log/clear /person?name=mira|otto|nova|cancel| /mode?offline=1 | lose=N | cut=N | delay=MS | status=503&count=N (all with &path=) /mode/clear
+/next-day /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
+/portfolio/remove?person=&count= /portfolio/fill?person=&copies=
+Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
+"""
+import argparse, base64, colorsys, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
+import subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PEOPLE = ("mira", "otto", "nova")  # nova has no user on the server
+SYLLABLES = "ba be bi bo da de du fa fe go ka ki ko la le li lo ma me mi mo na ne no pa pe pi ra re ri ro sa se so ta te ti to va ve".split()
+
+
+def b64(data): return base64.urlsafe_b64encode(data).decode().rstrip("=")
+def today(): return int(time.time()) // 86400
+def day(number): return time.strftime("%Y-%m-%d", time.gmtime(number * 86400))
+def now(): return int(time.time() * 1000)
+
+
+class Quiet(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *args): pass
+
+    def reply(self, status, body, kind="application/json", headers=()):
+        data = body if isinstance(body, bytes) else (body if kind.startswith("text/") else json.dumps(body)).encode()
+        self.send_response(status)
+        for name, value in (("Content-Type", kind), ("Content-Length", str(len(data))), *headers): self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def query(self):
+        url = urllib.parse.urlsplit(self.path)
+        return url.path, dict(urllib.parse.parse_qsl(url.query, keep_blank_values=True))
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+    def handle_error(self, request, address): pass  # connections that are broken off are the point here
+
+
+def serve(handler, port, host="127.0.0.1", context=None):
+    server = Server((host, port), handler)
+    # The handshake happens in the connection's own thread, so that one slow client doesn't hold the others up.
+    if context: server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+# The pretend provider. Also runs alone in a container, so it takes everything from one dictionary.
+def provider(config, port, host):
+    issuer, codes, auto = f"http://localhost:{port}", {}, {"name": ""}
+    n, e, d = (int(config["key"][part], 16) for part in ("n", "e", "d"))
+    size = (n.bit_length() + 7) // 8
+
+    def sign(claims):
+        text = b64(json.dumps({"alg": "RS256", "kid": "one"}).encode()) + "." + b64(json.dumps(claims).encode())
+        digest = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(text.encode()).digest()
+        padded = b"\x00\x01" + b"\xff" * (size - len(digest) - 3) + b"\x00" + digest
+        return text + "." + b64(pow(int.from_bytes(padded, "big"), d, n).to_bytes(size, "big"))
+
+    class Provider(Quiet):
+        def do_GET(self):
+            path, q = self.query()
+            if path == "/.well-known/openid-configuration":
+                return self.reply(200, {"issuer": issuer, "authorization_endpoint": issuer + "/authorize", "token_endpoint": issuer + "/token", "jwks_uri": issuer + "/keys",
+                    "response_types_supported": ["code"], "subject_types_supported": ["public"], "id_token_signing_alg_values_supported": ["RS256"],
+                    "token_endpoint_auth_methods_supported": ["client_secret_basic"]})
+            if path == "/keys":
+                return self.reply(200, {"keys": [{"kty": "RSA", "kid": "one", "use": "sig", "alg": "RS256",
+                    "n": b64(n.to_bytes(size, "big")), "e": b64(e.to_bytes((e.bit_length() + 7) // 8, "big"))}]})
+            if path == "/_person":
+                auto["name"] = q.get("name", "")
+                return self.reply(200, auto)
+            if path != "/authorize" or q.get("client_id") != config["client"] or q.get("code_challenge_method") != "S256":
+                return self.reply(400, {"error": "invalid_request"})
+            choice = q.pop("choose", auto["name"])
+            if not choice:
+                link = lambda name, text: f'<a href="/authorize?{html.escape(urllib.parse.urlencode({**q, "choose": name}))}">{text}</a>'
+                return self.reply(200, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Try provider</title>'
+                    "<style>body{font:18px -apple-system,sans-serif;max-width:22em;margin:2em auto;padding:0 1em;text-align:center}"
+                    "a{display:block;margin:1em 0;padding:1em;border-radius:14px;background:#2563eb;color:#fff;text-decoration:none}a.no{background:#6b7280}</style>"
+                    "<h1>Try provider</h1>" + "".join(link(name, "Sign in as " + name) for name in PEOPLE) + link("cancel", "Cancel").replace("<a ", '<a class="no" '),
+                    "text/html; charset=utf-8")
+            if choice in PEOPLE:
+                code = secrets.token_urlsafe(24)
+                codes[code] = (choice, q.get("nonce"), q.get("code_challenge"), q["redirect_uri"])
+                back = {"code": code, "state": q.get("state", "")}
+            else:
+                back = {"error": "access_denied", "state": q.get("state", "")}
+            self.reply(302, b"", "text/plain", [("Location", q["redirect_uri"] + "?" + urllib.parse.urlencode(back))])
+
+        def do_POST(self):
+            form = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()))
+            basic = "Basic " + base64.b64encode(f"{config['client']}:{config['secret']}".encode()).decode()
+            if self.path != "/token" or self.headers.get("Authorization") != basic: return self.reply(401, {"error": "invalid_client"})
+            name, nonce, challenge, redirect = codes.pop(form.get("code"), (None,) * 4)
+            if not name or b64(hashlib.sha256(form.get("code_verifier", "").encode()).digest()) != challenge or form.get("redirect_uri") != redirect:
+                return self.reply(400, {"error": "invalid_grant"})
+            claims = {"iss": issuer, "aud": config["client"], "sub": "try-" + name, "iat": int(time.time()), "exp": int(time.time()) + 300, "nonce": nonce,
+                      "email": name + "@example.org", "email_verified": True, "preferred_username": name}
+            if config["group"]: claims["groups"] = ["others"] if name == "nova" else ["users"]
+            self.reply(200, {"access_token": secrets.token_urlsafe(16), "token_type": "Bearer", "expires_in": 300, "id_token": sign(claims)})
+
+    serve(Provider, port, host)
+
+
+def run(*command, timeout=60):
+    done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    if done.returncode: sys.exit(f"{' '.join(command[:3])}: {done.stderr[-2000:]}")
+    return done.stdout
+
+
+def certificates(folder):
+    path = lambda name: os.path.join(folder, name)
+    with open(path("openssl.cnf"), "w") as f:
+        f.write("[req]\ndistinguished_name=dn\n[dn]\n[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n"
+                "[leaf]\nbasicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost,IP:127.0.0.1\n")
+    new = ["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-sha256", "-config", path("openssl.cnf")]
+    run(*new, "-x509", "-days", "800", "-extensions", "ca", "-subj", f"/CN=Kortopia try CA {secrets.token_hex(3)}", "-keyout", path("ca.key"), "-out", path("ca.pem"))
+    run(*new, "-subj", "/CN=localhost", "-keyout", path("tls.key"), "-out", path("tls.csr"))
+    run("openssl", "x509", "-req", "-sha256", "-days", "800", "-in", path("tls.csr"), "-CA", path("ca.pem"), "-CAkey", path("ca.key"), "-set_serial", "2",
+        "-extfile", path("openssl.cnf"), "-extensions", "leaf", "-out", path("tls.pem"))
+    run("openssl", "genrsa", "-out", path("oidc.key"), "2048")
+    text = run("openssl", "rsa", "-in", path("oidc.key"), "-noout", "-text")
+    part = lambda name: re.sub(r"[\s:]", "", re.search(name + r":\s*\n((?:[ \t]+[0-9a-f:]+\n)+)", text).group(1))
+    return {"n": part("modulus"), "e": "10001", "d": part("privateExponent")}
+
+
+def java25(given):
+    if given: return given
+    for place in ("~/.gradle/jdks/*", "~/.gradle/jdks/*/*", "~/.local/share/mise/installs/java/*", "~/.sdkman/candidates/java/*"):
+        for home in glob.glob(os.path.expanduser(place)):
+            for folder in (home, home + "/Contents/Home"):
+                try:
+                    version = int(re.search(r'JAVA_VERSION="(\d+)', open(folder + "/release").read()).group(1))
+                    if version >= 25 and os.path.exists(folder + "/bin/java"): return folder + "/bin/java"
+                except (OSError, AttributeError): pass
+    return "java"
+
+
+# Invented cards, much as the server's own scripts/measure.py makes them.
+def catalog(set_count, card_count):
+    pick = random.Random(1)
+    word = lambda: "".join(pick.choice(SYLLABLES) for _ in range(pick.randint(2, 4))).capitalize()
+    people = [f"{word()} {word()}" for _ in range(300)]
+    sets = [{"id": f"en/gen{s}", "name": f"{word()} {word()}", "series": word(), "releaseDate": day(today() - 30 - 20 * s), "official": card_count} for s in range(set_count)]
+    cards = [{
+        "id": f"en/gen{s}-{n:03}", "set": f"en/gen{s}", "name": word() + pick.choice(["", "", " ex", " the Bold"]), "number": f"{n:03}", "printed": f"{n}/{card_count}", "position": n,
+        "versions": pick.choice([["normal", "reverse"], ["normal", "reverse"], ["holo", "reverse"], ["holo"], ["normal"]]), "illustrator": pick.choice(people),
+        "rarity": pick.choice(["Common", "Uncommon", "Rare"]), "references": [{"source": "cardmarket", "id": str(pick.randint(100000, 999999))}],
+        "extra": {"hp": pick.randint(3, 30) * 10, "types": [word()], "attacks": [{"name": word(), "damage": 30, "effect": " ".join(word() for _ in range(12))}]},
+    } for s in range(set_count) for n in range(1, card_count + 1)]
+    # The odd ones: strange ids, a set that prints no size, a very long name, and cards without versions or a price.
+    cards[1]["id"], cards[2]["id"] = "en/gen0-?", "en/odd-%3F"
+    cards[3]["name"] = "The Exceedingly Long Named " + " ".join(word() for _ in range(14))
+    del cards[4]["versions"]
+    del sets[-1]["official"]
+    for card in cards[-card_count:]: card["printed"] = card["number"]
+    amounts = {(c["id"], v): int(pick.lognormvariate(4, 1.6)) + 2 for c in cards for v in c.get("versions", []) if c is not cards[5]}
+    return pick, sets, cards, amounts
+
+
+def picture(number, total):
+    """A PNG of 480 x 670: a gradient with its own colour, and the card's number in blocks."""
+    wide, high, block = 480, 670, 30
+    hue = number / max(total, 1)
+    font = "111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001001001 111101111101111 111101111001111".split()
+    digits = f"{number:03}"
+    rows = []
+    for y in range(high):
+        colour = bytes(int(c * 255) for c in colorsys.hsv_to_rgb(hue, 0.7, 0.95 - 0.5 * y / high))
+        row = bytearray(colour * wide)
+        line = (y - 260) // block
+        if 0 <= line < 5:
+            for i, digit in enumerate(digits):
+                for x in range(3):
+                    if font[int(digit)][line * 3 + x] == "1":
+                        left = (wide - (len(digits) * 4 - 1) * block) // 2 + (i * 4 + x) * block
+                        row[left * 3:(left + block) * 3] = b"\xff" * (block * 3)
+        rows.append(b"\0" + bytes(row))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+
+
+class Kortopia:
+    """What the script itself does with the server, past the proxy, so that it isn't in the log."""
+
+    def __init__(self, port, sets, cards, amounts, pick):
+        self.base, self.pick, self.sets, self.amounts = f"http://127.0.0.1:{port}", pick, sets, amounts
+        self.cards = {c["id"]: c for c in cards}
+        self.day, self.keys, self.users = today() - 7, {}, {}
+        self.passwords = {name: secrets.token_urlsafe(16) for name in ("keeper", "mira", "otto")}
+        self.lock = threading.Lock()
+
+    def call(self, method, path, body=None, key=None, kind="application/json", headers=()):
+        headers = {"Accept-Encoding": "gzip", **dict(headers)}
+        if key: headers["Authorization"] = "Bearer " + key
+        if body is not None:
+            if isinstance(body, list):
+                body, kind = gzip.compress("\n".join(map(json.dumps, body)).encode()), "application/x-ndjson"
+                headers["Content-Encoding"] = "gzip"
+            elif isinstance(body, dict): body = json.dumps(body).encode()
+            headers["Content-Type"] = kind
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.base + "/api/v1" + path, body, headers, method=method), timeout=300) as answer:
+                data = answer.read()
+                if answer.headers.get("Content-Encoding") == "gzip": data = gzip.decompress(data)
+        except urllib.error.HTTPError as error:
+            data = error.read()
+            if error.headers.get("Content-Encoding") == "gzip": data = gzip.decompress(data)
+            raise Refused(error.code, f"{method} {path}: {error.code} {data[:300].decode(errors='replace')}")
+        return json.loads(data) if data else None
+
+    def key(self, login):
+        if login not in self.keys:
+            self.keys[login] = self.call("POST", "/auth/sign-in", {"login": login, "password": self.passwords[login], "device": "try-script"})["key"]
+        return self.keys[login]
+
+    def as_user(self, login, method, path, body=None):
+        if login not in self.passwords: raise Refused(404, f"There is no user for '{login}'")
+        try: return self.call(method, path, body, self.key(login))
+        except Refused as error:
+            if error.status != 401: raise
+            del self.keys[login]
+            return self.call(method, path, body, self.key(login))
+
+    def deliver(self, path, lines):
+        answer = self.call("POST", path, lines, self.sync_key)
+        if answer["refusedCount"]: sys.exit(f"{path}: {answer['refused'][:3]}")
+        return answer
+
+    def price_lines(self, keys=None):
+        return [{"card": c, "version": v, "market": self.amounts[c, v], "low": self.amounts[c, v] * 6 // 10} for c, v in (keys or self.amounts)]
+
+    def send_prices(self, lines, source="cardmarket", currency="EUR"):
+        return self.deliver(f"/ingest/prices?source={source}&currency={currency}&day={day(self.day)}", lines)
+
+    def fill(self, pictures):
+        for name in ("mira", "otto"):
+            self.users[name] = self.as_user("keeper", "POST", "/admin/users", {"username": name, "email": name + "@example.org", "password": self.passwords[name]})["id"]
+        self.sync_key = self.as_user("keeper", "POST", "/admin/sync-keys", {"name": "try"})["key"]
+        cards = list(self.cards.values())
+        self.deliver("/ingest/sets", self.sets)
+        self.deliver("/ingest/cards", cards)
+        self.send_prices(self.price_lines())
+        self.send_prices([{"card": c["id"], "version": c["versions"][0], "market": 199, "low": 120} for c in cards[6:40] if c.get("versions")], "tcgplayer", "USD")
+        chosen = cards[:pictures]
+        for start in range(0, len(chosen), 100):
+            boundary, body = secrets.token_hex(16), bytearray()
+            for number, card in enumerate(chosen[start:start + 100], start + 1):
+                body += f'--{boundary}\r\nContent-Disposition: form-data; name="large:{card["id"]}"; filename="{number}.png"\r\nContent-Type: image/png\r\n\r\n'.encode()
+                body += picture(number, len(chosen)) + b"\r\n"
+            body += f"--{boundary}--\r\n".encode()
+            answer = self.call("POST", "/ingest/images", bytes(body), self.sync_key, "multipart/form-data; boundary=" + boundary)
+            if answer["refusedCount"]: sys.exit(f"Pictures: {answer['refused'][:3]}")
+
+    def next_day(self):
+        self.day = min(self.day + 1, today())
+        moved = [key for key in self.amounts if self.pick.random() < 0.5]
+        for key in moved: self.amounts[key] = max(2, int(self.amounts[key] * self.pick.uniform(0.9, 1.12)) + 1)
+        changed = self.pick.sample(list(self.cards.values()), min(5, len(self.cards)))
+        for card in changed: card["name"] = card["name"][:190] + " II"
+        self.deliver("/ingest/cards", changed)
+        self.send_prices(self.price_lines())
+        return {"day": day(self.day), "pricesMoved": len(moved), "cardsChanged": [c["id"] for c in changed]}
+
+    def price(self, card, version, market):
+        if card not in self.cards: raise Refused(404, "There is no such card")
+        self.amounts[card, version] = int(market)
+        return self.send_prices(self.price_lines([(card, version)]))
+
+    def end_sessions(self, person):
+        if person not in self.users: raise Refused(404, f"There is no user for '{person}'")
+        for disabled in (True, False): self.as_user("keeper", "PATCH", "/admin/users/" + self.users[person], {"disabled": disabled})
+        self.keys.pop(person, None)
+        return {"ended": person}
+
+    def copies(self, person):
+        found, cursor = [], None
+        while True:
+            page = self.as_user(person, "POST", "/portfolio/sync", {"changes": [], **({"cursor": cursor} if cursor else {})})
+            found, cursor = found + page["copies"], page["cursor"]
+            if not page["more"]: return found
+
+    def portfolio(self, person):
+        copies, counts = self.copies(person), {}
+        for copy in copies:
+            key = f"{copy['card']['id']} {copy['version']}"
+            counts[key] = counts.get(key, 0) + 1
+        return {"copies": len(copies), "cards": counts}
+
+    def change(self, person, changes):
+        refused = []
+        for start in range(0, len(changes), 5000): refused += self.as_user(person, "POST", "/portfolio/sync", {"changes": changes[start:start + 5000]})["refused"]
+        return {"sent": len(changes), "refused": refused[:5]}
+
+    def addition(self, card_id, version):
+        card = self.cards.get(card_id)
+        if not card: raise Refused(404, "There is no such card")
+        versions = card.get("versions", [])
+        saved = {"id": card_id, "name": card["name"], "number": card["printed"], "setID": card["set"][3:],
+                 "setName": next(s["name"] for s in self.sets if s["id"] == card["set"]), "versions": versions}
+        return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": version if version is not None else (versions or [""])[0], "card": saved, "at": now()}
+
+    def remove(self, person, count, card=None):
+        copies = sorted((c for c in self.copies(person) if card in (None, c["card"]["id"])), key=lambda c: c["addedAt"], reverse=True)[:count]
+        return self.change(person, [{"id": str(uuid.uuid4()), "type": "remove", "copy": c["id"], "at": now()} for c in copies])
+
+
+class Refused(Exception):
+    def __init__(self, status, text):
+        super().__init__(text)
+        self.status = status
+
+
+def proxy_and_control(port, server, kortopia, context):
+    log, modes, lock = [], {}, threading.Lock()
+
+    def take(mode, path):
+        """The mode's setting, if it is on for this path; counts down those that are for a number of requests."""
+        with lock:
+            found = modes.get(mode)
+            if not found or found["path"] not in path or found["count"] == 0: return None
+            found["count"] -= 1
+            return found
+
+    class Proxy(Quiet):
+        timeout = 300
+
+        def drop(self):
+            self.close_connection = True
+            try: self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+
+        def forward(self):
+            start, path = time.perf_counter(), self.path.split("?")[0]
+            if modes.get("offline"): return self.drop()
+            if "chunked" in self.headers.get("Transfer-Encoding", ""):
+                body = b""
+                while True:
+                    length = int(self.rfile.readline().split(b";")[0], 16)
+                    body += self.rfile.read(length)
+                    self.rfile.readline()
+                    if not length: break
+            else: body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            entry = {"method": self.command, "path": self.path, "status": 0, "sent": 0, "received": len(body)}
+
+            def done(status, sent, **more):
+                entry.update(status=status, sent=sent, ms=round((time.perf_counter() - start) * 1000), **more)
+                with lock: log.append(entry)
+
+            delay = take("delay", path)
+            if delay: time.sleep(delay["value"] / 1000)
+            answer_with = take("status", path)
+            if answer_with:
+                status = answer_with["value"]
+                data = json.dumps({"status": status, "code": "unavailable", "detail": "Set by the try server"}).encode()
+                done(status, len(data), made=True)
+                return self.reply(status, data, "application/problem+json")
+            skip = {"connection", "keep-alive", "transfer-encoding", "content-length", "upgrade", "expect"}
+            upstream = http.client.HTTPConnection("127.0.0.1", server, timeout=300)
+            try:
+                upstream.putrequest(self.command, self.path, skip_host=True, skip_accept_encoding=True)
+                for name, value in self.headers.items():
+                    if name.lower() not in skip: upstream.putheader(name, value)
+                for name, value in (("X-Forwarded-Proto", "https"), ("X-Forwarded-Host", f"localhost:{port}"), ("X-Forwarded-For", self.client_address[0])):
+                    upstream.putheader(name, value)
+                if body or self.command in ("POST", "PUT", "PATCH"): upstream.putheader("Content-Length", str(len(body)))
+                upstream.endheaders(body)
+                answer = upstream.getresponse()
+                data = answer.read()
+            except (OSError, http.client.HTTPException):
+                done(502, 0, made=True)
+                return self.reply(502, b"", "text/plain")
+            finally: upstream.close()
+            if take("lose", path):
+                done(answer.status, 0, lost=True)
+                return self.drop()
+            cut = take("cut", path) if data else None
+            self.send_response_only(answer.status, answer.reason)
+            for name, value in answer.getheaders():
+                if name.lower() not in skip: self.send_header(name, value)
+            if answer.status not in (204, 304): self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            part = data[:len(data) // 2] if cut else data
+            if self.command != "HEAD": self.wfile.write(part)
+            done(answer.status, len(part), **({"cut": True} if cut else {}))
+            if cut: self.drop()
+
+        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = forward
+
+    class Control(Quiet):
+        def do_GET(self):
+            path, q = self.query()
+            try: self.reply(200, self.answer(path, q))
+            except Refused as error: self.reply(error.status, {"error": str(error)})
+            except (KeyError, ValueError) as error: self.reply(400, {"error": f"Missing or wrong: {error}"})
+
+        def answer(self, path, q):
+            if path == "/log":
+                with lock: return list(log)
+            if path in ("/log/clear", "/mode/clear"):
+                with lock: (log if path == "/log/clear" else modes).clear()
+                return {"ok": True}
+            if path == "/mode":
+                with lock:
+                    where = q.get("path", "")
+                    if "offline" in q: modes["offline"] = q["offline"] == "1"
+                    for mode in ("lose", "cut"):
+                        if mode in q: modes[mode] = {"count": int(q[mode]), "path": where}
+                    if "delay" in q: modes["delay"] = {"count": -1, "path": where, "value": int(q["delay"])}
+                    if "status" in q: modes["status"] = {"count": int(q.get("count", 1)), "path": where, "value": int(q["status"])}
+                    return modes
+            if path == "/person":
+                with urllib.request.urlopen(f"http://127.0.0.1:{port + 2}/_person?" + urllib.parse.urlencode({"name": q.get("name", "")}), timeout=10) as answer:
+                    return json.load(answer)
+            with kortopia.lock:  # one change to the server at a time
+                if path == "/next-day": return kortopia.next_day()
+                if path == "/prices": return kortopia.price(q["card"], q.get("version", "normal"), q["market"])
+                if path == "/expire-cursors":
+                    kortopia.as_user("keeper", "POST", "/admin/expire-cursors")
+                    return {"ok": True}
+                if path == "/end-sessions": return kortopia.end_sessions(q["person"])
+                if path == "/portfolio": return kortopia.portfolio(q["person"])
+                if path == "/portfolio/add": return kortopia.change(q["person"], [kortopia.addition(q["card"], q.get("version")) for _ in range(int(q.get("count", 1)))])
+                if path == "/portfolio/remove": return kortopia.remove(q["person"], int(q.get("count", 1)), q.get("card"))
+                if path == "/portfolio/fill":
+                    ids = list(kortopia.cards)
+                    return kortopia.change(q["person"], [kortopia.addition(random.choice(ids), None) for _ in range(int(q.get("copies", 1000)))])
+            raise Refused(404, "No such control address")
+
+    serve(Proxy, port, context=context)
+    serve(Control, port + 3)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--jar")
+    what.add_argument("--image")
+    what.add_argument("--provider-only", help=argparse.SUPPRESS)
+    parser.add_argument("--java")
+    for name, default in (("port", 18443), ("sets", 250), ("cards", 100), ("pictures", 200)): parser.add_argument("--" + name, type=int, default=default)
+    parser.add_argument("--group", action="store_true", help="a group at the provider decides who may use the server")
+    args = parser.parse_args()
+    if args.provider_only:  # in the container: the settings are in a file
+        config = json.load(open(args.provider_only))
+        provider(config, config["port"], "0.0.0.0")
+        threading.Event().wait()
+    if args.sets < 1 or args.cards < 6: parser.error("at least 1 set and 6 cards")
+    port = args.port
+    for used in range(port, port + 4):
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try: probe.bind(("127.0.0.1", used))
+            except OSError: sys.exit(f"Port {used} is in use")
+
+    def stop(*_): raise KeyboardInterrupt
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP): signal.signal(number, stop)
+    folder, process, containers = os.path.realpath(tempfile.mkdtemp(prefix="kortopia-try-")), None, []
+    try:
+        config = {"client": "kortopia-try", "secret": secrets.token_hex(24), "group": args.group, "port": port + 2, "key": certificates(folder)}
+        print(f"CA {folder}/ca.pem", flush=True)
+        pick, sets, cards, amounts = catalog(args.sets, args.cards)
+        kortopia = Kortopia(port + 1, sets, cards, amounts, pick)
+        settings = {"ADMIN_USERNAME": "keeper", "ADMIN_PASSWORD": kortopia.passwords["keeper"], "PUBLIC_URL": f"https://localhost:{port}",
+                    "OIDC_MAIN_ISSUER": f"http://localhost:{port + 2}", "OIDC_MAIN_CLIENTID": config["client"], "OIDC_MAIN_CLIENTSECRET": config["secret"],
+                    "OIDC_MAIN_NAME": "Try provider", **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
+        env = {"SERVER_PORT": str(port + 1), **{"KORTOPIA_" + name: value for name, value in settings.items()}}
+        if args.jar:
+            provider(config, port + 2, "127.0.0.1")
+            mine = {k: v for k, v in os.environ.items() if not k.startswith(("KORTOPIA_", "SPRING_", "SERVER_", "JDK_JAVA"))}
+            with open(folder + "/server.log", "wb") as out:
+                process = subprocess.Popen([java25(args.java), "-jar", os.path.abspath(args.jar)], cwd=folder, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                           env={**mine, **env, "SERVER_ADDRESS": "127.0.0.1", "KORTOPIA_DATA_DIR": folder + "/data"})
+        else:  # Untried: the provider shares the server's network, so that localhost is the same for both.
+            name = "kortopia-try-" + secrets.token_hex(4)
+            with open(folder + "/provider.json", "w") as f: json.dump(config, f)
+            containers.append(name)
+            # The values are passed through the environment, so that the passwords aren't in the list of processes.
+            os.environ.update(env)
+            run("docker", "run", "-d", "--name", name, "-p", f"127.0.0.1:{port + 1}:{port + 1}", "-p", f"127.0.0.1:{port + 2}:{port + 2}",
+                *(part for key in env for part in ("-e", key)), args.image, timeout=600)
+            containers.append(name + "-provider")
+            run("docker", "run", "-d", "--name", name + "-provider", "--network", "container:" + name, "-v", os.path.abspath(__file__) + ":/try/try_server.py:ro",
+                "-v", folder + "/provider.json:/try/provider.json:ro", "python:3-alpine", "python", "-I", "/try/try_server.py", "--provider-only", "/try/provider.json", timeout=600)
+        begin = time.time()
+        while True:
+            try:
+                urllib.request.urlopen(kortopia.base + "/actuator/health", timeout=2)
+                break
+            except (OSError, http.client.HTTPException):
+                if time.time() - begin > 90 or (process and process.poll() is not None):
+                    log = open(folder + "/server.log", errors="replace").read() if process else run("docker", "logs", containers[0])
+                    sys.exit("The server didn't start:\n" + log[-4000:])
+                time.sleep(0.2)
+        print("Delivering cards, prices and pictures...", flush=True)
+        kortopia.fill(args.pictures)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(folder + "/tls.pem", folder + "/tls.key")
+        proxy_and_control(port, port + 1, kortopia, context)
+        print(f"{len(sets)} sets, {len(cards):,} cards, {len(amounts):,} prices, {min(args.pictures, len(cards))} pictures. Control http://localhost:{port + 3}\n"
+              f"READY https://localhost:{port}", flush=True)
+        while not process or process.poll() is None: time.sleep(0.5)
+        sys.exit("The server stopped, see " + folder + "/server.log:\n" + open(folder + "/server.log", errors="replace").read()[-4000:])
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP): signal.signal(number, signal.SIG_IGN)
+        if process:
+            process.terminate()
+            try: process.wait(20)
+            except subprocess.TimeoutExpired: process.kill(), process.wait()
+        for name in reversed(containers):
+            try: subprocess.run(["docker", "rm", "-f", "-v", name], capture_output=True, timeout=60)
+            except (OSError, subprocess.TimeoutExpired): print("Couldn't remove the container " + name, file=sys.stderr)
+        shutil.rmtree(folder, ignore_errors=True)
+        print("Stopped and removed.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

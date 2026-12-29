@@ -1,0 +1,276 @@
+import Foundation
+import Testing
+@testable import KortopiaKit
+
+/// A change to the portfolio is never lost, never doubled, and never ends at another user, whatever happens on the way.
+@Suite struct PortfolioSyncTests {
+    let server = PretendServer()
+
+    private func agree(_ phones: Phone..., sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let there = server.copies("mira").mapValues(\.version)
+        for phone in phones {
+            #expect(try phone.copies == there, sourceLocation: sourceLocation)
+            #expect(try phone.portfolio.unsent() == 0, sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test func whatIsDoneOfflineIsSentLater() async throws {
+        let phone = try Phone(server)
+        let ids = try phone.portfolio.add(card(), version: "normal", count: 3)
+        try phone.portfolio.change([ids[0]], to: "reverse")
+        try phone.portfolio.remove([ids[1]])
+        #expect(try phone.portfolio.unsent() == 3)
+        server.change { $0.trouble = [.noAnswer] }
+        await #expect(throws: ServerError.noAnswer) { try await phone.engine.sync(.everything) }
+        #expect(try phone.copies == [ids[0]: "reverse", ids[2]: "normal"])
+        #expect(try phone.portfolio.unsent() == 3)
+        try await phone.engine.sync(.everything)
+        #expect(server.copies("mira").mapValues(\.version) == [ids[0]: "reverse", ids[2]: "normal"])
+        try agree(phone)
+    }
+
+    @Test func aLostAnswerDoublesNothing() async throws {
+        let phone = try Phone(server)
+        try await phone.engine.sync(.portfolio)
+        let ids = try phone.portfolio.add(card(), version: "normal", count: 2)
+        server.change { $0.trouble = [.loseAnswer] }
+        await #expect(throws: ServerError.noAnswer) { try await phone.engine.sync(.portfolio) }
+        #expect(server.copies("mira").count == 2)
+        #expect(try phone.portfolio.unsent() == 2)
+        // More is done before it is sent again.
+        try phone.portfolio.remove([ids[0]])
+        try phone.portfolio.add(card(), version: "normal")
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira").count == 2)
+        try agree(phone)
+    }
+
+    @Test func aBrokenAnswerIsAskedForAgain() async throws {
+        let phone = try Phone(server)
+        try phone.portfolio.add(card(), version: "normal")
+        server.change { $0.trouble = [.slow(.zero), .cutOff] }
+        await #expect(throws: ServerError.unreadable) { try await phone.engine.sync(.portfolio) }
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira").count == 1)
+        try agree(phone)
+    }
+
+    @Test func whatIsDoneDuringASyncStaysAndIsSentInTheSameRun() async throws {
+        let phone = try Phone(server), portfolio = phone.portfolio
+        try await phone.engine.sync(.portfolio)
+        let ids = try portfolio.add(card(), version: "normal", count: 3)
+        server.change { $0.trouble = [.meanwhile {
+            try portfolio.change([ids[0]], to: "reverse")
+            try portfolio.remove([ids[1]])
+            try portfolio.add(card("sv01-002"), version: "normal")
+        }] }
+        try await phone.engine.sync(.portfolio)
+        let copies = try phone.copies
+        #expect(copies.count == 3 && copies[ids[0]] == "reverse" && copies[ids[1]] == nil && copies[ids[2]] == "normal")
+        try agree(phone)
+    }
+
+    @Test func twoDevicesHaveWhatBothAdded() async throws {
+        let phone = try Phone(server), tablet = try Phone(server)
+        try phone.portfolio.add(card(), version: "normal", count: 2)
+        try tablet.portfolio.add(card(), version: "normal")
+        for device in [phone, tablet, phone] { try await device.engine.sync(.portfolio) }
+        #expect(try phone.portfolio.entries().map(\.quantity) == [3])
+        try agree(phone, tablet)
+    }
+
+    /// The server sends nothing for a change that ends as it began, so the phone has to work it out from what it was told before.
+    @Test func aCopyRemovedElsewhereWhileItIsChangedHereIsGoneOnBoth() async throws {
+        let phone = try Phone(server), portfolio = phone.portfolio
+        let id = try portfolio.add(card(), version: "normal")[0]
+        try await phone.engine.sync(.portfolio)
+        server.edit("mira", { $0.removed = true }, copy: id)
+        server.change { $0.trouble = [.meanwhile {
+            try portfolio.change([id], to: "reverse")
+            try portfolio.change([id], to: "normal")
+        }] }
+        try await phone.engine.sync(.portfolio)
+        #expect(try phone.copies.isEmpty)
+        try agree(phone)
+    }
+
+    @Test func theLastOneToArriveDecidesTheVersion() async throws {
+        let phone = try Phone(server)
+        let id = try phone.portfolio.add(card(), version: "normal")[0]
+        try await phone.engine.sync(.portfolio)
+        server.edit("mira", { $0.version = "holo" }, copy: id)
+        try phone.portfolio.change([id], to: "reverse")
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira")[id]?.version == "reverse")
+        server.edit("mira", { $0.version = "holo" }, copy: id)
+        try await phone.engine.sync(.portfolio)
+        #expect(try phone.copies == [id: "holo"])
+        try agree(phone)
+    }
+
+    @Test func aServerThatWasPutBackGetsWhatItLost() async throws {
+        let phone = try Phone(server)
+        let early = try phone.portfolio.add(card(), version: "normal")[0]
+        try await phone.engine.sync(.portfolio)
+        let backup = server.change { $0.users }
+        let late = try phone.portfolio.add(card("sv01-002"), version: "reverse")[0]
+        try await phone.engine.sync(.portfolio)
+        server.change { $0.users = backup; $0.epoch += 1 }
+        let unsent = try phone.portfolio.add(card("sv01-003"), version: "normal")[0]
+        try phone.portfolio.change([late], to: "holo")
+        try await phone.engine.sync(.portfolio)
+        #expect(try phone.copies == [early: "normal", late: "holo", unsent: "normal"])
+        #expect(server.copies("mira")[late]?.addedAt == server.copies("mira")[late]?.addedAt)
+        try agree(phone)
+    }
+
+    @Test func startingOverDoesNotBringBackWhatWasRemovedElsewhere() async throws {
+        let phone = try Phone(server)
+        let ids = try phone.portfolio.add(card(), version: "normal", count: 2)
+        // Saved there, but the phone never heard.
+        try await phone.engine.sync(.portfolio)
+        let lost = try phone.portfolio.add(card("sv01-002"), version: "normal")[0]
+        server.change { $0.trouble = [.loseAnswer] }
+        try? await phone.engine.sync(.portfolio)
+        for id in [ids[0], lost] { server.edit("mira", { $0.removed = true }, copy: id) }
+        server.change { $0.epoch += 1 }
+        try await phone.engine.sync(.portfolio)
+        #expect(try phone.copies == [ids[1]: "normal"])
+        try agree(phone)
+    }
+
+    @Test func startingOverCanBeCutOff() async throws {
+        let phone = try Phone(server)
+        for _ in 0..<10 { _ = server.add("mira", card()) }
+        let mine = try phone.portfolio.add(card("sv01-002"), version: "normal")[0]
+        try await phone.engine.sync(.portfolio)
+        server.change { $0.epoch += 1; $0.pageSize = 3; $0.users["mira"]!.copies[mine] = nil }
+        let requests = server.paths.count
+        server.change { $0.trouble = [.slow(.zero), .slow(.zero), .slow(.zero), .noAnswer] }
+        await #expect(throws: ServerError.noAnswer) { try await phone.engine.sync(.portfolio) }
+        #expect(try phone.copies.count == 11) // all are still shown
+        let late = try phone.portfolio.add(card("sv01-003"), version: "normal")[0]
+        try await phone.engine.sync(.portfolio)
+        #expect(server.paths.count - requests < 10) // it went on from where it was
+        #expect(server.copies("mira").count == 12 && server.copies("mira")[late] != nil && server.copies("mira")[mine] != nil)
+        try agree(phone)
+    }
+
+    @Test func aRefusedCardIsKeptAndCountedAsUnsent() async throws {
+        let phone = try Phone(server)
+        server.change { $0.refusedVersions = ["odd"] }
+        let id = try phone.portfolio.add(card(), version: "odd")[0]
+        try phone.portfolio.add(card(), version: "normal")
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira").count == 1)
+        #expect(try phone.copies[id] == "odd")
+        #expect(try phone.portfolio.unsent() == 1)
+        // Once it can be accepted, it comes along.
+        server.change { $0.refusedVersions = [] }
+        try phone.portfolio.change([id], to: "normal")
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira").count == 2)
+        try agree(phone)
+    }
+
+    @Test func aRefusedChangeEndsAsTheServerHasIt() async throws {
+        let phone = try Phone(server)
+        let id = try phone.portfolio.add(card(), version: "normal")[0]
+        try await phone.engine.sync(.portfolio)
+        server.change { $0.refusedVersions = ["odd"] }
+        try phone.portfolio.change([id], to: "odd")
+        try await phone.engine.sync(.portfolio)
+        #expect(try phone.copies == [id: "normal"])
+        try agree(phone)
+    }
+
+    @Test func manyChangesAreSentInParts() async throws {
+        let phone = try Phone(server)
+        try phone.portfolio.add(card(), version: "normal", count: 2500)
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira").count == 2500)
+        let sizes = server.change { $0.requests }.map { ((try! JSONSerialization.jsonObject(with: $0.body!) as! [String: Any])["changes"] as! [Any]).count }
+        #expect(sizes.max() == 1000)
+        try agree(phone)
+    }
+
+    @Test func aServerThatNeverGetsFurtherIsNotAskedForEver() async throws {
+        let phone = try Phone(server)
+        server.change { $0.epoch = 1; $0.trouble = [.status(410, "cursor_expired")] }
+        await #expect(throws: ServerError.startOver) { try await phone.engine.sync(.portfolio) }
+        #expect(server.paths.count == 1)
+    }
+
+    /// Two devices, and everything that can go wrong, in an order nobody thought of.
+    @Test(arguments: 0..<300) func anythingInAnyOrder(seed: Int) async throws {
+        let story = Story(seed: seed)
+        let devices = [try Phone(server), try Phone(server)]
+        server.change { $0.pageSize = story.roll(1...5) }
+        var backup: [String: PretendServer.User]?, putBack = false
+        for _ in 0..<40 {
+            let device = devices[story.roll(0...1)]
+            switch story.roll(0...11) {
+            case 0...5: try story.act(on: device)
+            case 6: server.change { $0.epoch += 1 }
+            case 7: backup = server.change { $0.users }
+            case 8 where backup != nil:
+                // Put back to an earlier time.
+                server.change { $0.users = backup!; $0.epoch += 1 }
+                putBack = true
+            default:
+                server.change { state in
+                    state.trouble = (0..<story.roll(0...4)).map { _ in
+                        switch story.roll(0...4) {
+                        case 0: .loseAnswer
+                        case 1: .cutOff
+                        case 2: .noAnswer
+                        case 3: .slow(.zero)
+                        default: .meanwhile { try story.act(on: device) }
+                        }
+                    }
+                }
+                try? await device.engine.sync(.portfolio)
+            }
+        }
+        server.change { $0.trouble = [] }
+        for device in devices + devices { try await device.engine.sync(.portfolio) }
+        try agree(devices[0], devices[1])
+        let there = Set(server.copies("mira").keys)
+        #expect(story.added.subtracting(story.removed).subtracting(there).isEmpty, "lost")
+        #expect(there.subtracting(story.added).isEmpty, "from nowhere")
+        // A server that was put back may have what was removed since: it is believed.
+        if !putBack { #expect(there.isDisjoint(with: story.removed), "came back") }
+    }
+}
+
+/// What somebody does with their cards, by chance but the same each time. Never used by two at once.
+private final class Story: @unchecked Sendable {
+    private var dice: Dice
+    private(set) var added = Set<String>(), removed = Set<String>()
+
+    init(seed: Int) { dice = Dice(state: UInt64(seed + 1)) }
+
+    func roll(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &dice) }
+
+    func act(on phone: Phone) throws {
+        let here = try phone.copies.keys.sorted().shuffled(using: &dice), version = ["normal", "reverse", "holo"][roll(0...2)]
+        switch roll(0...3) {
+        case 0, 1: added.formUnion(try phone.portfolio.add(card("sv01-00\(roll(1...3))"), version: version, count: roll(1...3)))
+        case 2:
+            removed.formUnion(here.prefix(2))
+            try phone.portfolio.remove(Array(here.prefix(2)))
+        default: try phone.portfolio.change(Array(here.prefix(3)), to: version)
+        }
+    }
+}
+
+private struct Dice: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
