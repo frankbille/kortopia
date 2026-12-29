@@ -172,7 +172,7 @@ struct ScanChoosing {
 
     @Test func aFailedSaveKeepsThePreview() {
         var told = false
-        let model = ScanModel(portfolio: Portfolio(source: NoPrices()) { throw PortfolioError.damaged }, log: log) { _ in told = true }
+        let model = ScanModel(portfolio: Portfolio(catalog: .inMemory()) { throw PortfolioError.damaged }, log: log) { _ in told = true }
         model.receive(choose)
         model.preview(eevee)
         #expect(!model.addPreviewed(version: "normal"))
@@ -201,14 +201,13 @@ struct ScanChoosing {
         #expect(model.result?.card == pineco)
     }
 
-    @Test func previewingLoadsThePrice() async throws {
-        let price = VersionPrice(version: "normal", eur: 2)
-        let owned = Portfolio(source: FixedPrices(prices: [eevee.id: price])) { try .inMemory() }
+    @Test func previewingLoadsThePrice() throws {
+        let owned = portfolio(catalog: try catalog(prices: [eevee.id: [euro(2)]]))
         let model = ScanModel(portfolio: owned)
         model.receive(choose)
+        #expect(owned.prices[eevee.id] == nil)
         model.preview(eevee)
-        for _ in 0..<100 where owned.prices[eevee.id] == nil { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(owned.prices[eevee.id]?.prices == [price])
+        #expect(owned.prices[eevee.id]?.prices == [euro(2)])
     }
 }
 
@@ -364,7 +363,7 @@ struct ScanAdding {
     }
 
     @Test func aFailedAddDoesNotLookAdded() {
-        let model = ScanModel(portfolio: Portfolio(source: NoPrices()) { throw PortfolioError.damaged })
+        let model = ScanModel(portfolio: Portfolio(catalog: .inMemory()) { throw PortfolioError.damaged })
         model.receive(accept(pineco))
         #expect(!model.add())
         #expect(model.result?.addedCount == 0)

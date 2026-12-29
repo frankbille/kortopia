@@ -124,7 +124,7 @@ struct ScannedMarks {
     }
 
     @Test(arguments: [0, 2])
-    func aLoweredQuantityTakesTheNewestAdditions(before: Int) {
+    func aLoweredQuantityTakesTheNewestCopies(before: Int) {
         for _ in 0..<before { owned.add(pineco, version: "normal") }
         let first = scan(pineco)
         model.add()
@@ -134,7 +134,11 @@ struct ScannedMarks {
         model.add()
         owned.setQuantity(before + 10, of: entry("normal"))
         #expect(model.lines(first).map(\.added) == [1])
+        // The newest are those that weren't scanned.
         owned.setQuantity(before + 10 - 2, of: entry("normal"))
+        #expect(model.lines(first).map(\.added) == [1])
+        #expect(model.lines(second).map(\.added) == [2])
+        owned.setQuantity(before + 1, of: entry("normal"))
         #expect(model.lines(first).map(\.added) == [1])
         #expect(model.lines(second).map(\.added) == [0])
         owned.setQuantity(before, of: entry("normal"))
@@ -143,14 +147,17 @@ struct ScannedMarks {
         #expect(owned.owned(pineco.id)["normal", default: 0] == before)
     }
 
-    @Test func aStaleEntryCountsFromWhatIsThereNow() {
+    /// What was on the screen is what is changed: one less takes a copy that was seen, one more adds one.
+    @Test(arguments: [(0, 2, 2), (2, 3, 4)])
+    func aStaleEntryChangesOnlyWhatItShowed(quantity: Int, marked: Int, left: Int) {
         let row = scan(pineco)
         model.add()
         let stale = entry("normal")
         model.add()
         model.add()
-        owned.setQuantity(2, of: stale)
-        #expect(model.lines(row).map(\.added) == [2])
+        owned.setQuantity(quantity, of: stale)
+        #expect(model.lines(row).map(\.added) == [marked])
+        #expect(owned.owned(pineco.id) == ["normal": left])
     }
 
     @Test func removedFromThePortfolio() {
@@ -263,14 +270,14 @@ struct FailedSaves {
 
     /// A portfolio, and a rule added from outside that makes changes fail.
     private func scanned() throws -> (Portfolio, ScanModel, () throws -> Void) {
-        let owned = portfolio(try PortfolioDatabase(url: url))
+        let owned = portfolio(try PortfolioDatabase(url: url, owner: "me"))
         let model = ScanModel(portfolio: owned, now: stepping())
         model.receive(accept(pineco))
         let path = url.path
         return (owned, model, {
             try DatabaseQueue(path: path).write { db in
                 for change in ["INSERT", "UPDATE", "DELETE"] {
-                    try db.execute(sql: "CREATE TRIGGER no\(change) BEFORE \(change) ON entry BEGIN SELECT RAISE(ABORT, 'no'); END")
+                    try db.execute(sql: "CREATE TRIGGER no\(change) BEFORE \(change) ON copy BEGIN SELECT RAISE(ABORT, 'no'); END")
                 }
             }
         })

@@ -31,16 +31,15 @@ struct PortfolioOrdering {
     private func owning(numbers: [String]) throws -> Portfolio {
         let database = try PortfolioDatabase.inMemory()
         for (index, number) in numbers.enumerated() {
-            let saved = SavedCard(id: "en/x-\(index)", name: "Pineco", number: number, setID: "x", setName: "X", image: nil, versions: [])
-            let added = Date(timeIntervalSince1970: Double(index))
-            try database.restore(PortfolioEntry(card: saved, version: "", quantity: 1, addedAt: added, updatedAt: added))
+            let saved = SavedCard(id: "en/x-\(index)", name: "Pineco", number: number, setID: "x", setName: "X", versions: [])
+            try database.add(saved, version: "", at: Date(timeIntervalSince1970: Double(index)))
         }
         return portfolio(database)
     }
 
     @Test(arguments: Portfolio.Sort.allCases)
     func bothDirections(sort: Portfolio.Sort) throws {
-        let owned = portfolio(try SampleData.database())
+        let owned = portfolio(try SampleData.database(), catalog: try SampleData.catalog())
         owned.prices.load(owned.entries.map(\.card.id))
         let start = owned.list(.init(sort)), turned = owned.list(.init(sort, reversed: true))
         #expect(start.count == 16 && Set(start) == Set(turned))
@@ -72,20 +71,14 @@ struct PortfolioOrdering {
         #expect(owned.list(.init(.set, reversed: true)).map(\.card.number) == expected)
     }
 
-    @Test func withoutAPriceInEuroComesLast() async {
-        let owned = Portfolio(source: FixedPrices(prices: [
-            "en/sv01-001": VersionPrice(version: "normal", eur: 1),
-            "en/sv01-002": VersionPrice(version: "normal", eur: 5),
-            "en/sv01-003": VersionPrice(version: "normal", usd: 100),
-            "en/sv01-004": VersionPrice(version: "normal", usd: 200),
-        ])) { try .inMemory() }
+    @Test func withoutAPriceComesLast() throws {
+        let owned = portfolio(catalog: try catalog(prices: ["en/sv01-001": [euro(1)], "en/sv01-002": [euro(5)]]))
         for number in 1...6 { _ = owned.add(card("sv01-00\(number)"), version: "normal") }
-        await owned.refreshPrices()
         func numbers(_ reversed: Bool) -> [String] {
             owned.list(.init(.value, reversed: reversed)).map { String($0.card.number.prefix(3)) }
         }
-        #expect(numbers(false) == ["002", "001", "004", "003", "006", "005"])
-        #expect(numbers(true) == ["001", "002", "003", "004", "006", "005"])
+        #expect(numbers(false) == ["002", "001", "006", "005", "004", "003"])
+        #expect(numbers(true) == ["001", "002", "006", "005", "004", "003"])
     }
 }
 
