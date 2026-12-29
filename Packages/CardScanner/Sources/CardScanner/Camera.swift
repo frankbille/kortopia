@@ -76,24 +76,27 @@ public final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                 guard mine == pendingStop else { return }
                 wanted = false
                 guard device != nil else { return }
-                if session.isRunning { session.stopRunning() }
+                if session.isRunning {
+                    applyTorch(false)
+                    session.stopRunning()
+                }
                 onState(.stopped)
             }
             if seconds > 0 { sessionQueue.asyncAfter(deadline: .now() + seconds, execute: stop) } else { stop() }
         }
     }
 
-    /// Stays as set across stops and starts.
+    /// Only lit while the camera runs, and stays as set across stops and starts.
     public func setTorch(_ on: Bool) {
         sessionQueue.async { [self] in
             torch = on
-            applyTorch()
+            applyTorch(on)
         }
     }
 
-    private func applyTorch() {
+    private func applyTorch(_ on: Bool) {
         guard let device, device.hasTorch, session.isRunning, (try? device.lockForConfiguration()) != nil else { return }
-        if device.isTorchModeSupported(torch ? .on : .off) { device.torchMode = torch ? .on : .off }
+        if device.isTorchModeSupported(on ? .on : .off) { device.torchMode = on ? .on : .off }
         device.unlockForConfiguration()
     }
 
@@ -101,7 +104,7 @@ public final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         if device == nil { configure() }
         guard device != nil else { return onState(.unavailable) }
         if !session.isRunning { session.startRunning() }
-        applyTorch()
+        applyTorch(torch)
         if session.isRunning { onState(.running) }
     }
 

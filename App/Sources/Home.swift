@@ -11,6 +11,8 @@ final class Home {
     let scanner: Scanner
     let cardList: CardList
     let sync: SyncModel
+    /// Set while the user signs in again after the session has ended.
+    var again: SignInModel?
     /// Nil with the sample data, which has no server.
     @ObservationIgnored let connection: ServerConnection?
     @ObservationIgnored private let accounts: AccountStore?
@@ -88,8 +90,8 @@ final class Home {
     }
 
     /// The session has ended, and the same user signs in again.
-    func signInAgain() -> SignInModel {
-        SignInModel(again: account, device: UIDevice.current.name) { [weak self] session, _ in
+    func signInAgain() {
+        again = SignInModel(again: account, device: UIDevice.current.name) { [weak self] session, _ in
             guard let self, let accounts, let connection else { return }
             account = try await accounts.signInAgain(session, as: connection)
             sync.signedInAgain()

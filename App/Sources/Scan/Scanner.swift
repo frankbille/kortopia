@@ -45,10 +45,25 @@ final class Scanner {
     private(set) var frame: UIImage?
 
     /// The Scan tab is showing.
-    var visible = true { didSet { update() } }
-    /// A sheet is in front of the scanner.
-    var covered = false { didSet { update() } }
-    var phase = ScenePhase.active { didSet { update() } }
+    var visible = true {
+        didSet {
+            // The camera needn't wait until the screen is back. If something is in front of it after all, `CoverWatcher` says so right away.
+            if visible, !oldValue { cover = .leaving } else { update() }
+        }
+    }
+    /// What is in front of the scan screen, whatever it is.
+    var cover = ScannerUse.Cover.none { didSet { update() } }
+    var phase = ScenePhase.active {
+        didSet {
+            switch phase {
+            case .active: app = .active
+            case .background: app = .background
+            default: if app == .active { app = .inactive } else if app == .background { app = .returning }
+            }
+            update()
+        }
+    }
+    @ObservationIgnored private var app = ScannerUse.App.active
 
     @ObservationIgnored private var ended = false
     @ObservationIgnored private let start: ScannerStart
@@ -99,19 +114,24 @@ final class Scanner {
         device?.setTorch(torch)
     }
 
+    /// What the camera was last asked. It is started at launch.
+    @ObservationIgnored private var cameraUse = ScannerUse.Camera.on
+
     private func update() {
-        let watching = visible && phase != .background && !ended
-        pipeline.active = watching && !covered
-        if !watching, torch { toggleTorch() }
-        if phase == .background || ended {
-            device?.stop()
-        } else if visible {
-            device?.start()
-        } else {
-            // A quick look at the portfolio keeps the camera running, so that coming back is instant.
-            device?.stop(after: 10)
+        // Signed out is like being away for good, whatever happens on the screen meanwhile.
+        let app = ended ? .background : app
+        let use = ScannerUse(visible: visible, cover: cover, app: app)
+        pipeline.active = use.scans
+        if !use.keepsTorch, torch { toggleTorch() }
+        UIApplication.shared.isIdleTimerDisabled = visible && app != .background
+        // Only when it changes: asking to stop again would begin the delay anew.
+        guard use.camera != cameraUse else { return }
+        cameraUse = use.camera
+        switch use.camera {
+        case .on: device?.start()
+        case .offSoon: device?.stop(after: ScannerUse.delay)
+        case .off: device?.stop()
         }
-        UIApplication.shared.isIdleTimerDisabled = watching
     }
 
     private func feedFrames() {

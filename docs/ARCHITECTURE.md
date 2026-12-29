@@ -305,7 +305,17 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   itself meanwhile, because a card recognised then would count as reported and never be reported again. Looking at a card in the preview
   chooses nothing: the recogniser, the log and the recent scans only hear of it when it is added. The choices are also left when the app
   returns to the scanner after 5 minutes away.
-- The camera starts at launch, side by side with loading the cards. It stops in the background, and 10 seconds after leaving the tab.
+- The camera starts at launch, side by side with loading the cards. It stops in the background.
+- While nobody is signed in there is no scanner and no camera: both belong to `Home`, begin the moment somebody has signed in, and stop for good at once
+  when they sign out (`Scanner.end`).
+- **Nothing is scanned while anything is in front of the scanner**, and the camera stops 10 seconds later (`ScannerUse`). That goes for another tab,
+  a sheet, an alert, a menu and Control Center alike. Within the 10 seconds the camera is still running when the user is back. After that it
+  starts again as soon as what is in front begins to close, while scanning waits until it is gone.
+  - No view says that it covers the scanner: `CoverWatcher` asks UIKit what is presented. A new view needs nothing, unless it is drawn
+    within the scan screen itself.
+  - After 5 minutes away `RootView` closes everything in front of the scanner, also what a new view presents. Views that look at `returns` do it
+    themselves, with their own state. The one thing that stays open is signing in again (`Home.again`), and nothing is scanned behind it.
+  - The torch is only lit while the camera runs. It comes back with the camera after a look at something, but not after leaving the tab or the app.
 - The scan screen is always dark, and so is the app around it while it shows (`preferredColorScheme` in `RootView`).
 - **The guide is smaller than the prototype's** (62% of the picture's width on an iPhone, not 72%), to make room for the panel. Replaying the
   real photos shrunk to that size gave the same result: none wrong.

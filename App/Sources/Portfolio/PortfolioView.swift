@@ -12,8 +12,6 @@ struct PortfolioView: View {
     @State private var open: PortfolioEntry?
     @State private var openSet: SetModel?
     @State private var showAccount = DebugLaunch.screen == "account"
-    /// The account is opened to sign in again.
-    @State private var again: SignInModel?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.returns) private var returns
 
@@ -42,7 +40,7 @@ struct PortfolioView: View {
         }
         .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id, cardList: home.cardList) }
         .onChange(of: returns) { open = nil }
-        .sheet(isPresented: $showAccount, onDismiss: { again = nil }) { AccountView(home: home, signOut: signOut, again: again) }
+        .sheet(isPresented: $showAccount, onDismiss: { home.again = nil }) { AccountView(home: home, signOut: signOut) }
         .saveFailedAlert(portfolio, active: open == nil && openSet == nil)
     }
 
@@ -63,7 +61,7 @@ struct PortfolioView: View {
 
     private var notice: some View {
         SyncNotice(sync: home.sync) {
-            again = home.signInAgain()
+            home.signInAgain()
             showAccount = true
         }
     }

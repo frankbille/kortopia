@@ -3,10 +3,8 @@ import SwiftUI
 
 /// Who is signed in, whether everything has been sent, and the way out.
 struct AccountView: View {
-    let home: Home
+    @Bindable var home: Home
     let signOut: () async -> Void
-    /// Set while signing in again.
-    @State var again: SignInModel?
     @State private var askSignOut = false
     @State private var leaving = false
     @Environment(\.dismiss) private var dismiss
@@ -41,7 +39,7 @@ struct AccountView: View {
                     }
                 }
                 Section {
-                    if sync.signedOut { Button("Sign in again") { again = home.signInAgain() } }
+                    if sync.signedOut { Button("Sign in again") { home.signInAgain() } }
                     Button("Sign out", role: .destructive) { askSignOut = true }
                         .foregroundStyle(.red)
                 }
@@ -52,7 +50,7 @@ struct AccountView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
             }
-            .navigationDestination(item: $again) { SignInView(model: $0) }
+            .navigationDestination(item: $home.again) { SignInView(model: $0) }
             .alert("Sign out?", isPresented: $askSignOut) {
                 Button("Sign out", role: .destructive) {
                     leaving = true
@@ -68,10 +66,10 @@ struct AccountView: View {
             }
         }
         // Whether everything is on the server, before somebody signs out.
-        .task { if again == nil { await sync.sync() } }
-        .onChange(of: again?.finished) { if again?.finished == true { dismiss() } }
+        .task { if home.again == nil { await sync.sync() } }
+        .onChange(of: home.again?.finished) { if home.again?.finished == true { dismiss() } }
         // Not in the middle of signing in, which can take the user to another app for a code.
-        .onChange(of: returns) { if again == nil { dismiss() } }
+        .onChange(of: returns) { if home.again == nil { dismiss() } }
     }
 }
 
