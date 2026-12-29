@@ -1,4 +1,3 @@
-import CardScanner
 import Foundation
 import KortopiaKit
 import Observation
@@ -28,7 +27,7 @@ final class SetModel: Hashable {
     @ObservationIgnored private let portfolio: Portfolio
     @ObservationIgnored private let list: CardList
     /// What the cards were worth when they were last sorted by value: they don't move while prices come in.
-    private var settled: [String: CardSorting.Amount] = [:]
+    private var settled: [String: Double] = [:]
 
     init(id: String, name: String, portfolio: Portfolio, list: CardList) {
         self.id = id
@@ -41,12 +40,12 @@ final class SetModel: Hashable {
     nonisolated static func == (a: SetModel, b: SetModel) -> Bool { a === b }
     nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 
-    var info: CardSetInfo? { list[id] }
+    var info: CatalogSet? { list[id] }
     var listed: Bool { info != nil }
     var loading: Bool { list.loading }
 
     /// A day in UTC.
-    var released: Date? { info.flatMap { try? Date($0.releaseDate, strategy: .iso8601.year().month().day()) } }
+    var released: Date? { info?.releaseDate.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } }
 
     private var entries: [PortfolioEntry] { portfolio.entries.filter { $0.card.setKey == id } }
 
@@ -64,7 +63,7 @@ final class SetModel: Hashable {
         var ours = Dictionary(grouping: entries, by: \.card.id)
         var items = (info?.cards ?? []).map { card in
             let entries = ours.removeValue(forKey: card.id) ?? []
-            return Item(card: entries.first?.card ?? SavedCard(card), entries: entries)
+            return Item(card: entries.first?.card ?? card, entries: entries)
         }
         // Ours that the card list doesn't have.
         items += ours.sorted { $0.key < $1.key }.map { Item(card: $0.value[0].card, entries: $0.value) }
@@ -77,41 +76,24 @@ final class SetModel: Hashable {
         return switch order.sort {
         case .number: CardSorting.byNumber(items, descending: order.reversed) { $0.card.number }
         case .name: CardSorting.byName(items, descending: order.reversed) { $0.card.name }
-        case .value: CardSorting.byValue(items, lowestFirst: order.reversed) { settled[$0.id] ?? CardSorting.Amount() }
+        case .value: CardSorting.byValue(items, lowestFirst: order.reversed) { settled[$0.id] }
         }
     }
 
-    /// All our copies of all versions, or for a missing card one copy of its most common version: never another version's price.
-    func amount(_ item: Item) -> CardSorting.Amount {
-        guard item.owned else {
-            let prices = portfolio.prices[item.id], version = item.card.versions.first ?? ""
-            return CardSorting.Amount(eur: prices?.value(for: version), usd: prices?.usdValue(for: version))
-        }
-        let amounts = item.entries.map(portfolio.amount(of:))
-        let euro = amounts.compactMap(\.eur), dollars = amounts.compactMap(\.usd)
-        if !euro.isEmpty { return CardSorting.Amount(eur: euro.reduce(0, +)) }
-        return CardSorting.Amount(usd: dollars.isEmpty ? nil : dollars.reduce(0, +))
+    /// Of all our copies of all versions, or for a missing card of one copy of its most common version: never another version's price.
+    func value(_ item: Item) -> Double? {
+        guard item.owned else { return portfolio.prices[item.id]?.value(for: item.card.versions.first ?? "") }
+        let values = item.entries.compactMap(portfolio.value(of:))
+        return values.isEmpty ? nil : values.reduce(0, +)
     }
 
-    /// Whether the price has been fetched, also when there turned out to be none.
+    /// Whether the price has come, also when there turned out to be none.
     func isPriceKnown(_ item: Item) -> Bool { portfolio.prices[item.id] != nil }
 
     /// Sorting by value goes by the prices as they are now.
     func settle() {
         let items = cards
         portfolio.prices.load(items.map(\.id))
-        settled = Dictionary(items.map { ($0.id, amount($0)) }) { a, _ in a }
-    }
-
-    /// Ours are refreshed with the rest of the portfolio.
-    func refreshMissing(among cardIDs: [String]) async {
-        let ours = Set(entries.map(\.card.id))
-        await portfolio.prices.refresh(cardIDs.filter { !ours.contains($0) }, olderThan: PriceBook.portfolioAge)
-    }
-
-    /// Pull to refresh: our cards of the set and those on screen.
-    func pull(visible: [String]) async {
-        await portfolio.prices.refresh(entries.map(\.card.id) + visible, olderThan: PriceBook.pullAge)
-        settle()
+        settled = items.reduce(into: [:]) { $0[$1.id] = value($1) }
     }
 }

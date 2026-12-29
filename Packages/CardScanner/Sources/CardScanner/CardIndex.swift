@@ -8,8 +8,6 @@ import Synchronization
 /// and are converted a few rows at a time while searching.
 public final class CardIndex: Sendable {
     public let cards: [Card]
-    /// The sets the cards were loaded from, in the order of the cards. Empty when the index wasn't loaded from files.
-    public let sets: [CardSetInfo]
     /// Cards without artwork, by printed number. Only numbers that no other card prints.
     public let numberOnly: [String: Card]
     /// Every printed set size, to tell "other set" from "misread".
@@ -35,15 +33,8 @@ public final class CardIndex: Sendable {
     private static let pieceRows = 256
 
     /// - Parameter prints: the content of the `.prints` files, their rows in the order of the cards' `refs`.
-    private init(cards: [Card], prints: [(data: Data, rows: Int)], dim: Int, sets: [CardSet] = []) throws {
+    private init(cards: [Card], prints: [(data: Data, rows: Int)], dim: Int) throws {
         self.cards = cards
-        var end = 0
-        self.sets = sets.map { set in
-            let start = end
-            end += set.cards.count
-            return CardSetInfo(language: set.language, setID: set.id, name: set.name, releaseDate: set.releaseDate,
-                               official: set.official, cards: cards[start..<end])
-        }
         self.dim = dim
         rowCard = cards.enumerated().flatMap { i, c in c.refs.map { _ in i } }
         var pieces: [(Data, Int, Int, Int)] = [], row = 0
@@ -84,8 +75,7 @@ public final class CardIndex: Sendable {
     /// Loads every set of every language: `<directory>/<language>/<setID>.json` and `.prints`.
     public convenience init(directory: URL) throws {
         var cards: [Card] = [], prints: [(data: Data, rows: Int)] = [], dim = 0
-        let sets = try Self.sets(in: directory)
-        for set in sets {
+        for set in try Self.sets(in: directory) {
             let file = "\(set.language)/\(set.id).prints"
             let url = directory.appendingPathComponent(file)
             guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { throw CardDataError(file: file, reason: "missing") }
@@ -97,7 +87,7 @@ public final class CardIndex: Sendable {
             prints.append((data, found.rows))
         }
         guard dim > 0 else { throw CardDataError(file: directory.path, reason: "no card data") }
-        try self.init(cards: cards, prints: prints, dim: dim, sets: sets)
+        try self.init(cards: cards, prints: prints, dim: dim)
     }
 
     /// The set files, oldest first within each language. Other files are ignored. They are read side by side.

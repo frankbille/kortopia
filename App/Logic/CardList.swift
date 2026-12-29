@@ -1,17 +1,33 @@
-import CardScanner
+import KortopiaKit
 import Observation
 
-/// The scanner's card list, for the other screens. The scanner loads it, once.
+/// The server's sets and cards, for the screens. They are read when they are asked for, and again when a sync brought something else.
 @Observable
 final class CardList {
-    private(set) var loading = true
-    private var sets: [String: CardSetInfo] = [:]
+    let catalog: Catalog
+    /// The cards haven't all come yet.
+    private(set) var loading: Bool
+    private var revision = 0
+    @ObservationIgnored private var sets: [String: CatalogSet?] = [:]
 
-    /// Nil: the cards couldn't be loaded.
-    func loaded(_ sets: [CardSetInfo]?) {
-        self.sets = Dictionary((sets ?? []).map { ($0.id, $0) }) { a, _ in a }
-        loading = false
+    init(catalog: Catalog) {
+        self.catalog = catalog
+        loading = !catalog.isComplete(.cards)
     }
 
-    subscript(id: String) -> CardSetInfo? { sets[id] }
+    /// Nil: the server doesn't have the set, or it hasn't come yet.
+    subscript(id: String) -> CatalogSet? {
+        _ = revision
+        if let known = sets[id] { return known }
+        let set = catalog.set(id)
+        sets[id] = .some(set)
+        return set
+    }
+
+    /// After a sync.
+    func changed() {
+        sets = [:]
+        loading = !catalog.isComplete(.cards)
+        revision += 1
+    }
 }

@@ -59,23 +59,20 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
 
     /// - Parameters:
     ///   - deliver: gets the updates, on the main actor.
-    ///   - loaded: gets the sets of the cards as soon as they are read, before the scanner is ready; nil if they can't be read.
-    ///   - done: called when the cards are loaded and frames are no longer dropped.
+    ///   - done: called when the cards are loaded and frames are no longer dropped, or can't be loaded.
     func load(cardData: URL, deliver: @escaping @MainActor @Sendable (ScanUpdate) -> Void,
-              loaded: @escaping @Sendable ([CardSetInfo]?) -> Void = { _ in }, done: @escaping @Sendable () -> Void = {}) {
+              done: @escaping @Sendable () -> Void = {}) {
         queue.async { [self] in
             self.deliver = deliver
             do {
                 let index = try CardIndex(directory: cardData)
-                loaded(index.sets)
                 let recognizer = CardRecognizer(index: index)
                 recognizer.warmUp()
                 self.recognizer = recognizer
-                done()
             } catch {
-                loaded(nil)
                 send(ScanUpdate(failure: error.localizedDescription))
             }
+            done()
         }
     }
 

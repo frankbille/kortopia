@@ -56,7 +56,7 @@ public struct PortfolioEntry: Identifiable, Hashable, Sendable {
     public var addedAt: Date { copies.last!.addedAt }
 
     /// Newest first, by the first copy: a card stays where it is when another copy is added.
-    static func isNewer(_ a: PortfolioEntry, _ b: PortfolioEntry) -> Bool { a.copies.last!.isNewer(than: b.copies.last!) }
+    public static func isNewer(_ a: PortfolioEntry, _ b: PortfolioEntry) -> Bool { a.copies.last!.isNewer(than: b.copies.last!) }
 }
 
 /// What one version of a card is worth, in euro.

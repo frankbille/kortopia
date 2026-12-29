@@ -12,6 +12,7 @@ final class Portfolio {
     struct Addition: Equatable {
         /// The scanned card it was added from.
         let scan: UUID
+        let copy: String
         let cardID: String
         var version: String
     }
@@ -19,7 +20,7 @@ final class Portfolio {
     struct Totals: Equatable {
         var value = 0.0
         var cards = 0
-        /// Copies without a price in euro.
+        /// Copies without a price.
         var unpriced = 0
     }
 
@@ -28,18 +29,26 @@ final class Portfolio {
     private(set) var additions: [Addition] = []
     /// Why there is no portfolio. The file is left as it is.
     private(set) var problem: Problem?
+    /// The whole portfolio has come from the server once. Before that, an empty one says nothing.
+    private(set) var complete = false
     /// The latest change was not saved.
     var saveFailed = false
     let prices: PriceBook
-    @ObservationIgnored private var database: PortfolioDatabase?
-    /// Entries that are now part of another one, which already had the version they were changed to.
-    @ObservationIgnored private var merged: [UUID: UUID] = [:]
+    /// Called after every change that was made here.
+    @ObservationIgnored var changed: () -> Void = {}
+    @ObservationIgnored let database: PortfolioDatabase?
+    @ObservationIgnored private let catalog: Catalog
+    /// What entries became when their version was changed.
+    @ObservationIgnored private var moved: [PortfolioEntry.ID: PortfolioEntry.ID] = [:]
+    /// Rises with every change made here.
+    @ObservationIgnored private var changes = 0
 
-    init(source: any PriceSource = TCGdexPriceSource(), open: () throws -> PortfolioDatabase) {
+    init(catalog: Catalog, open: () throws -> PortfolioDatabase) {
         var database: PortfolioDatabase?
         do {
             let opened = try open()
             entries = try opened.entries()
+            complete = try opened.isComplete()
             database = opened
         } catch PortfolioError.newerVersion {
             problem = .newerVersion
@@ -49,8 +58,8 @@ final class Portfolio {
             problem = .unreadable
         }
         self.database = database
-        // The scanner shows prices also without a portfolio; they are then only kept in memory.
-        prices = PriceBook(store: PriceStore(database: database ?? (try! .inMemory()), source: source))
+        self.catalog = catalog
+        prices = PriceBook(catalog: catalog)
     }
 
     var available: Bool { database != nil }
@@ -60,71 +69,56 @@ final class Portfolio {
     /// False if the card was not saved. `scan`: the scanned card it is added from, so that it can be undone there.
     @discardableResult
     func add(_ card: Card, version: String, scan: UUID? = nil) -> Bool {
-        guard save({ try $0.add(SavedCard(card), version: version) }) != nil else { return false }
-        if let scan { additions.append(Addition(scan: scan, cardID: card.id, version: version)) }
+        guard let copy = save(card.id, { try $0.add(SavedCard(card), version: version)[0] }) else { return false }
+        if let scan { additions.append(Addition(scan: scan, copy: copy, cardID: card.id, version: version)) }
         prices.load([card.id])
         return true
     }
 
-    /// Takes away one copy that was added from this scan. False, and nothing changed, if there is none or it was not saved.
+    /// Takes away the copy that was added last from this scan. False, and nothing changed, if there is none or it was not saved.
     @discardableResult
     func undo(scan: UUID, version: String) -> Bool {
-        guard let index = additions.lastIndex(where: { $0.scan == scan && $0.version == version }),
-              let entry = entry(additions[index].cardID, version),
-              save({ try $0.setQuantity(entry.quantity - 1, of: entry) }) != nil else { return false }
-        additions.remove(at: index)
-        return true
+        guard let addition = additions.last(where: { $0.scan == scan && $0.version == version }) else { return false }
+        return save(addition.cardID) { try $0.remove([addition.copy]) } != nil
     }
 
-    /// 0 removes the entry. Fewer copies take the newest additions with them: those from before are the ones that stay.
+    // What an entry had when the user looked at it is what they changed: one more or less, or these copies. So nothing is undone that another
+    // device did meanwhile.
+
+    /// 0 removes the entry. Fewer copies take the newest: those from before are the ones that stay.
     @discardableResult
     func setQuantity(_ quantity: Int, of entry: PortfolioEntry) -> Bool {
-        let current = self.entry(entry.id)
-        guard save({ try $0.setQuantity(quantity, of: entry) }) != nil else { return false }
-        if let current { forget(current.quantity - max(quantity, 0), of: current) }
-        return true
+        let more = max(quantity, 0) - entry.quantity
+        if more == 0 { return true }
+        return save(entry.card.id) { database in
+            if more > 0 { try database.add(entry.card, version: entry.version, count: more) } else { try database.remove(entry.copies.prefix(-more).map(\.id)) }
+        } != nil
     }
 
     /// The entry that now holds the cards: another one, if there already was one of that version.
     func changeVersion(of entry: PortfolioEntry, to version: String) -> PortfolioEntry? {
-        let current = self.entry(entry.id)
-        guard let changed = save({ try $0.changeVersion(entry, to: version) }) else { return nil }
-        if changed.id != entry.id { merged[entry.id] = changed.id }
-        if let current {
-            for index in additions.indices where additions[index].cardID == current.card.id && additions[index].version == current.version {
-                additions[index].version = version
-            }
-        }
-        return changed
+        guard version != entry.version else { return self.entry(entry.id) }
+        guard save(entry.card.id, { try $0.change(entry.copies.map(\.id), to: version) }) != nil else { return nil }
+        let id = PortfolioEntry.ID(cardID: entry.card.id, version: version)
+        moved[entry.id] = id
+        moved[id] = nil
+        return self.entry(id)
     }
 
     @discardableResult
-    func remove(_ entry: PortfolioEntry) -> Bool {
-        let current = self.entry(entry.id)
-        guard save({ try $0.remove(entry) }) != nil else { return false }
-        if let current { forget(.max, of: current) }
-        return true
-    }
+    func remove(_ entry: PortfolioEntry) -> Bool { setQuantity(0, of: entry) }
 
-    /// The newest `count` additions of an entry are no longer in the portfolio.
-    private func forget(_ count: Int, of entry: PortfolioEntry) {
-        var left = count
-        for index in additions.indices.reversed() where left > 0 {
-            if additions[index].cardID == entry.card.id, additions[index].version == entry.version {
-                additions.remove(at: index)
-                left -= 1
-            }
-        }
-    }
-
-    private func save<T>(_ change: (PortfolioDatabase) throws -> T) -> T? {
+    /// The change and what the card then has. Nil if it wasn't saved.
+    private func save<T>(_ cardID: String, _ change: (PortfolioDatabase) throws -> T) -> T? {
         guard let database else {
             saveFailed = true
             return nil
         }
         do {
             let result = try change(database)
-            entries = try database.entries()
+            changes += 1
+            show(try (entries.filter { $0.card.id != cardID } + database.entries(of: [cardID])).sorted(by: PortfolioEntry.isNewer))
+            changed()
             return result
         } catch {
             saveFailed = true
@@ -132,19 +126,51 @@ final class Portfolio {
         }
     }
 
-    // MARK: Reading
-
-    func entry(_ id: UUID) -> PortfolioEntry? { entries.first { $0.id == id } }
-
-    /// The entry that holds the cards of this one now, for a screen that stays open while its version is changed elsewhere.
-    func current(_ id: UUID) -> PortfolioEntry? {
-        var id = id
-        while let next = merged[id] { id = next }
-        return entry(id)
+    /// After a sync. Read in the background, because it can be thousands of cards.
+    func reload() async {
+        guard let database else { return }
+        while true {
+            let before = changes
+            guard let read = try? await Task.detached(priority: .utility, operation: { (try await database.currentEntries(), try database.isComplete()) }).value
+            else { return }
+            // Something was changed here while it was read: then this isn't what is saved.
+            guard before == changes else { continue }
+            if read.0 != entries { show(read.0) }
+            if read.1 != complete { complete = read.1 }
+            return
+        }
     }
 
-    private func entry(_ cardID: String, _ version: String) -> PortfolioEntry? {
-        entries.first { $0.card.id == cardID && $0.version == version }
+    private func show(_ new: [PortfolioEntry]) {
+        entries = new
+        guard !additions.isEmpty else { return }
+        // Those that are gone are forgotten, wherever they were removed, and the others have the version they have now.
+        let added = Set(additions.map(\.copy))
+        var versions: [String: String] = [:]
+        for entry in new { for copy in entry.copies where added.contains(copy.id) { versions[copy.id] = entry.version } }
+        additions = additions.compactMap { addition in
+            versions[addition.copy].map { Addition(scan: addition.scan, copy: addition.copy, cardID: addition.cardID, version: $0) }
+        }
+    }
+
+    /// Cards with something that hasn't reached the server. Nil: it can't be told.
+    var unsent: Int? {
+        _ = entries
+        return try? database?.unsent()
+    }
+
+    // MARK: Reading
+
+    func entry(_ id: PortfolioEntry.ID) -> PortfolioEntry? { entries.first { $0.id == id } }
+
+    /// The entry that holds the cards of this one now, for a screen that stays open while its version is changed elsewhere.
+    func current(_ id: PortfolioEntry.ID) -> PortfolioEntry? {
+        var id = id
+        while true {
+            if let entry = entry(id) { return entry }
+            guard let next = moved[id] else { return nil }
+            id = next
+        }
     }
 
     /// How many of each version of a card are owned.
@@ -161,15 +187,9 @@ final class Portfolio {
         }
     }
 
-    /// Value in euro of all copies of an entry, nil without a price in euro.
+    /// Value in euro of all copies of an entry, nil without a price.
     func value(of entry: PortfolioEntry) -> Double? {
         prices[entry.card.id]?.value(for: entry.version).map { $0 * Double(entry.quantity) }
-    }
-
-    /// Of all copies of an entry, in euro and in dollars, for sorting and showing.
-    func amount(of entry: PortfolioEntry) -> CardSorting.Amount {
-        CardSorting.Amount(eur: value(of: entry),
-                           usd: prices[entry.card.id]?.usdValue(for: entry.version).map { $0 * Double(entry.quantity) })
     }
 
     var totals: Totals { totals(of: entries) }
@@ -181,19 +201,22 @@ final class Portfolio {
         }
     }
 
-    // MARK: Prices
-
-    /// Reads the stored prices at once, then fetches those that are older than `age`.
-    func refreshPrices(olderThan age: TimeInterval = PriceBook.portfolioAge) async {
-        await prices.refresh(entries.map(\.card.id), olderThan: age)
+    /// A card the scanner found, with the names, number and versions that the server has.
+    func named(_ card: Card) -> Card {
+        guard let saved = catalog.card(card.id) else { return card }
+        // "001/198" or "#044"
+        let parts = saved.number.split(separator: "/", maxSplits: 1), plain = saved.number.hasPrefix("#")
+        return Card(id: card.id, name: saved.name, number: plain ? String(saved.number.dropFirst()) : String(parts.first ?? ""), setID: card.setID,
+                    setName: saved.setName, official: plain || parts.count < 2 ? 0 : Int(parts[1]) ?? 0, refs: card.refs, printed: card.printed,
+                    versions: saved.versions.isEmpty ? card.versions : saved.versions, reprinted: card.reprinted, stamped: card.stamped,
+                    illustrator: card.illustrator, numberOnRight: card.numberOnRight)
     }
 }
 
 extension SavedCard {
     /// A card of the scanner's list, as the portfolio saves it.
     init(_ card: Card) {
-        self.init(id: card.id, name: card.name, number: card.displayNumber, setID: card.setID,
-                  setName: card.setName, image: card.image, versions: card.versions)
+        self.init(id: card.id, name: card.name, number: card.displayNumber, setID: card.setID, setName: card.setName, versions: card.versions)
     }
 
     /// Language and set id: two languages can have the same set id.

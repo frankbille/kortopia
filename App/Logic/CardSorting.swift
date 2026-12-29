@@ -23,12 +23,6 @@ struct SortOrder<Sort: RawRepresentable & Equatable>: Equatable, RawRepresentabl
 
 /// The sorting that the portfolio and the set screen share. Equal items keep the order they came in, in both directions.
 enum CardSorting {
-    /// What something is worth in euro and in dollars, where there is a price.
-    struct Amount: Equatable {
-        var eur: Double?
-        var usd: Double?
-    }
-
     static func byName<T>(_ items: [T], descending: Bool, name: (T) -> String) -> [T] {
         sorted(items.map { ($0, name($0)) }, descending: descending) { $0.localizedStandardCompare($1) }
     }
@@ -37,20 +31,13 @@ enum CardSorting {
         sorted(items.map { ($0, NumberKey(number($0))) }, descending: descending, compare)
     }
 
-    /// Those with a price in euro, then those with only one in dollars, then those without. Dollars and euros are never compared.
-    static func byValue<T>(_ items: [T], lowestFirst: Bool, amount: (T) -> Amount) -> [T] {
-        var euro: [(T, Double)] = [], dollars: [(T, Double)] = [], unpriced: [T] = []
+    /// Those without a price last, in both directions.
+    static func byValue<T>(_ items: [T], lowestFirst: Bool, value: (T) -> Double?) -> [T] {
+        var priced: [(T, Double)] = [], unpriced: [T] = []
         for item in items {
-            let amount = amount(item)
-            if let value = amount.eur {
-                euro.append((item, value))
-            } else if let usd = amount.usd {
-                dollars.append((item, usd))
-            } else {
-                unpriced.append(item)
-            }
+            if let value = value(item) { priced.append((item, value)) } else { unpriced.append(item) }
         }
-        return [euro, dollars].flatMap { sorted($0, descending: !lowestFirst, compare) } + unpriced
+        return sorted(priced, descending: !lowestFirst, compare) + unpriced
     }
 
     /// Sorted by the keys, each made once. Equal keys keep their order, also when descending: Swift doesn't promise a stable sort.
