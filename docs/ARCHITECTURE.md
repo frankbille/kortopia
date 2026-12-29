@@ -53,6 +53,7 @@ Settled with the owner or learned the hard way; don't undo them by accident.
     Prices are stored, added up and compared in euro, and only `PriceText` turns them into text. The rate is fixed,
     7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). **This is temporary**: #32 replaces it with real exchange rates and a choice of currency.
   - "–" is a price that hasn't come yet. "No price" is said only when all prices have come and there is none.
+- **The condition is Cardmarket's scale**, seven steps, and belongs to the copy, not to the entry. See "The condition of a card".
 
 ## The server and the phone's copy
 
@@ -98,6 +99,47 @@ it came, so it can be cut off anywhere and goes on from there. **Another kind of
 requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 3 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
+
+## The condition of a card
+
+`CardCondition` (`App/Logic`) has the steps, best first. The code is what is saved in the copy's `condition`, on the phone and on the server:
+
+| Code | Name | Short |
+|---|---|---|
+| `mint` | Mint | MT |
+| `near-mint` | Near Mint | NM |
+| `excellent` | Excellent | EX |
+| `good` | Good | GD |
+| `light-played` | Light Played | LP |
+| `played` | Played | PL |
+| `poor` | Poor | PO |
+
+- **The codes never change**: they are in the server's database and read by later versions. Empty means not set, and the app never sets one by itself.
+- **A code the app doesn't know is kept** and shown by its words ("psa-10" as "Psa 10"), and only another choice by the user replaces it. So a later version can
+  add codes, for graded cards for example, while an older one is still in use. The server takes 40 characters.
+- **One entry has all copies of a version, whatever their condition**, so everything that counts copies is untouched by it. With one copy the condition is
+  set on the card's screen; with several, one row there opens a list with a line for each copy, oldest first, and one for all of them.
+- Another copy begins as not set. When there is to be one less and the copies differ, the app asks which one, since only the user knows which card is gone.
+  When they are alike it is the newest, without a question.
+- A change of condition says nothing about the version, and the other way round, so when two devices change one each, both are kept.
+- **The price doesn't follow the condition** (that is #26). So the condition is never shown next to a price, and the help says so.
+- The help is the last line of the menu with the steps, where somebody who can't choose is already looking.
+
+**What was found**, on 29 December 2026:
+
+- [Cardmarket](https://help.cardmarket.com/en/CardCondition) has these seven. In the USA, TCGplayer has five: Near Mint, Lightly Played, Moderately Played, Heavily
+  Played and Damaged. CardTrader and eBay have their own.
+- Nobody has an official translation between them, and those who made one
+  ([1](https://tcgshopkeeper.com/cardmarket-card-conditions/), [2](https://help.cardnexus.com/articles/6146447), [3](https://rarecards.nl/en/pages/kaartconditie)) agree
+  only on the best steps: Near Mint is the same, Excellent about Lightly Played, and Good about Moderately Played. **"LP" is not the same in the two**: Cardmarket's Light
+  Played is two steps below Excellent.
+- Danish shops use Cardmarket's scale with its English names, and the word "stand": [Luckbox](https://www.luckboxcardshop.dk/pages/condition-guide),
+  [AndCards](https://www.andcards.dk/vare/espeon-ex-155-prismatic-evolutions-nm/), [Pokémonportalen](https://pokemonportalen.dk/pages/guide-til-kortstand),
+  [Pocketmonster](https://pocketmonster.dk/blog/saadan-vurderer-du-dit-pokemon-kort/). So the names aren't translated.
+- **There are no free prices for each step.** TCGdex and Cardmarket's own price file have a lowest offer, a trend and averages, none of them by condition. Which
+  conditions they cover isn't said anywhere we could read, except that Cardmarket's [old API](https://apiv2.cardmarket.com/ws/documentation/API_2.0:PriceGuide) had a lowest
+  price for Excellent or better beside the ordinary one.
+- Cardmarket's help page was read, but not its table with the description of each step. The help in the app is in our own words, after the sites above that explain it.
 
 ## Recognising a card
 
@@ -277,7 +319,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
   `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
-  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `VersionName` and `PriceText`.
+  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `VersionName`, `CardCondition` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
   out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
 - **The sign-in window is in a framework that isn't linked** (`SignInWindowLoader`): linking `AuthenticationServices` made every start 0.1 seconds
@@ -378,7 +420,7 @@ GitHub starts the app.
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder.
 - DEBUG: `-screen scan|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
-  `portfolio-empty|database-error|address|providers|no-user|account|sign-in-again|first-sync|no-answer`. The last six need `-preview`. Without `-preview` it uses the real data.
+  `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|account|sign-in-again|first-sync|no-answer`. The last six need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
