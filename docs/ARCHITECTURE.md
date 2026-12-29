@@ -363,7 +363,8 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
   install with `xcrun devicectl device install app --device <id> .build/dd-phone/Build/Products/Release-iphoneos/Kortopia.app`. That keeps the portfolio.
   Uninstalling the app deletes what hasn't been sent to the server, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
 - `scripts/try_server.py` runs a server to try the app against, with invented cards, a pretend provider and https, and can lose answers, end sessions,
-  go away and so on. Its help says how. It needs the server as a jar or an image. Never use the owner's own server, or write its address anywhere.
+  go away and so on. Its help says how. It needs the server as a jar or an image, and Docker for the
+  server's database, a PostgreSQL of its own that is removed afterwards. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
