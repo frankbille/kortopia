@@ -39,6 +39,7 @@ struct FoundPanel: View {
                         .background(.black.opacity(0.65), in: .circle)
                         .overlay(Circle().strokeBorder(.white.opacity(0.35)))
                         .padding(4)
+                        .accessibilityHidden(true)
                 }
                 .contentShape(.rect)
         }
