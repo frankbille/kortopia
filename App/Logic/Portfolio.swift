@@ -90,8 +90,10 @@ final class Portfolio {
     func setQuantity(_ quantity: Int, of entry: PortfolioEntry) -> Bool {
         let more = max(quantity, 0) - entry.quantity
         if more == 0 { return true }
+        // One less is the newest there is now: with two quick taps the second one is still about the first one's quantity.
+        let copies = quantity > 0 ? self.entry(entry.id)?.copies ?? [] : entry.copies
         return save(entry.card.id) { database in
-            if more > 0 { try database.add(entry.card, version: entry.version, count: more) } else { try database.remove(entry.copies.prefix(-more).map(\.id)) }
+            if more > 0 { try database.add(entry.card, version: entry.version, count: more) } else { try database.remove(copies.prefix(-more).map(\.id)) }
         } != nil
     }
 
@@ -114,16 +116,20 @@ final class Portfolio {
             saveFailed = true
             return nil
         }
-        do {
-            let result = try change(database)
-            changes += 1
-            show(try (entries.filter { $0.card.id != cardID } + database.entries(of: [cardID])).sorted(by: PortfolioEntry.isNewer))
-            changed()
-            return result
-        } catch {
+        let result: T
+        do { result = try change(database) } catch {
             saveFailed = true
             return nil
         }
+        // From here on it is saved, whatever happens: saying otherwise would make the user do it once more.
+        changes += 1
+        if let now = try? database.entries(of: [cardID]) {
+            show((entries.filter { $0.card.id != cardID } + now).sorted(by: PortfolioEntry.isNewer))
+        } else {
+            Task { await reload() }
+        }
+        changed()
+        return result
     }
 
     /// After a sync. Read in the background, because it can be thousands of cards.
@@ -143,6 +149,8 @@ final class Portfolio {
 
     private func show(_ new: [PortfolioEntry]) {
         entries = new
+        // An entry that is there again stands for itself.
+        if !moved.isEmpty { for entry in new { moved[entry.id] = nil } }
         guard !additions.isEmpty else { return }
         // Those that are gone are forgotten, wherever they were removed, and the others have the version they have now.
         let added = Set(additions.map(\.copy))

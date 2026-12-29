@@ -46,8 +46,8 @@ import os
         #expect(phone.store.current() == nil)
         #expect(!exists(phone, "account.json") && !exists(phone, "users/\(account.id)"))
         #expect(FileManager.default.fileExists(atPath: catalog.path))
-        try await until { phone.keys.read(account.id) == nil }
-        #expect(server.change { $0.keys["k1"] } == nil)
+        #expect(phone.keys.read(account.id) == nil)
+        try await until { server.change { $0.keys["k1"] } == nil }
         await #expect(throws: ServerError.signedOut) { try await phone.connection.data("GET", "/changes/prices") }
     }
 

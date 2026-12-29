@@ -113,6 +113,22 @@ private func defaults() -> (UserDefaults, () -> Void) {
 
 @Suite(.timeLimit(.minutes(1)))
 struct SyncModelTests {
+    /// What is said before the cards are removed from the phone.
+    @Test func whatSigningOutWouldLose() async throws {
+        let rig = try Rig()
+        #expect(rig.model.loss == .unknown) // the server hasn't been asked
+        await rig.sync()
+        #expect(rig.model.loss == .nothing)
+        rig.portfolio.add(card(), version: "normal")
+        #expect(rig.model.loss == .cards(1))
+        for error in [ServerError.noAnswer, .signedOut] {
+            let rig = try Rig()
+            await rig.sync()
+            await rig.sync(.everything, error)
+            #expect(rig.model.loss == .unknown)
+        }
+    }
+
     @Test func openedAsksForEverything() async throws {
         let rig = try Rig()
         #expect(!rig.model.running && rig.model.updated == nil)

@@ -1,11 +1,9 @@
-import AuthenticationServices
 import KortopiaKit
 import SwiftUI
 
 /// The first thing the app shows: which server, and then signing in to it. Also shown when a session has ended.
 struct SignInView: View {
     let model: SignInModel
-    @Environment(\.webAuthenticationSession) private var window
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -101,19 +99,7 @@ struct SignInView: View {
     }
 
     private func signIn(with provider: SignInProvider) {
-        Task {
-            await model.signIn(with: provider) { url in
-                do {
-                    // Private: the window remembers nobody, so that on a shared iPad the next one isn't signed in as the one before.
-                    return try await window.authenticate(using: url, callback: .customScheme(SignIn.callbackScheme),
-                                                         preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
-                } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-                    throw SignInError.cancelled
-                } catch {
-                    throw SignInError.failed
-                }
-            }
-        }
+        Task { await model.signIn(with: provider, window: SignInWindowLoader.open) }
     }
 
     private func text(_ trouble: SignInModel.Trouble) -> String {
@@ -128,6 +114,8 @@ struct SignInView: View {
         case .signIn(.tooManyAttempts): String(localized: "Too many tries. Wait a little and try again.")
         case .signIn(.failed), .signIn(.cancelled): String(localized: "You weren't signed in. Try again.")
         case .anotherUser: String(localized: "That is another user. Sign in as \(model.again?.user.username ?? ""), or sign out first.")
+        case .newUserSameName:
+            String(localized: "The server has a new user called \(model.again?.user.username ?? ""). If the server was set up again, your cards are only on this device, and signing out removes them.")
         case .notSaved: String(localized: "The sign-in couldn't be saved. Try again.")
         }
     }

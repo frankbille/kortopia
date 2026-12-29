@@ -16,6 +16,8 @@ final class SignInModel: Hashable {
         case signIn(SignInError)
         /// Somebody else signed in than the one whose cards are on the phone.
         case anotherUser
+        /// The same name, but another user to the server: it was set up again, or forgot the user.
+        case newUserSameName
         case notSaved
     }
 
@@ -70,10 +72,14 @@ final class SignInModel: Hashable {
         await work {
             let attempt = SignIn(to: server, with: provider, transport: transport)
             let session = try await attempt.finish(try await window(attempt.url), device: device)
-            try await finish(session, server)
+            do { try await finish(session, server) } catch PortfolioError.anotherUser where session.user.username == again?.user.username {
+                throw ForgottenUser()
+            }
             finished = true
         }
     }
+
+    private struct ForgottenUser: Error {}
 
     private func work(_ body: () async throws -> Void) async {
         busy = true
@@ -84,6 +90,8 @@ final class SignInModel: Hashable {
         } catch is CancellationError {
         } catch let error as SignInError {
             trouble = .signIn(error)
+        } catch is ForgottenUser {
+            trouble = .newUserSameName
         } catch PortfolioError.anotherUser {
             trouble = .anotherUser
         } catch {

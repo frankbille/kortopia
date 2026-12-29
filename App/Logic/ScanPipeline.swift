@@ -37,6 +37,8 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     // Only touched on `queue`.
     private var deliver: (@MainActor @Sendable (ScanUpdate) -> Void)?
     private var recognizer: CardRecognizer?
+    /// Why there is no recogniser.
+    private var failure: String?
     private var tracker = ScanTracker()
     private var lastSeen: CIImage?
     private var errors = 0
@@ -57,21 +59,28 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         set { settings.withLock { $0.area = newValue } }
     }
 
-    /// - Parameters:
-    ///   - deliver: gets the updates, on the main actor.
-    ///   - done: called when the cards are loaded and frames are no longer dropped, or can't be loaded.
-    func load(cardData: URL, deliver: @escaping @MainActor @Sendable (ScanUpdate) -> Void,
-              done: @escaping @Sendable () -> Void = {}) {
+    /// The slow part, begun before there is anybody to deliver to.
+    func load(cardData: URL) {
         queue.async { [self] in
-            self.deliver = deliver
             do {
                 let index = try CardIndex(directory: cardData)
                 let recognizer = CardRecognizer(index: index)
                 recognizer.warmUp()
                 self.recognizer = recognizer
             } catch {
-                send(ScanUpdate(failure: error.localizedDescription))
+                failure = error.localizedDescription
             }
+        }
+    }
+
+    /// After `load`.
+    /// - Parameters:
+    ///   - deliver: gets the updates, on the main actor.
+    ///   - done: called when the cards are loaded and frames are no longer dropped, or can't be loaded.
+    func begin(deliver: @escaping @MainActor @Sendable (ScanUpdate) -> Void, done: @escaping @Sendable () -> Void = {}) {
+        queue.async { [self] in
+            self.deliver = deliver
+            if let failure { send(ScanUpdate(failure: failure)) }
             done()
         }
     }
@@ -80,7 +89,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     func process(_ frame: CIImage, guide: CGRect? = nil) {
         dispatchPrecondition(condition: .onQueue(queue))
         let (active, area) = settings.withLock { $0 }
-        guard active, !asking, let recognizer, let index = recognizer.index,
+        guard active, !asking, deliver != nil, let recognizer, let index = recognizer.index,
               let guide = guide ?? area?.guide(in: frame.extent.size) else { return }
         let result: FrameResult
         do {

@@ -122,7 +122,11 @@ public final class PortfolioDatabase: Sendable {
     /// Cards with something that hasn't reached the server.
     public func unsent() throws -> Int {
         try db.read { db in
-            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM (SELECT copy FROM change UNION SELECT id FROM copy WHERE NOT onServer)")!
+            // While everything is fetched once more, the server may have lost what hasn't come yet.
+            let position = try FeedPosition.read(db, Self.feed), again = position.fetchingAll && position.complete
+            return try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM (SELECT copy FROM change UNION SELECT id FROM copy WHERE NOT onServer OR (? AND round <> ?))
+                """, arguments: [again, position.round])!
         }
     }
 
@@ -286,11 +290,14 @@ public final class PortfolioDatabase: Sendable {
             let changed = db.totalChangesCount - before > queueOnly
 
             try FeedPosition.advance(db, Self.feed, cursor: answer.cursor, more: answer.more) { round in
-                // The server doesn't have these. Each is added as it is now, with the id it had.
+                // The server doesn't have these. Each is added as it is now, with the id it had. What was changed about it is sent after that all
+                // the same: another device can have added the copy first, and then the "add" does nothing.
                 for copy in try Self.copies(db, where: "WHERE round <> ? OR NOT onServer", [round]) {
+                    let waiting = try Self.changes(db, where: "WHERE copy = ? AND type = 'change' ORDER BY place", [copy.id])
                     try db.execute(sql: "DELETE FROM change WHERE copy = ?", arguments: [copy.id])
                     try Self.queue(db, PortfolioChange(id: Self.newID(), type: .add, copy: copy.id, card: copy.card, version: copy.version,
                                                        condition: copy.condition.isEmpty ? nil : copy.condition, at: copy.addedAt))
+                    for change in waiting { try Self.queue(db, change) }
                 }
                 try db.execute(sql: "UPDATE copy SET onServer = 0, round = ? WHERE round <> ?", arguments: [round, round])
                 // The server does nothing for a change it has seen, although the answer to it may never have reached us. What came just now

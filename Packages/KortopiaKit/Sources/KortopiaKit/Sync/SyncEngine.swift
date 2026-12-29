@@ -135,6 +135,11 @@ public actor SyncEngine {
                 restarted = true
                 try await feed.startOver()
             }
+            // Something was changed here meanwhile: it isn't kept back by 25,000 cards.
+            if wanted == .portfolio, let portfolio {
+                wanted = nil
+                try await exchange(portfolio)
+            }
         }
     }
 

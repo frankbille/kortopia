@@ -8,7 +8,7 @@ sim=$1 out=.build/ui/$2 id=dk.frankbille.kortopia failed="" small=$(mktemp); shi
 language="(en)" region=en_US
 [ -z "${DANISH:-}" ] || language="(da)" region=da_DK
 # There is no server to fetch card pictures from. They come from the shared folder if it is there, else the cards show name and number.
-shared="$HOME/Library/Application Support/Kortopia"
+shared="$HOME/Library/Application Support/Kortopia/images"
 trap 'rm -f "$small"' EXIT
 rm -rf "$out"; mkdir -p "$out"
 xcrun simctl bootstatus "$sim" -b >/dev/null

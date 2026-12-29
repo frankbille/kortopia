@@ -361,16 +361,6 @@
         }
       }
     },
-    "Changes that haven't been sent to the server are lost if you sign out now." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ændringer, der ikke er sendt til serveren, går tabt, hvis du logger ud nu."
-          }
-        }
-      }
-    },
     "Changes to %lld cards haven't been sent to the server. They are lost if you sign out now." : {
       "localizations" : {
         "da" : {
@@ -1091,6 +1081,16 @@
         }
       }
     },
+    "The server has a new user called %@. If the server was set up again, your cards are only on this device, and signing out removes them." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren har en ny bruger, der hedder %@. Hvis serveren er sat op forfra, findes dine kort kun på denne enhed, og de fjernes, hvis du logger ud."
+          }
+        }
+      }
+    },
     "The server has no way to sign in yet. It has to be set up first." : {
       "localizations" : {
         "da" : {
@@ -1347,6 +1347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du blev ikke logget ind. Prøv igen."
+          }
+        }
+      }
+    },
+    "Your cards are removed from this device, and the server can't be asked right now whether it has them all." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kort fjernes fra denne enhed, og serveren kan ikke spørges lige nu, om den har dem alle."
           }
         }
       }

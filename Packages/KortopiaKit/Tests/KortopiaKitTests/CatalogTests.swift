@@ -67,12 +67,28 @@ import os
         #expect(priced.count == 7 && names.count == 7 && catalog.isComplete(.prices))
     }
 
-    /// `changed` is only called when a feed ends well, so what was saved before the cut isn't announced.
     @Test func whatCameBeforeACutIsAnnounced() async throws {
         deliverSeven()
         server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .noAnswer] }
         try? await engine.sync(.everything)
         #expect(changed == [.prices])
+    }
+
+    @Test func aChangeMadeWhileManyCardsComeIsSentInBetween() async throws {
+        deliverSeven()
+        let phone = phone
+        server.change {
+            $0.pageSize = 3
+            $0.trouble = [.slow(.zero), .meanwhile {
+                try phone.portfolio.add(card(), version: "normal")
+                Task { try? await phone.engine.sync(.portfolio) }
+                try await Task.sleep(for: .milliseconds(200)) // until the engine has heard of it
+            }]
+        }
+        try await phone.engine.sync(.everything)
+        #expect(server.paths == ["/portfolio/sync", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
+                                 "/changes/cards", "/changes/cards", "/changes/cards"])
+        #expect(server.copies("mira").count == 1)
     }
 
     @Test func startingOverKeepsWhatWasThereUntilAllHasCome() async throws {

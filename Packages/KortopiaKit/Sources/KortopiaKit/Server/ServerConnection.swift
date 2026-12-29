@@ -69,9 +69,11 @@ public final class ServerConnection: Sendable {
         }
     }
 
-    /// Ends the session on the server too. If there is no connection it ends by itself in time.
-    func end() async { _ = try? await data("POST", "/auth/sign-out") }
-
-    /// From now on nothing can be sent as this user.
-    func forget() { state.withLock { $0 = (nil, true) } }
+    /// From now on nothing can be sent as this user. Gives the key, to end the session with.
+    @discardableResult
+    func forget() -> String? {
+        let key = current()?.key
+        state.withLock { $0 = (nil, true) }
+        return key
+    }
 }

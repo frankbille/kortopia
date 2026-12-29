@@ -86,7 +86,7 @@ struct CardDetailView: View {
                 .tint(.primary)
                 .accessibilityHint(Text("Shows the set"))
                 LabeledContent("Number", value: entry.card.number)
-                Stepper(value: quantity(entry), in: 1...999) {
+                Stepper(value: quantity(entry), in: 1...max(999, entry.quantity)) {
                     LabeledContent("Quantity", value: entry.quantity.formatted())
                 }
                 let choices = unique(entry.card.versions + [entry.version]).filter { !$0.isEmpty || entry.version.isEmpty }

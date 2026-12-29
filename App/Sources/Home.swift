@@ -22,6 +22,7 @@ final class Home {
     @ObservationIgnored private var closed = false
 
     init(account: Account, accounts: AccountStore) {
+        let start = ScannerStart(log: ScanLog(directory: URL.documentsDirectory.appending(path: "scans")))
         let connection = accounts.connection(for: account)
         let folder = accounts.catalogFolder(of: account.server)
         // Without room on the phone all of it still works, and is fetched again next time.
@@ -42,7 +43,7 @@ final class Home {
         (self.portfolio, self.cardList, self.images) = (portfolio, cardList, images)
         sync = SyncModel(portfolio: portfolio, defaults: .standard) { try await engine.sync($0) }
         sync.reachable = { images.retry() }
-        scanner = Scanner(portfolio: portfolio, log: ScanLog(directory: URL.documentsDirectory.appending(path: "scans")))
+        scanner = Scanner(portfolio: portfolio, start: start)
         scanner.begin { [weak self] in self?.scannerIsReady() }
     }
 
@@ -51,7 +52,7 @@ final class Home {
         (self.account, self.portfolio, self.catalog, self.images, self.sync) = (account, portfolio, catalog, images, sync)
         (accounts, connection, engine) = (nil, nil, nil)
         cardList = CardList(catalog: catalog)
-        scanner = Scanner(portfolio: portfolio, log: nil)
+        scanner = Scanner(portfolio: portfolio, start: ScannerStart())
         scanner.begin { [weak self] in self?.scannerIsReady() }
     }
 

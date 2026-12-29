@@ -18,6 +18,8 @@ final class SyncModel {
     private(set) var running = false
     /// Why the latest try didn't succeed.
     private(set) var trouble: Trouble?
+    /// The latest try succeeded, so the server has what isn't waiting here.
+    private var agreed = false
     /// When everything was last up to date.
     private(set) var updated: Date?
 
@@ -55,6 +57,19 @@ final class SyncModel {
 
     /// The portfolio has never come, so that the screens can say so rather than look empty.
     var isFirst: Bool { !portfolio.complete && portfolio.available }
+
+    /// What signing out, which removes the cards from the phone, would lose.
+    enum Loss: Equatable {
+        case nothing
+        case cards(Int)
+        /// The server hasn't answered, so it can't be said that it has the cards.
+        case unknown
+    }
+
+    var loss: Loss {
+        guard let unsent = portfolio.unsent else { return .unknown }
+        return unsent > 0 ? .cards(unsent) : agreed && !signedOut ? .nothing : .unknown
+    }
 
     // MARK: What happens to the app
 
@@ -136,6 +151,7 @@ final class SyncModel {
         guard !stopped else { return }
         switch result {
         case .success:
+            agreed = true
             failures = 0
             signedOut = false
             if trouble != nil {
@@ -149,9 +165,11 @@ final class SyncModel {
             }
         case .failure(is CancellationError): break
         case .failure(ServerError.signedOut):
+            agreed = false
             trouble = nil
             signedOut = true
         case .failure(let error):
+            agreed = false
             trouble = error as? ServerError == .noAnswer ? .noAnswer : .failed
             // Also without a sign that the connection is back: it may be the server that was away.
             if open { start(scope, after: Self.retries[min(failures, Self.retries.count - 1)]) }

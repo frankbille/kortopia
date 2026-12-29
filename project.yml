@@ -25,7 +25,11 @@ targets:
       - App/Logic
       - App/Resources
       - {path: CardData, type: folder, buildPhase: resources}
-    dependencies: [{package: CardScanner}, {package: KortopiaKit}]
+    dependencies:
+      - package: CardScanner
+      - package: KortopiaKit
+      # Not linked: loaded when somebody signs in.
+      - {target: SignInWindow, embed: true, link: false}
     info:
       path: App/Info.plist
       properties:
@@ -45,6 +49,18 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  SignInWindow:
+    type: framework
+    platform: iOS
+    sources:
+      - App/SignInWindow
+      - App/Sources/Account/SignInWindowOpener.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.frankbille.kortopia.SignInWindow
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Kortopia:
     build: {targets: {Kortopia: all}}

@@ -47,10 +47,10 @@ enum DebugScreens {
             }
         }
         let folder = DebugLaunch.pictures
-        let pictures = CardImageStore(folder: URL.temporaryDirectory.appending(path: "pictures-\(ProcessInfo.processInfo.processIdentifier)")) { id, size, _ in
+        let pictures = CardImageStore(folder: URL.temporaryDirectory.appending(path: "pictures-\(ProcessInfo.processInfo.processIdentifier)")) { id, _, _ in
             guard let folder else { throw ServerError.noAnswer }
             let name = id.drop { $0 != "/" }.dropFirst()
-            return try Data(contentsOf: URL(filePath: folder).appending(path: size == .small ? "thumbs/\(name).webp" : "images/\(name).high.webp"))
+            return try Data(contentsOf: URL(filePath: folder).appending(path: "\(name).high.webp"))
         }
         let sync = SyncModel(portfolio: portfolio) { _ in
             switch screen {

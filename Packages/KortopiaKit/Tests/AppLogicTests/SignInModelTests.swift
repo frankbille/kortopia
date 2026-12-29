@@ -162,6 +162,18 @@ struct SignInModelTests {
         #expect(signIn.trouble == .anotherUser && !signIn.finished)
     }
 
+    /// The server was set up again: the name is the same, the user isn't, and only the phone has the cards.
+    @Test func aNewUserOfTheSameName() async {
+        let kid = Account(id: "a", server: home, user: ServerUser(id: "an older id", username: "kid"))
+        for (again, trouble) in [(kid, SignInModel.Trouble.newUserSameName),
+                                 (Account(id: "a", server: home, user: ServerUser(id: "1", username: "theo")), .anotherUser)] {
+            let signIn = model(PretendServer(), again: again, failing: PortfolioError.anotherUser)
+            await signIn.connect()
+            await signIn.signIn(with: authentik) { approve($0) }
+            #expect(signIn.trouble == trouble && !signIn.finished)
+        }
+    }
+
     @Test func couldNotBeSaved() async {
         let signIn = await signingIn(failing: CocoaError(.fileWriteOutOfSpace))
         #expect(signIn.trouble == .notSaved && !signIn.finished)

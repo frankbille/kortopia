@@ -62,7 +62,9 @@ public final class AccountStore: Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard current() == nil else { throw CocoaError(.fileWriteFileExists) }
-        let account = Account(id: UUID().uuidString.lowercased(), server: server, user: session.user)
+        // The file is there but can't be read: what this user has here may hold something that was never sent.
+        let left = FileManager.default.fileExists(atPath: file.path) ? folder(ownedBy: session.user) : nil
+        let account = Account(id: left ?? UUID().uuidString.lowercased(), server: server, user: session.user)
         try portfolio(of: account).close()
         try keys.save(SavedKey(key: session.key, since: Date()), for: account.id)
         try write(account)
@@ -77,10 +79,33 @@ public final class AccountStore: Sendable {
             await end(session, on: account.server)
             throw PortfolioError.anotherUser
         }
-        try connection.use(SavedKey(key: session.key, since: Date()))
         account.user = session.user // they may have another name now
-        try write(account)
+        do {
+            try goOn(session, account, connection)
+        } catch {
+            await end(session, on: account.server)
+            throw error
+        }
         return account
+    }
+
+    private func goOn(_ session: ServerSession, _ account: Account, _ connection: ServerConnection) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        // They may have signed out while this was on its way.
+        guard current()?.id == account.id else { throw ServerError.signedOut }
+        try connection.use(SavedKey(key: session.key, since: Date()))
+        try write(account)
+    }
+
+    /// The name of the folder with this user's portfolio.
+    private func folder(ownedBy user: ServerUser) -> String? {
+        ((try? FileManager.default.contentsOfDirectory(atPath: users.path)) ?? []).first { name in
+            let url = users.appending(path: "\(name)/portfolio.sqlite")
+            guard FileManager.default.fileExists(atPath: url.path), let database = try? PortfolioDatabase(url: url, owner: user.id) else { return false }
+            database.close()
+            return true
+        }
     }
 
     /// Ends a session that isn't going to be used.
@@ -95,12 +120,10 @@ public final class AccountStore: Sendable {
         defer { lock.unlock() }
         try FileManager.default.removeItem(at: file)
         let account = connection.account
-        // The session is ended with the key that is forgotten here.
-        Task { [self] in
-            await connection.end()
-            connection.forget()
-            keys.delete(account.id)
-        }
+        let key = connection.forget()
+        keys.delete(account.id)
+        // On the server too. If it doesn't answer, the session ends by itself in time.
+        if let key { Task { [self] in await end(ServerSession(key: key, user: account.user), on: account.server) } }
         try? FileManager.default.removeItem(at: users.appending(path: account.id))
     }
 

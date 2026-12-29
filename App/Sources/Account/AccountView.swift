@@ -60,13 +60,15 @@ struct AccountView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                switch unsent {
-                case 0: Text("Your cards are removed from this device. They are still on the server.")
-                case let unsent?: Text("Changes to \(unsent) cards haven't been sent to the server. They are lost if you sign out now.")
-                case nil: Text("Changes that haven't been sent to the server are lost if you sign out now.")
+                switch sync.loss {
+                case .nothing: Text("Your cards are removed from this device. They are still on the server.")
+                case .cards(let count): Text("Changes to \(count) cards haven't been sent to the server. They are lost if you sign out now.")
+                case .unknown: Text("Your cards are removed from this device, and the server can't be asked right now whether it has them all.")
                 }
             }
         }
+        // Whether everything is on the server, before somebody signs out.
+        .task { if again == nil { await sync.sync() } }
         .onChange(of: again?.finished) { if again?.finished == true { dismiss() } }
         // Not in the middle of signing in, which can take the user to another app for a code.
         .onChange(of: returns) { if again == nil { dismiss() } }
