@@ -49,8 +49,11 @@ final class PretendServer: Sendable {
         var trouble: [Trouble] = []
         var refusedVersions: Set<String> = []
         var newKeys = 0
+        /// A removed copy's "add" came a second time, and the answer can't say that the copy is removed: see `PortfolioSyncTests`.
+        var removalUnsaid = false
+        var busy = 0, mostAtOnce = 0
     }
-    enum Trouble { case noAnswer, loseAnswer, cutOff, status(Int, String?), slow(Duration), meanwhile(@Sendable () async throws -> Void) }
+    enum Trouble { case noAnswer, loseAnswer, cutOff, status(Int, String?), answer(Int, String), slow(Duration), meanwhile(@Sendable () async throws -> Void) }
 
     let state = OSAllocatedUnfairLock(uncheckedState: State())
     let address = ServerAddress("cards.example.org")!
@@ -89,10 +92,15 @@ final class PretendServer: Sendable {
             let path = String(request.url!.path(percentEncoded: true).dropFirst("/api/v1".count))
             let key = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "")
             let trouble: Trouble? = self.change { state in
+                state.busy += 1
+                state.mostAtOnce = max(state.mostAtOnce, state.busy)
                 state.requests.append((request.httpMethod!, path, key.flatMap { state.keys[$0] }, request.httpBody))
                 return state.trouble.isEmpty ? nil : state.trouble.removeFirst()
             }
+            defer { self.change { $0.busy -= 1 } }
             switch trouble {
+            case .answer(let status, let body):
+                return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
             case .noAnswer: throw URLError(.notConnectedToInternet)
             case .status(let status, let code): return self.problem(request, status, code)
             case .slow(let time): try await Task.sleep(for: time)
@@ -180,7 +188,12 @@ final class PretendServer: Sendable {
             let before = mine.copies, rev = mine.rev + 1
             for change in body["changes"] as! [[String: Any]] {
                 let id = change["id"] as! String, copy = change["copy"] as! String, type = change["type"] as! String
-                if mine.seen.contains(id) { continue }
+                if mine.seen.contains(id) {
+                    if type == "add", let there = mine.copies[copy], there.removed, after.map({ (there.rev, copy) <= ($0.rev, $0.id) }) ?? true {
+                        state.removalUnsaid = true
+                    }
+                    continue
+                }
                 func refuse(_ code: String) { refused.append(["id": id, "code": code, "detail": ""]) }
                 if let version = change["version"] as? String, state.refusedVersions.contains(version) { refuse("invalid"); continue }
                 if type == "add" {
