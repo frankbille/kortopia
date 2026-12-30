@@ -214,6 +214,27 @@ makes the `PriceText` that everything shows prices with.
 - **All currencies that have a rate can be chosen**, about 30: kroner, euro and dollars first, which are always there, and the rest by name.
 - Amounts are written as the phone's language and region do it ("74,60 kr." with Denmark as the region, "DKK 74.60" on an American phone). Not with the shortest sign: "kr" is also Swedish and Norwegian.
 
+## Trade mode
+
+Two people with their cards between them compare what each side is worth (`Trade`, `App/Sources/Trade`). It is a mode of the scan screen: the same camera and
+recogniser, but a scanned card goes into the comparison instead of becoming a result. The app always opens on the normal scanner, also in the middle of a trade.
+
+- **One item is one physical card** (`TradeCard`), as in the portfolio. Nothing here ever changes the portfolio.
+- **The side is guessed once**, when the card is scanned: ours if we own more copies of it, in any version, than there are on our side already. A guess never moves a card that is there.
+- **Our card means a certain copy**, so that it is worth the same as in the portfolio: of the copies that no other card means, the version we have most of, then the condition we have most of, and else the newest. It has
+  the version and condition that its copy has now, and keeps them if the copy goes. A version or condition that the user chooses finds another copy, or none. When a card is moved, what was chosen stays, and what was guessed is guessed anew.
+- **The same card or another copy**: the recogniser reports a card again when it has been gone for 5 frames, about 0.4 seconds, which a hand or a reflection can do to a card that is held still. In trade mode it counts
+  only after 0.8 seconds without a card (`Trade.away`). So two copies need a moment between them, and never lie on top of each other.
+- **Both sides have the same prices and rate.** Sums are in whole cents of euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
+  A card that is read in the middle of a sync, and has prices of a newer day, takes the others along (`PriceBook.load(_:with:)`).
+- **Nothing moves under a finger.** Amounts have fixed places, new prices and rates change only the text, and for half a second after the cards have changed places, taps on them do nothing (`ScanModel.pause`).
+- **Never say whether a trade is fair**, not with a colour either. Without words, the seesaw shows which side is worth more, and the weight on it by how much. Our side is always left and in the app's colour, theirs right and violet.
+- **Kept on this phone only**, in the table `tradeCard` of the user's own database: it goes when they sign out, nothing of it is sent, and a trade that is done can change it and the portfolio in one transaction. If it
+  can't be saved, the comparison goes on in memory.
+- **Where things are** is `TradeLayout`, from the size of the window and not the kind of device: our side, the camera and theirs beside each other from 960 points, the camera above the sides from 640, and else as on an iPhone, with the
+  same panel and guide as the normal scanner and one list at a time in front of the camera (`Trade.list`). Nothing is scanned behind that list, although it is within the scan screen: `Scanner.reading` says so.
+- The camera picture is a view of its own size there, and the same view in both modes, so that turning the mode on doesn't restart it. In the narrower picture on an iPad the card fills more of the frame than in the normal scanner.
+
 ## Recognising a card
 
 The approach was settled in a prototype and works; build on it rather than researching it again. It uses only Apple's Vision framework.
@@ -392,7 +413,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
-  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
+  (prices in memory, shared by the screens), `Trade`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
   out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
 - **The sign-in window is in a framework that isn't linked** (`SignInWindowLoader`): linking `AuthenticationServices` made every start 0.1 seconds
@@ -432,7 +453,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   starts again as soon as what is in front begins to close, while scanning waits until it is gone.
   - No view says that it covers the scanner: `CoverWatcher` asks UIKit what is presented. A new view needs nothing, unless it is drawn
     within the scan screen itself.
-  - After 5 minutes away `RootView` closes everything in front of the scanner, also what a new view presents. Views that look at `returns` do it
+  - After 5 minutes away `RootView` closes everything in front of the scanner, also what a new view presents, and turns trade mode off. Views that look at `returns` do it
     themselves, with their own state. The one thing that stays open is signing in again (`Home.again`), and nothing is scanned behind it.
   - The torch is only lit while the camera runs. It comes back with the camera after a look at something, but not after leaving the tab or the app.
 - The scan screen is always dark, and so is the app around it while it shows (`preferredColorScheme` in `RootView`).
@@ -502,11 +523,13 @@ GitHub starts the app.
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder.
-- DEBUG: `-screen scan|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+- DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
   `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
 - DEBUG: `-rates none` is the sample data before any exchange rates have come. The ones it has otherwise are invented.
+- DEBUG: `-screen trade` is trade mode with `-trade <n>` cards on each side, 4 without it and 0 for none. `trade-list` is the list on an iPhone, `trade-card` a card on our side opened. Without `-preview`
+  it is the user's own comparison, and `-card <id,id>` scans those cards.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.

@@ -100,13 +100,19 @@ final class ScanModel {
     @ObservationIgnored private var changed: [UUID: Date] = [:]
     @ObservationIgnored private let now: () -> Date
     let portfolio: Portfolio
+    /// While it is on, scanned cards go there instead of becoming a result.
+    let trade: Trade
+    @ObservationIgnored private let restart: () -> Void
     @ObservationIgnored private let log: ScanLog?
     @ObservationIgnored private let answered: (Card?) -> Void
 
     /// - Parameter answered: tells the recogniser which of the offered cards it was, nil if the user left without saying.
     ///   Either way it goes on scanning.
-    init(portfolio: Portfolio, log: ScanLog? = nil, answered: @escaping (Card?) -> Void = { _ in },
-         now: @escaping () -> Date = Date.init) {
+    /// - Parameter restart: tells the recogniser to report the card in view again.
+    init(portfolio: Portfolio, trade: Trade? = nil, log: ScanLog? = nil, answered: @escaping (Card?) -> Void = { _ in },
+         restart: @escaping () -> Void = {}, now: @escaping () -> Date = Date.init) {
+        self.trade = trade ?? Trade(portfolio: portfolio, now: now)
+        self.restart = restart
         self.now = now
         self.portfolio = portfolio
         self.log = log
@@ -133,7 +139,8 @@ final class ScanModel {
 
     /// Nil: nothing is offered. Another one for each scan.
     var offer: Offer? {
-        switch phase {
+        if trade.isOn, let opened = trade.opened { return .card(opened) }
+        return switch phase {
         case .found: current.map { .card($0.scan) }
         case .choose: .choices
         default: nil
@@ -143,6 +150,14 @@ final class ScanModel {
     /// False if something was found that can't be shown now. It has to be reported again later.
     @discardableResult
     func receive(_ update: ScanUpdate) -> Bool {
+        trade.look(present: update.present)
+        // Nothing is added behind a card or a list that is being looked at.
+        if trade.isOn, trade.covered {
+            switch update.event {
+            case .accept, .choose: return false
+            case .none, .abandoned: return true
+            }
+        }
         // Nothing the camera sees changes the choices: the user leaves them.
         if case .choose = phase { return true }
         // Nor the result while it is looked at closely. Scanning has stopped by then, but the last frame can come in just after the tap.
@@ -161,9 +176,20 @@ final class ScanModel {
         switch update.event {
         case .accept(let found, let how):
             let card = portfolio.named(found)
-            show(scan(for: card), numberOnly: how == .numberOnly, stamp: update.stamp)
-            foundCount += 1
+            if trade.isOn {
+                trade.scanned(card, numberOnly: how == .numberOnly)
+                // It may still be in view, and is nothing to look at.
+                becomeReady()
+            } else {
+                show(scan(for: card), numberOnly: how == .numberOnly, stamp: update.stamp)
+                foundCount += 1
+            }
         case .choose(let cards):
+            // One of them never was away: it is that one still.
+            if trade.isOn, let same = cards.first(where: { $0.id == trade.inView }) {
+                answered(same)
+                return true
+            }
             others = 0
             discarded = false
             chooseStamp = update.stamp
@@ -245,6 +271,16 @@ final class ScanModel {
     @discardableResult
     func addPreviewed(version: String) -> Bool {
         guard let card = previewed else { return false }
+        if trade.isOn {
+            // The first version is what it would be guessed to be, not a choice.
+            trade.scanned(card, version: version == card.versions.first ?? "" ? nil : version)
+            answered(card)
+            log?.picked(card, stamp: chooseStamp)
+            previewed = nil
+            becomeReady()
+            chosenCount += 1
+            return true
+        }
         if phase == .found {
             guard let current, add(to: current.scan, version: version) else { return false }
             setVersion(version, of: current.scan)
@@ -262,6 +298,21 @@ final class ScanModel {
         show(scan, numberOnly: false, stamp: chooseStamp)
         chosenCount += 1
         return true
+    }
+
+    /// Into trade mode or out of it. A card in view counts in the mode that is on.
+    func setTrading(_ on: Bool) {
+        guard on != trade.isOn else { return }
+        leaveChoices()
+        previewed = nil
+        current = nil
+        if on { trade.turnOn() } else { trade.turnOff() }
+        others = 0
+        absences = 0
+        discarded = false
+        // That the scanner doesn't work is said once, and stays.
+        if case .failed = phase {} else { phase = .idle }
+        restart()
     }
 
     /// Back to scanning without saying which card it was.

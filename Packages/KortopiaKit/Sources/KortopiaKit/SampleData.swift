@@ -80,7 +80,7 @@ public enum SampleData {
         if rates { try catalog.store(Self.rates) }
         for set in sets { try catalog.store(set) }
         let today = Day(Date()).text
-        for sample in samples { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
+        for sample in samples + others { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
         for (ref, prices) in missing { try catalog.store(CardPrices(cardID: "en/\(ref)", prices: prices)) }
         try catalog.markComplete()
         return catalog
@@ -123,6 +123,30 @@ public enum SampleData {
 
     private static func price(_ version: String, _ eur: Double, _ low: Double) -> VersionPrice {
         VersionPrice(version: version, eur: eur, eurLow: low)
+    }
+
+    /// Cards of somebody else, to compare with in trade mode. They have prices, and aren't in the portfolio.
+    public static var otherCards: [SavedCard] { others.map(\.card) }
+
+    private static var others: [Sample] {
+        [
+            sample("swsh7-215", "Umbreon VMAX", "215/203", "Evolving Skies", "holo", 1, [price("holo", 1871.42, 500)]),
+            sample("sm9-162", "Pikachu & Zekrom GX", "162/181", "Team Up", "normal", 1, [price("normal", 79.99, 14.99)]),
+            sample("sm11-35", "Slowpoke & Psyduck GX", "35/236", "Unified Minds", "normal", 1, [price("normal", 68.41, 14.18)]),
+            sample("swsh10-177", "Origin Forme Dialga V", "177/189", "Astral Radiance", "holo", 1, [price("holo", 41.69, 25)]),
+            sample("swsh10-114", "Origin Forme Dialga VSTAR", "114/189", "Astral Radiance", "holo", 1, [price("holo", 1.94, 0.5)]),
+            sample("sv06-194", "Wellspring Mask Ogerpon ex", "194/167", "Twilight Masquerade", "holo", 1, [price("holo", 3.49, 0.9)]),
+            sample("sm9-161", "Magikarp & Wailord GX", "161/181", "Team Up", "normal", 1, [price("normal", 692.83, 149.99)]),
+            sample("sm10-196", "Muk & Alolan Muk GX", "196/214", "Unbroken Bonds", "normal", 1, [price("normal", 21.77, 4)]),
+            sample("swsh12.5gg-GG59", "Colress's Experiment", "#GG59", "Crown Zenith Galarian Gallery", "holo", 1, [price("holo", 3.79, 1.92)]),
+            sample("sv08.5-173", "Janine's Secret Art", "173/131", "Prismatic Evolutions", "holo", 1, [price("holo", 23.31, 12.5)]),
+            sample("me01-164", "Mega Kangaskhan ex", "164/132", "Mega Evolution", "holo", 1, [price("holo", 8.07, 3.49)]),
+            sample("sm12-189", "Cynthia & Caitlin", "189/236", "Cosmic Eclipse", "normal", 1, [price("normal", 2.57, 0.09)]),
+            sample("sm9-181", "Sabrina’s Suggestion", "181/181", "Team Up", "normal", 1, [], versions: ["normal"]),
+            sample("swsh6-33", "Castform Rainy Form", "33/198", "Chilling Reign", "normal", 1,
+                   [price("normal", 0.05, 0.02), price("reverse", 0.19, 0.04)]),
+            sample("sv10-231", "Team Rocket's Mewtwo ex", "231/182", "Destined Rivals", "holo", 1, [price("holo", 435.23, 300)]),
+        ]
     }
 
     static var samples: [Sample] {

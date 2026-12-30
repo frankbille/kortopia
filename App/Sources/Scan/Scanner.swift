@@ -53,6 +53,8 @@ final class Scanner {
     }
     /// What is in front of the scan screen, whatever it is.
     var cover = ScannerUse.Cover.none { didSet { update() } }
+    /// A list is in front of the camera, within the scan screen.
+    var reading = false { didSet { update() } }
     var phase = ScenePhase.active {
         didSet {
             switch phase {
@@ -72,7 +74,8 @@ final class Scanner {
 
     init(portfolio: Portfolio, start: ScannerStart) {
         self.start = start
-        model = ScanModel(portfolio: portfolio, log: start.log) { [pipeline = start.pipeline] in pipeline.answered($0) }
+        let pipeline = start.pipeline
+        model = ScanModel(portfolio: portfolio, log: start.log, answered: { pipeline.answered($0) }, restart: { pipeline.restart() })
         camera = start.camera
         start.changed = { [weak self] in self?.camera = $0 }
     }
@@ -120,7 +123,7 @@ final class Scanner {
     private func update() {
         // Signed out is like being away for good, whatever happens on the screen meanwhile.
         let app = ended ? .background : app
-        let use = ScannerUse(visible: visible, cover: cover, app: app)
+        let use = ScannerUse(visible: visible, cover: reading ? .covered : cover, app: app)
         pipeline.active = use.scans
         if !use.keepsTorch, torch { toggleTorch() }
         UIApplication.shared.isIdleTimerDisabled = visible && app != .background

@@ -55,6 +55,18 @@ struct ScanPipelineTests {
         #expect(await see(eevee) == .accept(eevee, how: .number))
     }
 
+    @Test func theCardInViewIsReportedAgainAfterARestart() async {
+        _ = await see(pineco)
+        pipeline.restart()
+        #expect(await see(pineco) == .accept(pineco, how: .number))
+        let twin = card("sv08.5-075", name: "Eevee")
+        let both = FrameResult(candidates: [Candidate(card: eevee, similarity: 0.9), Candidate(card: twin, similarity: 0.9)], confirmed: eevee)
+        _ = await report(both)
+        pipeline.restart()
+        await onQueue()
+        #expect(!pipeline.asking)
+    }
+
     @Test func choicesThatWereNotShownAreAskedAgain() async {
         let twin = card("sv08.5-075", name: "Eevee")
         let both = FrameResult(candidates: [Candidate(card: eevee, similarity: 0.9), Candidate(card: twin, similarity: 0.9)], confirmed: eevee)

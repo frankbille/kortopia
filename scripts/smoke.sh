@@ -52,6 +52,12 @@ look() {
 }
 
 look scan -preview
+look trade -preview -screen trade -trade 4
+look trade-empty -preview -screen trade -trade 0
+look trade-many -preview -screen trade -trade 15
+look trade-list -preview -screen trade-list
+look trade-card -preview -screen trade-card
+look trade-choose -preview -screen trade-choose
 look found-preview -preview -screen found-preview
 look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview

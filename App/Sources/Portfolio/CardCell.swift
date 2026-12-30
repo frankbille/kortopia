@@ -66,12 +66,7 @@ struct CardCell: View {
         let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
         let lines = typeSize.isAccessibilitySize ? 2 : 1
         if let condition {
-            let tag = Text(verbatim: condition).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-                .padding(.horizontal, 4).padding(.vertical, 1)
-                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.quaternary) }
-                .fixedSize()
-                // Takes no more height than the text, so that prices beside each other stay level.
-                .padding(.vertical, -2)
+            let tag = ConditionTag(condition: condition)
             let beside = HStack(spacing: 6) {
                 text.lineLimit(1)
                 Spacer(minLength: 0)
@@ -120,5 +115,19 @@ extension CardCell {
         self.init(card: entry.card, detail: detail, value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
                   spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(worth, known: known, priceText))",
                   state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
+    }
+}
+
+/// The condition, short, in a frame. No taller than a line of text.
+struct ConditionTag: View {
+    let condition: String
+
+    var body: some View {
+        Text(verbatim: condition).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+            .padding(.horizontal, 4).padding(.vertical, 1)
+            .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.quaternary) }
+            .fixedSize()
+            // Takes no more height than the text, so that prices beside each other stay level.
+            .padding(.vertical, -2)
     }
 }

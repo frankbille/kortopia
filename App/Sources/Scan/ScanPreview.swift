@@ -35,11 +35,14 @@ struct ScanPreview: View {
         .onChange(of: version) { model.select(version: version) }
     }
 
+    /// A comparison goes on without a portfolio.
+    private var available: Bool { model.trade.isOn || model.portfolio.available }
+
     private var addButton: some View {
         Button { model.addPreviewed(version: version) } label: {
-            AddLabel(added: 0, more: added.contains(version), available: model.portfolio.available)
+            AddLabel(added: 0, more: added.contains(version), available: available)
         }
         .buttonStyle(AddButtonStyle())
-        .disabled(!model.portfolio.available)
+        .disabled(!available)
     }
 }

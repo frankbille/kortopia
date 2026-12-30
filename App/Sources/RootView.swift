@@ -36,7 +36,7 @@ private struct HomeView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Scan", systemImage: "viewfinder", value: .scan) {
-                ScanView(scanner: home.scanner)
+                ScanView(scanner: home.scanner, username: home.account.user.username)
             }
             Tab("Portfolio", systemImage: "square.stack", value: .portfolio) {
                 PortfolioView(home: home, signOut: signOut) { tab = .scan }
@@ -61,8 +61,9 @@ private struct HomeView: View {
             if returnToScanner.becameActive(at: .now) {
                 tab = .scan
                 returns += 1
-                // Ready to scan, not waiting for an answer about an old card.
+                // Ready to scan, not waiting for an answer about an old card, nor in the middle of an old trade.
                 home.scanner.model.leaveChoices()
+                home.scanner.model.setTrading(false)
             }
         }
         .task { await home.sync.watchConnection() }

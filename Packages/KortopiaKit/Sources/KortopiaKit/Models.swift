@@ -33,7 +33,7 @@ public struct PortfolioCopy: Identifiable, Hashable, Sendable {
     /// Orders copies that were added at the same moment.
     let row: Int64
 
-    func isNewer(than other: PortfolioCopy) -> Bool { (addedAt, row) > (other.addedAt, other.row) }
+    public func isNewer(than other: PortfolioCopy) -> Bool { (addedAt, row) > (other.addedAt, other.row) }
 }
 
 /// The copies of one version of a card, as the app shows them: a card with a quantity. There is always at least one.
@@ -59,6 +59,35 @@ public struct PortfolioEntry: Identifiable, Hashable, Sendable {
 
     /// Newest first, by the first copy: a card stays where it is when another copy is added.
     public static func isNewer(_ a: PortfolioEntry, _ b: PortfolioEntry) -> Bool { a.copies.last!.isNewer(than: b.copies.last!) }
+}
+
+/// One physical card in the comparison of two sides of a trade.
+public struct TradeCard: Identifiable, Hashable, Sendable {
+    public enum Side: String, Sendable, CaseIterable {
+        case ours, theirs
+
+        public var other: Side { self == .ours ? .theirs : .ours }
+    }
+
+    public let id: UUID
+    public let card: SavedCard
+    public var side: Side
+    /// What it counts as. "" as in `PortfolioCopy`: unknown, or not set.
+    public var version: String, condition: String
+    /// On our side: the copy in the portfolio that is meant. Nil: none fits.
+    public var copy: String?
+    /// The user has said so. What is only guessed is guessed anew when the card is moved.
+    public var versionChosen: Bool, conditionChosen: Bool
+    /// Recognised by the number only: there is no picture that confirms it.
+    public let numberOnly: Bool
+    /// The highest is at the top of its side.
+    public var place: Int
+
+    public init(id: UUID = UUID(), card: SavedCard, side: Side, version: String, condition: String = "", copy: String? = nil,
+                versionChosen: Bool = false, conditionChosen: Bool = false, numberOnly: Bool = false, place: Int) {
+        (self.id, self.card, self.side, self.version, self.condition, self.copy) = (id, card, side, version, condition, copy)
+        (self.versionChosen, self.conditionChosen, self.numberOnly, self.place) = (versionChosen, conditionChosen, numberOnly, place)
+    }
 }
 
 /// What one version of a card is worth, in euro.

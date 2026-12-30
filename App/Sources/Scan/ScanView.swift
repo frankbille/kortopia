@@ -3,9 +3,13 @@ import SwiftUI
 
 struct ScanView: View {
     let scanner: Scanner
+    /// Its first letter marks our side in trade mode.
+    let username: String
     @State private var showRecent = DebugLaunch.screen == "recent"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var panelHeight = 220.0
+    /// For what is above and below the camera in trade mode on an iPad.
+    @ScaledMetric(relativeTo: .body) private var textScale = 1.0
     @Environment(\.returns) private var returns
     @Environment(\.priceText) private var priceText
 
@@ -28,8 +32,21 @@ struct ScanView: View {
         .saveFailedAlert(scanner.model.portfolio, active: !showRecent && scanner.model.previewed == nil)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)
         .onChange(of: scanner.model.foundCount) { announce() }
-        .sensoryFeedback(.success, trigger: scanner.model.chosenCount)
+        // In trade mode that is a card like any scanned one.
+        .sensoryFeedback(trigger: scanner.model.chosenCount) { _, _ in trade.isOn ? nil : .success }
         .onChange(of: scanner.model.chosenCount) { announceAdded() }
+        .sheet(item: opened) { TradeCardView(trade: trade, portfolio: scanner.model.portfolio, id: $0.id) }
+        .onChange(of: returns) { trade.opened = nil }
+        .onChange(of: trade.list != nil, initial: true) { scanner.reading = trade.list != nil }
+        .modifier(TradeFeedback(trade: trade))
+    }
+
+    private var trade: Trade { scanner.model.trade }
+
+    private struct Opened: Identifiable { let id: UUID }
+
+    private var opened: Binding<Opened?> {
+        Binding(get: { trade.opened.map(Opened.init) }, set: { if $0 == nil { trade.opened = nil } })
     }
 
     private var previewed: Binding<Card?> {
@@ -53,27 +70,52 @@ struct ScanView: View {
         GeometryReader { safe in
             let insets = safe.safeAreaInsets
             GeometryReader { full in
-                let layout = ScanLayout(size: full.size, insets: insets, panelHeight: min(panelHeight, 264))
+                let edges = Insets(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing)
+                let scale = min(textScale, 1.3), height = min(panelHeight, 264)
+                let layout = trade.isOn ? TradeLayout(size: full.size, insets: edges, panelHeight: height,
+                                                      balanceHeight: 88 * scale, latestHeight: 100 * scale) : nil
+                let normal = ScanLayout(size: full.size, insets: edges, panelHeight: height)
+                let whole = CGRect(origin: .zero, size: full.size)
+                let camera = layout?.camera ?? whole
+                let area = layout?.area ?? normal.area
                 let frame = full.size.width > full.size.height ? CGSize(width: 1920, height: 1080) : CGSize(width: 1080, height: 1920)
-                let guide = CardGeometry.viewRect(for: layout.area.guide(in: frame), frame: frame, view: full.size)
+                let guide = CardGeometry.viewRect(for: area.guide(in: frame), frame: frame, view: camera.size)
+                let board = layout.flatMap { $0.kind == .phone ? nil : $0 }
                 ZStack {
                     Color.black
-                    picture(guide: guide)
-                    GuideOverlay(rect: guide, found: isFound)
-                    controls
+                    // The same views in both modes and however the iPad is turned, so that the camera picture is never made anew.
+                    ZStack {
+                        picture(guide: guide)
+                        GuideOverlay(rect: guide, found: outline, outlined: !(layout?.kind == .phone && trade.list != nil))
+                        if trade.isOn, scanner.model.state == .looking { looking(guide) }
+                    }
+                    .frame(width: camera.width, height: camera.height)
+                    .clipShape(.rect(cornerRadius: board == nil ? 0 : 24))
+                    .position(x: camera.midX, y: camera.midY)
+                    buttons
                         // Larger icons don't fit in the round buttons.
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(.top, insets.top + 4)
-                        .padding(.trailing, insets.trailing + 16)
-                    ResultPanel(model: scanner.model)
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        .frame(width: layout.panel.width, height: layout.panel.height)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
-                        .position(x: layout.panel.midX, y: layout.panel.midY)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, board == nil ? insets.top + 4 : 10)
+                        .padding(.leading, board == nil ? insets.leading + 16 : 10)
+                        .padding(.trailing, board == nil ? insets.trailing + 16 : 10)
+                        .placed(board?.camera ?? whole)
+                    if let board {
+                        TradeBoard(model: scanner.model, layout: board, username: username)
+                    } else if let layout {
+                        TradePanel(model: scanner.model, layout: layout, username: username)
+                    } else {
+                        ResultPanel(model: scanner.model)
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                            .frame(width: normal.panel.width, height: normal.panel.height)
+                            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                            .position(x: normal.panel.midX, y: normal.panel.midY)
+                    }
                 }
-                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isFound)
-                .onChange(of: layout.area, initial: true) { scanner.pipeline.area = layout.area }
+                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: outlined)
+                .onChange(of: area, initial: true) { scanner.pipeline.area = area }
+                // There are no lists to open beside the camera.
+                .onChange(of: layout?.kind) { if layout?.kind != .phone { trade.list = nil } }
             }
             .ignoresSafeArea()
         }
@@ -84,12 +126,71 @@ struct ScanView: View {
             Color.clear.overlay { Image(uiImage: frame).resizable().scaledToFill() }.clipped().accessibilityHidden(true)
         } else if let device = scanner.device {
             CameraPreview(camera: device).accessibilityHidden(true)
-        } else if case .found(let result) = scanner.model.state {
+        } else if let card = sample {
             // Without a camera, the sample card stands where a card would be held.
-            CardImageView(result.card)
+            card
                 .frame(width: guide.width * 0.92, height: guide.height * 0.92)
                 .position(x: guide.midX, y: guide.midY)
+        } else {
+            Color.clear
         }
+    }
+
+    private var sample: CardImageView? {
+        if trade.isOn { return trade.latest.map { CardImageView($0.card) } }
+        if case .found(let result) = scanner.model.state { return CardImageView(result.card) }
+        return nil
+    }
+
+    /// That the next card is being looked at, as the panel says when not trading.
+    private func looking(_ guide: CGRect) -> some View {
+        Label("Looking…", systemImage: "sparkle.magnifyingglass")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .glassEffect(.regular, in: .capsule)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .position(x: guide.midX, y: guide.maxY - 28)
+    }
+
+    private var buttons: some View {
+        HStack(alignment: .top) {
+            tradeButton
+            Spacer(minLength: 8)
+            controls
+        }
+    }
+
+    private var tradeButton: some View {
+        let on = trade.isOn
+        return Button { scanner.model.setTrading(!on) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.left.arrow.right")
+                Text("Trade").lineLimit(1)
+                if on {
+                    Image(systemName: "xmark").font(.footnote.bold())
+                } else if !trade.cards.isEmpty {
+                    Text(verbatim: "\(trade.cards.count)").monospacedDigit()
+                }
+            }
+            .font(.headline)
+            .foregroundStyle(on ? .black : .white)
+            .frame(height: 34)
+        }
+        .buttonStyle(.glass(on ? .regular.tint(.accentColor).interactive() : .regular.interactive()))
+        .buttonBorderShape(.capsule)
+        .accessibilityLabel(Text("Trade"))
+        .accessibilityValue(tradeState)
+        .accessibilityAddTraits(.isToggle)
+        // Clear of the buttons of a window on an iPad.
+        .containerCornerOffset(.leading)
+    }
+
+    /// For VoiceOver: also the number, when it is shown.
+    private var tradeState: String {
+        if trade.isOn { return String(localized: "On") }
+        let off = String(localized: "Off")
+        return trade.cards.isEmpty ? off : off + ", " + String(localized: "\(trade.cards.count) cards")
     }
 
     private var controls: some View {
@@ -100,10 +201,14 @@ struct ScanView: View {
                 }
                 .accessibilityLabel(Text("Torch"))
                 .accessibilityValue(scanner.torch ? Text("On") : Text("Off"))
-                Button { showRecent = true } label: {
-                    Image(systemName: "clock.arrow.circlepath").frame(width: 30, height: 34)
+                if trade.isOn {
+                    clearMenu
+                } else {
+                    Button { showRecent = true } label: {
+                        Image(systemName: "clock.arrow.circlepath").frame(width: 30, height: 34)
+                    }
+                    .accessibilityLabel(Text("Scanned cards"))
                 }
-                .accessibilityLabel(Text("Scanned cards"))
             }
             .font(.title3)
             .foregroundStyle(.white)
@@ -111,6 +216,28 @@ struct ScanView: View {
             .buttonBorderShape(.circle)
         }
     }
+
+    private var clearMenu: some View {
+        Menu {
+            Section("Remove from list") {
+                Button("All cards (\(trade.cards.count))", systemImage: "trash", role: .destructive) { trade.clear() }
+            }
+        } label: {
+            Image(systemName: "trash").frame(width: 30, height: 34)
+        }
+        .disabled(trade.cards.isEmpty)
+        .accessibilityLabel(Text("Remove from list"))
+    }
+
+    /// The colour of the outline: the latest card's side while it is the last thing that happened.
+    private var outline: AnyShapeStyle? {
+        if isFound { return AnyShapeStyle(.tint) }
+        guard trade.isOn, scanner.model.state == .idle, trade.lastRemoval == nil, let latest = trade.latest else { return nil }
+        return AnyShapeStyle(latest.side.color)
+    }
+
+    /// For the animation.
+    private var outlined: Bool { outline != nil }
 
     private var isFound: Bool {
         if case .found = scanner.model.state { true } else { false }
@@ -125,28 +252,5 @@ struct ScanView: View {
     private func announceAdded() {
         guard case .found(let result) = scanner.model.state else { return }
         AccessibilityNotification.Announcement("\(String(localized: "Added (\(result.addedCount))")), \(result.card.name)").post()
-    }
-}
-
-/// Where the panel goes and what is left for the card: below on a tall screen, beside on a wide one.
-/// Fixed by the screen, so that the guide never moves while scanning.
-struct ScanLayout {
-    let panel: CGRect
-    let area: GuideArea
-
-    init(size: CGSize, insets: EdgeInsets, panelHeight: CGFloat) {
-        let top = insets.top + 58
-        if size.width > size.height {
-            let width = min(440, size.width * 0.4)
-            panel = CGRect(x: size.width - insets.trailing - 16 - width, y: (size.height - panelHeight) / 2,
-                           width: width, height: panelHeight)
-            area = GuideArea(view: size, clear: CGRect(x: insets.leading, y: top, width: panel.minX - 12 - insets.leading,
-                                                       height: size.height - top - max(insets.bottom, 16)))
-        } else {
-            let width = min(size.width - 24, 560)
-            panel = CGRect(x: (size.width - width) / 2, y: size.height - max(insets.bottom, 12) - 8 - panelHeight,
-                           width: width, height: panelHeight)
-            area = GuideArea(view: size, clear: CGRect(x: 0, y: top, width: size.width, height: panel.minY - 6 - top))
-        }
     }
 }

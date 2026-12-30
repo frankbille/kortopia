@@ -119,6 +119,26 @@ public final class PortfolioDatabase: Sendable {
                 t.primaryKey(["source", "currency", "day"])
             }
         }
+        // In the user's own database: it goes when they sign out, and a trade that is done can change it and the portfolio in one transaction.
+        migrator.registerMigration("v4") { db in
+            try db.create(table: "tradeCard") { t in
+                t.primaryKey("id", .text)
+                t.column("side", .text).notNull()
+                t.column("cardID", .text).notNull()
+                t.column("name", .text).notNull()
+                t.column("number", .text).notNull()
+                t.column("setID", .text).notNull()
+                t.column("setName", .text).notNull()
+                t.column("versions", .text).notNull()
+                t.column("version", .text).notNull()
+                t.column("condition", .text).notNull()
+                t.column("copy", .text)
+                t.column("versionChosen", .boolean).notNull()
+                t.column("conditionChosen", .boolean).notNull()
+                t.column("numberOnly", .boolean).notNull()
+                t.column("place", .integer).notNull()
+            }
+        }
         return migrator
     }
 
@@ -190,7 +210,7 @@ public final class PortfolioDatabase: Sendable {
         return found.map { PortfolioEntry(card: $1.card, version: $0.version, copies: $1.copies) }.sorted(by: PortfolioEntry.isNewer)
     }
 
-    private static func decode(_ versions: String) -> [String] { (try? JSONDecoder().decode([String].self, from: Data(versions.utf8))) ?? [] }
+    static func decode(_ versions: String) -> [String] { (try? JSONDecoder().decode([String].self, from: Data(versions.utf8))) ?? [] }
 
     // MARK: The value of each day
 

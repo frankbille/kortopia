@@ -8,6 +8,8 @@ struct CardPreview<Footer: View>: View {
     @Binding var version: String
     /// The versions that have copies added from the scan it is opened from.
     var added: Set<String> = []
+    /// The prices to show for as long as the view is open, so that no chip changes its width. Nil: the latest.
+    var prices: CardPrices?? = nil
     @ViewBuilder let footer: Footer
     @ScaledMetric(relativeTo: .body) private var chipHeight = 46.0
     @Environment(\.dismiss) private var dismiss
@@ -21,7 +23,8 @@ struct CardPreview<Footer: View>: View {
             // The footer has a place of its own: nothing scrolls under it.
             VStack(spacing: 0) {
                 GeometryReader { geometry in
-                    if geometry.size.width > geometry.size.height {
+                    // Side by side only where both sides are wide enough: not on a phone with a tall footer.
+                    if geometry.size.width > max(geometry.size.height, 500) {
                         HStack(spacing: 0) {
                             picture.padding(20).frame(width: geometry.size.width * 0.45)
                             ScrollView { details.padding(20) }
@@ -38,7 +41,9 @@ struct CardPreview<Footer: View>: View {
                             ScrollView {
                                 VStack(spacing: 16) {
                                     // Smaller with very large text, so that the price of most cards shows without scrolling.
-                                    picture.frame(height: geometry.size.height * (typeSize.isAccessibilitySize ? 0.35 : 0.6))
+                                    picture.frame(height: typeSize.isAccessibilitySize ? geometry.size.height * 0.35
+                                        // With a tall footer the versions still show.
+                                        : min(geometry.size.height * 0.6, max(geometry.size.height - 210, 180)))
                                     details.frame(maxWidth: textWidth)
                                 }
                                 .frame(maxWidth: .infinity)
@@ -68,7 +73,7 @@ struct CardPreview<Footer: View>: View {
     }
 
     private var details: some View {
-        let prices = portfolio.prices[card.id]
+        let prices = prices ?? portfolio.prices[card.id]
         let owned = portfolio.owned(card.id).values.reduce(0, +)
         return VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {

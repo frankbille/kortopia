@@ -11,7 +11,7 @@ struct ResultPanel: View {
         case .looking:
             message("sparkle.magnifyingglass", Text("Looking…"))
         case .unknownSet(let number):
-            message("questionmark.square.dashed", Text("\(padded(number)): that set isn't in Kortopia yet"))
+            message("questionmark.square.dashed", Text("\(Self.padded(number)): that set isn't in Kortopia yet"))
         case .failed(let reason):
             message("exclamationmark.triangle", Text("The scanner couldn't start"), detail: reason)
         case .choose(let cards):
@@ -64,7 +64,7 @@ struct ResultPanel: View {
     }
 
     /// The number as printed on cards: "12/86" is "012/086".
-    private func padded(_ number: String) -> String {
+    static func padded(_ number: String) -> String {
         number.split(separator: "/").map { Int($0).map { String(format: "%03d", $0) } ?? String($0) }.joined(separator: "/")
     }
 }
