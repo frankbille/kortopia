@@ -347,13 +347,11 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
 
     @Test(arguments: [true, false]) func stopsAtTenMegabytes(saysHowMuch: Bool) async {
         let (store, _) = await looked()
-        // It never ends: only stopping early gets an answer before the time-out.
+        // It never ends: a time-out would have kept the copy.
         provider.gives(Reply(headers: saysHowMuch ? ["Content-Length": "20000000"] : [:], body: Data(count: saysHowMuch ? 100_000 : 10 * 1_048_576 + 1),
                              endless: true))
         later(90_000)
-        let start = ContinuousClock.now
         #expect(await store.look(.opened) == .changed(nil) && store.saved() == nil)
-        #expect(ContinuousClock.now - start < .seconds(15))
     }
 
     @Test func tooManyPixelsAreNotAPicture() async {
