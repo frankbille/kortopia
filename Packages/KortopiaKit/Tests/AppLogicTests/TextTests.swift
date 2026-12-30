@@ -86,3 +86,43 @@ struct PriceTexts {
         #expect(PriceText.day(day) != PriceText.day(day.addingTimeInterval(86_400)))
     }
 }
+
+struct ChangeTexts {
+    let english = Locale(identifier: "en_US"), danish = Locale(identifier: "da_DK")
+
+    /// In cents of euro: 13.38 and 13.39 euro are just below and above 100 kroner.
+    @Test(arguments: [
+        (45, "+€0.45", "+3,36\u{a0}kr."), (-45, "-€0.45", "-3,36\u{a0}kr."), (1338, "+€13.38", "+99,95\u{a0}kr."),
+        (1339, "+€13.39", "+100\u{a0}kr."), (9999, "+€99.99", "+747\u{a0}kr."), (-10_000, "-€100", "-747\u{a0}kr."),
+        (31_200, "+€312", "+2.331\u{a0}kr."), (0, "€0.00", "0,00\u{a0}kr."),
+    ])
+    func aChangeHasASignAndNoDecimalsFromAHundred(cents: Int, inEnglish: String, inDanish: String) {
+        #expect(PriceText.change(cents, locale: english) == inEnglish)
+        #expect(PriceText.change(cents, locale: danish) == inDanish)
+    }
+
+    @Test(arguments: [
+        (0.0006, "0.1%", "0,1"), (0.05, "5.0%", "5,0"), (-0.05, "5.0%", "5,0"), (0.0994, "9.9%", "9,9"), (0.0996, "10%", "10"),
+        (-0.256, "26%", "26"), (9, "900%", "900"),
+    ])
+    func aPercentHasNoSignAndOneDecimalBelowTen(share: Double, inEnglish: String, inDanish: String) {
+        #expect(PriceText.percent(share, locale: english) == inEnglish)
+        #expect(PriceText.percent(share, locale: danish) == inDanish + "\u{a0}%")
+    }
+
+    @Test func noPercentThatWouldBeZero() {
+        #expect(PriceText.percent(nil) == nil && PriceText.percent(0) == nil && PriceText.percent(-0.0005) == nil)
+    }
+
+    @Test func voiceOverSaysTheSignInWords() {
+        #expect(PriceText.spokenChange(31_200, locale: english) == "plus €312" && PriceText.spokenChange(-45, locale: english) == "minus €0.45")
+        #expect(PriceText.spokenChange(0, locale: english) == "€0.00" && PriceText.spokenChange(-45, locale: danish) == "minus 3,36\u{a0}kr.")
+    }
+
+    @Test func centsInTheShownCurrency() {
+        #expect(PriceText.shown(1234, locale: english) == 12.34)
+        #expect(abs(PriceText.shown(1000, locale: danish) - 74.7) < 1e-9)
+        #expect(PriceText.inShownCurrency(12.34, locale: english) == "€12.34")
+        #expect(PriceText.inShownCurrency(12.34, locale: danish) == "12,34\u{a0}kr.")
+    }
+}

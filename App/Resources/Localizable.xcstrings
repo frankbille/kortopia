@@ -371,6 +371,16 @@
         }
       }
     },
+    "All" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alt"
+          }
+        }
+      }
+    },
     "All %lld cards" : {
       "localizations" : {
         "da" : {
@@ -621,6 +631,16 @@
         }
       }
     },
+    "Day" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dag"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "da" : {
@@ -667,6 +687,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forskellig"
+          }
+        }
+      }
+    },
+    "From %@ on %@ to %@ today" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fra %1$@ den %2$@ til %3$@ i dag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %1$@ on %2$@ to %3$@ today"
           }
         }
       }
@@ -811,12 +847,32 @@
         }
       }
     },
+    "minus %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minus %@"
+          }
+        }
+      }
+    },
     "Missing" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mangler"
+          }
+        }
+      }
+    },
+    "Month" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Måned"
           }
         }
       }
@@ -901,6 +957,16 @@
         }
       }
     },
+    "No cards match “%@”" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen kort passer til ”%@”"
+          }
+        }
+      }
+    },
     "No cards yet" : {
       "localizations" : {
         "da" : {
@@ -971,22 +1037,22 @@
         }
       }
     },
-    "OK" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        }
-      }
-    },
     "Off" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fra"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
@@ -1051,6 +1117,16 @@
         }
       }
     },
+    "Period" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periode"
+          }
+        }
+      }
+    },
     "Pictures" : {
       "localizations" : {
         "da" : {
@@ -1067,6 +1143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Billeder af de seneste scanninger, så scanneren kan blive bedre. De forlader aldrig denne enhed af sig selv."
+          }
+        }
+      }
+    },
+    "plus %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plus %@"
           }
         }
       }
@@ -1571,6 +1657,16 @@
         }
       }
     },
+    "Today" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dag"
+          }
+        }
+      }
+    },
     "Too many tries. Wait a little and try again." : {
       "localizations" : {
         "da" : {
@@ -1641,6 +1737,16 @@
         }
       }
     },
+    "Value over time" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Værdi over tid"
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "da" : {
@@ -1667,6 +1773,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Venter på at blive sendt"
+          }
+        }
+      }
+    },
+    "Week" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uge"
           }
         }
       }
@@ -1717,6 +1833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forkert kort"
+          }
+        }
+      }
+    },
+    "Year" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "År"
           }
         }
       }

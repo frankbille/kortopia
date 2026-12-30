@@ -57,6 +57,8 @@ look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
 look recent -preview -screen recent
 look portfolio -preview -screen portfolio
+look portfolio-days -preview -screen portfolio -history 3
+look portfolio-first-day -preview -screen portfolio -history 1
 look set -preview -screen set
 look set-card -preview -screen set-card
 look card -preview -screen card

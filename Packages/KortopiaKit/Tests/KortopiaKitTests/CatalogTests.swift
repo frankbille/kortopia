@@ -74,20 +74,23 @@ import os
         #expect(changed == [.prices])
     }
 
-    @Test func aChangeMadeWhileManyCardsComeIsSentInBetween() async throws {
+    /// The app asks for everything again when the change comes while everything is on its way.
+    @Test(arguments: [SyncEngine.Scope.portfolio, .everything])
+    func aChangeMadeWhileManyCardsComeIsSentInBetween(scope: SyncEngine.Scope) async throws {
         deliverSeven()
         let phone = phone
         server.change {
             $0.pageSize = 3
-            $0.trouble = [.slow(.zero), .meanwhile {
+            $0.trouble = [.slow(.zero), .slow(.zero), .meanwhile {
                 try phone.portfolio.add(card(), version: "normal")
-                Task { try? await phone.engine.sync(.portfolio) }
+                Task { try? await phone.engine.sync(scope) }
                 try await Task.sleep(for: .milliseconds(200)) // until the engine has heard of it
             }]
         }
         try await phone.engine.sync(.everything)
-        #expect(server.paths == ["/portfolio/sync", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
-                                 "/changes/cards", "/changes/cards", "/changes/cards"])
+        #expect(server.paths == ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
+                                 "/changes/cards", "/changes/cards", "/changes/cards"]
+            + (scope == .everything ? ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/changes/cards"] : []))
         #expect(server.copies("mira").count == 1)
     }
 

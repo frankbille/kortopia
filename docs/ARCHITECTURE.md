@@ -51,7 +51,7 @@ Settled with the owner or learned the hard way; don't undo them by accident.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer, as the server has them. There are no other prices in the app.
   - **Shown in kroner in Denmark**: when the phone's region is Denmark, whatever the language, a euro price is shown in Danish kroner.
     Prices are stored, added up and compared in euro, and only `PriceText` turns them into text. The rate is fixed,
-    7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). **This is temporary**: #32 replaces it with real exchange rates and a choice of currency.
+    7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). A day in the past is shown with the same rate as the value now, see "The value over time". **This is temporary**: #32 replaces it with real exchange rates and a choice of currency.
   - A copy with a condition is worth a share of it. See "What a copy is worth".
   - "–" is a price that hasn't come yet. "No price" is said only when all prices have come and there is none.
 - **The condition is Cardmarket's scale**, seven steps, and belongs to the copy, not to the entry. See "The condition of a card".
@@ -82,8 +82,8 @@ meanwhile harms nothing. Only `pictures` and what a deletion that was cut off ha
 in the same folder, and the portfolio, what waits to be sent and the saved scans are elsewhere. `PictureDeletionTests` compares every other file before and after.
 On a Mac, 40,000 pictures take 1 second to count and 6 to delete. Neither makes a download or the scanner wait.
 
-**The sync** (`Sync/SyncEngine`): the portfolio, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
-it came, so it can be cut off anywhere and goes on from there. **Another kind of data**, such as the portfolio's value for each day, is one more
+**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
+it came, so it can be cut off anywhere and goes on from there. **Another kind of data** is one more
 `Feed` with its table.
 
 - `SyncModel` decides when: when the app opens or comes to the front (everything), a second after a change (the portfolio), when the connection
@@ -102,7 +102,7 @@ it came, so it can be cut off anywhere and goes on from there. **Another kind of
 - A new user on the server with the same name is another user. When a server has been set up from nothing, the phone has the only copy, and the app says so.
 
 **How long it takes** (on a Mac, the app's own code, a server with 25,000 invented cards, 40,000 prices and 2,000 copies): the first sync is 52
-requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 3 requests and less than 1 KB, and a day's
+requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 4 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
 
@@ -160,6 +160,40 @@ A copy with a condition is worth a share of the usual price. The rule is the ser
   conditions they cover isn't said anywhere we could read, except that Cardmarket's [old API](https://apiv2.cardmarket.com/ws/documentation/API_2.0:PriceGuide) had a lowest
   price for Excellent or better beside the ordinary one.
 - Cardmarket's help page was read, but not its table with the description of each step. The help in the app is in our own words, after the sites above that explain it.
+
+## The value over time
+
+At the top of the portfolio (`ValueView`): the value now, what prices and what cards have changed since the period began, and a graph. The server works out each day,
+and [its documentation](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md#the-value-of-each-day) says what is in one. The phone keeps them in the portfolio's own
+database (`portfolioDay`), so they belong to the user and go when they sign out. All sources and currencies are kept, and Cardmarket's in euro are shown.
+
+**The last point is the value now**, the app's own (`Portfolio.totals`), and never the server's value for today. `ValueGraph` puts the two together:
+
+- **What isn't known to come from prices comes from cards**: added, removed, in another condition, or with a first price. The server counts in the same way.
+- **The server has today**: its value is replaced by the value now, and its `fromPrices` is what prices did today. So a card added a moment ago without a connection is in "Cards" at once.
+- **It doesn't have today**, as just after midnight or before the day's prices: today is one more point, and nothing of its step is from prices, since the phone has the prices of the last day.
+- **The days have come, but not the prices**: the days that are newer than the phone's prices are left out, or the graph would go up and down again.
+- **The prices have come, but not the days**: the copies added after the last day are cards, and the rest is prices. A copy that was removed meanwhile counts as prices until the days come. It
+  is seldom so and doesn't last: the days are asked for before the prices, and again after 3, 15 and 60 seconds when they are behind (`SyncModel.behind`).
+- **What the phone can't tell**: when prices for the same day are delivered twice and only the prices or only the days have come, the difference is in "Cards" until the other has. The line is right all the while.
+- **No days until all have come once**, and no graph until all prices have: half of either shows changes that never were.
+- **A day is the server's**, from midnight to midnight in Central Europe, wherever the phone is (`Day`). If the phone's clock is behind, today is the newest day there is.
+- **A missing day is never zero.** The line goes on to the next one, and a period that begins on such a day begins with the last value before it.
+
+**Prices and cards are never added together.** There is an amount for each, with a mark in the colour it has in the graph. The line is the value. The grey under it is what the value would be if no price
+had moved since the period began, so a card that is bought lifts both, and only the green between them, or the red, is what prices did. With a finger on the graph, both amounts are until that day.
+
+**The percent is only of prices**: what they did, as a part of the value when the period began and everything that came in since. So 50 kroner more on cards for 100 is 50%, and with another card for
+1,000 it is 4.5%. It always has the same sign as the amount, is never below −100%, and works from zero. Without any value at all there is none. Turned down: a part of the first value alone
+(many new cards make it enormous, and from zero there is none), and the usual one for funds, day by day (it can say plus when the amount is minus).
+
+**The periods** are the ones shorter than the history, and all of it. The choice is saved as it was made, also while there are too few days for it.
+
+**One rate for the whole graph**, the one the value now is shown with. With the rate of each day, a change of the exchange rate would look like prices going up or down, and the two amounts
+wouldn't add up to the change. #32 should do the same with its newest rate.
+
+**Quick with years of days**: 1,500 of them are about 50 KB the first time, and then one request of less than 100 bytes. They are read in the background after the
+start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the highest and lowest. A finger finds every day all the same.
 
 ## Recognising a card
 
@@ -338,7 +372,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 ## The app
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
-  `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
+  `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
   (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
   out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
@@ -397,6 +431,8 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
   sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards
   without a price are last, in both directions.
+- **The graph comes a moment after the value and the cards**, in a place kept for it (`ValueContent`): the first one after a start can take as long as everything else on the screen. When a finger
+  moves, only the dot is drawn again (`Finger`).
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
   "2 of your 6 cards" while a search hides some of them. It opens the set screen.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
@@ -434,7 +470,7 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
   Uninstalling the app deletes what hasn't been sent to the server, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
 - `scripts/try_server.py` runs a server to try the app against, with invented cards, a pretend provider and https, and can lose answers, end sessions,
   go away and so on. Its help says how. It needs the server as a jar or an image, and Docker for the
-  server's database, a PostgreSQL of its own that is removed afterwards. Never use the owner's own server, or write its address anywhere.
+  server's database, a PostgreSQL of its own that is removed afterwards. With `--history 365` there are prices for a year, and copies can be added as if long ago. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -449,6 +485,8 @@ GitHub starts the app.
   such as `images` in the shared folder.
 - DEBUG: `-screen scan|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
   `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|sign-in-again|first-sync|no-answer`. The last six need `-preview`. Without `-preview` it uses the real data.
+- DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
+- `-valuePeriod week|month|year|all` is the saved choice of period, only for that start.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
@@ -481,5 +519,5 @@ GitHub starts the app.
 
 ## Not covered by tests
 
-The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, haptics, VoiceOver
+The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, a finger on the graph, haptics, VoiceOver
 announcements, the return to the scanner and stopping the camera. The Keychain, the sign-in window, and noticing that the connection is back.

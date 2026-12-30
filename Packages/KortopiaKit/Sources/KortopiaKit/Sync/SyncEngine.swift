@@ -16,6 +16,8 @@ public actor SyncEngine {
     private let feeds: [any Feed]
     private let changed: @Sendable (SyncedData) async -> Void
     private var wanted: Scope?
+    /// Something was asked for during this run: there may be a change to send.
+    private var asked = false
     private var running: Task<Void, any Error>?
     private var stopped = false
 
@@ -26,19 +28,22 @@ public actor SyncEngine {
         self.server = server
         self.portfolio = portfolio
         self.changed = changed
-        // The prices first: they are what a trade needs, and the scanner knows the names itself.
-        feeds = [PriceFeed(catalog: catalog), CardFeed(catalog: catalog)]
+        // The server works the days' values out from the prices: asked for before them, the phone seldom has newer prices than days.
+        let values: [any Feed] = portfolio.map { [ValueFeed(portfolio: $0)] } ?? []
+        // Then the prices: they are what a trade needs, and the scanner knows the names itself.
+        feeds = values + [PriceFeed(catalog: catalog), CardFeed(catalog: catalog)]
     }
 
     /// Returns when all that was asked for is done. Throws a `ServerError`, or what the phone's own storage says.
     public func sync(_ scope: Scope) async throws {
         guard !stopped else { throw CancellationError() }
         if wanted != .everything { wanted = scope }
+        asked = true
         if running == nil {
             running = Task {
                 defer { running = nil }
                 while let scope = wanted {
-                    wanted = nil
+                    (wanted, asked) = (nil, false)
                     try await run(scope)
                 }
             }
@@ -135,10 +140,15 @@ public actor SyncEngine {
                 restarted = true
                 try await feed.startOver()
             }
-            // Something was changed here meanwhile: it isn't kept back by 25,000 cards.
-            if wanted == .portfolio, let portfolio {
-                wanted = nil
-                try await exchange(portfolio)
+            // Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
+            if asked, let portfolio {
+                asked = false
+                if wanted == .portfolio {
+                    wanted = nil
+                    try await exchange(portfolio)
+                } else if try await portfolio.isBehind() {
+                    try await exchange(portfolio)
+                }
             }
         }
     }

@@ -31,6 +31,8 @@ final class SyncModel {
 
     /// There may be an answer again after there was none.
     @ObservationIgnored var reachable: () -> Void = {}
+    /// Something that belongs with what came just now is still on its way at the server.
+    @ObservationIgnored var behind: () -> Bool = { false }
     @ObservationIgnored private let portfolio: Portfolio
     @ObservationIgnored private let exchange: @Sendable (SyncEngine.Scope) async throws -> Void
     @ObservationIgnored private let defaults: UserDefaults?
@@ -38,6 +40,8 @@ final class SyncModel {
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var runs = 0
     @ObservationIgnored private var failures = 0
+    /// How many times in a row it has asked again because of `behind`.
+    @ObservationIgnored private var again = 0
     /// Everything is to be asked for, and hasn't all come: the next run is of everything, also when it is a change that starts it.
     @ObservationIgnored private var all = false
     /// The app is what the user sees.
@@ -162,6 +166,12 @@ final class SyncModel {
                 all = false
                 updated = Date()
                 defaults?.set(updated, forKey: Self.key)
+                if open, behind(), again < Self.retries.count {
+                    start(.everything, after: Self.retries[again])
+                    again += 1
+                } else {
+                    again = 0
+                }
             }
         case .failure(is CancellationError): break
         case .failure(ServerError.signedOut):

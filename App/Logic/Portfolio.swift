@@ -274,6 +274,15 @@ final class Portfolio {
         return totals
     }
 
+    /// What the copies added after a day are worth, in cents.
+    func worth(addedAfter day: Day) -> Int {
+        entries.reduce(0) { sum, entry in
+            guard let price = prices[entry.card.id]?.price(for: entry.version) else { return sum }
+            // Newest first.
+            return sum + entry.copies.prefix { Day($0.addedAt) > day }.reduce(0) { $0 + (shares.cents(of: price, condition: $1.condition) ?? 0) }
+        }
+    }
+
     /// A card the scanner found, with the names, number and versions that the server has.
     func named(_ card: Card) -> Card {
         guard let saved = catalog.card(card.id) else { return card }

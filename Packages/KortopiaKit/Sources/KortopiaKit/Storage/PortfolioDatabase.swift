@@ -10,7 +10,8 @@ public enum PortfolioError: Error, Equatable {
     case anotherUser
 }
 
-/// One user's portfolio: a row for each physical copy, and a queue of what was done here and hasn't reached the server.
+/// One user's portfolio: a row for each physical copy, and a queue of what was done here and hasn't reached the server. Also what it was worth
+/// each day, which is only a copy of what the server has.
 ///
 /// **A change and its place in the queue are saved in the same transaction**, so there is never one without the other. The queue may be the only
 /// place a change exists, so nothing here ever answers a storage error by deleting data.
@@ -107,6 +108,17 @@ public final class PortfolioDatabase: Sendable {
                 t.column("percent", .integer).notNull()
             }
         }
+        migrator.registerMigration("v3") { db in
+            try db.create(table: "portfolioDay", options: .withoutRowID) { t in
+                t.column("source", .text).notNull()
+                t.column("currency", .text).notNull()
+                t.column("day", .integer).notNull()
+                t.column("value", .integer).notNull()
+                t.column("fromPrices", .integer)
+                t.column("round", .integer).notNull()
+                t.primaryKey(["source", "currency", "day"])
+            }
+        }
         return migrator
     }
 
@@ -179,6 +191,32 @@ public final class PortfolioDatabase: Sendable {
     }
 
     private static func decode(_ versions: String) -> [String] { (try? JSONDecoder().decode([String].self, from: Data(versions.utf8))) ?? [] }
+
+    // MARK: The value of each day
+
+    /// Oldest first, in euro. None until all of them have come once: half a history would show changes that never were.
+    public func days() throws -> [PortfolioDay] { try db.read { try Self.days($0) } }
+
+    /// The same without holding up the caller.
+    public func currentDays() async throws -> [PortfolioDay] { try await db.read { try Self.days($0) } }
+
+    private static func days(_ db: Database) throws -> [PortfolioDay] {
+        guard try FeedPosition.read(db, SyncedData.values.name).complete else { return [] }
+        let rows = try Row.fetchAll(db, sql: "SELECT day, value, fromPrices FROM portfolioDay WHERE source = 'cardmarket' AND currency = 'EUR' ORDER BY day")
+        return rows.map { PortfolioDay(day: Day(number: $0["day"]), value: $0["value"], fromPrices: $0["fromPrices"]) }
+    }
+
+    /// For previews and tests: these in place of all there were, as when they have come from the server.
+    public func store(_ days: [PortfolioDay]) throws {
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM portfolioDay")
+            for day in days {
+                try db.cachedStatement(sql: "INSERT INTO portfolioDay (source, currency, day, value, fromPrices, round) VALUES ('cardmarket', 'EUR', ?, ?, ?, 1)")
+                    .execute(arguments: [day.day.number, day.value, day.fromPrices])
+            }
+            try FeedPosition(cursor: nil, round: 1, fetchingAll: false, complete: true).save(db, SyncedData.values.name)
+        }
+    }
 
     // MARK: Changes made here
 
