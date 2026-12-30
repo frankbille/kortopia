@@ -157,13 +157,14 @@ private struct CopyLineRow<Choices: View>: View {
     }
 
     private var count: some View {
-        Stepper { Text(verbatim: spokenName) } onIncrement: {
+        Stepper { EmptyView() } onIncrement: {
             copies.addOne(to: line)
         } onDecrement: {
             if line.count > 1 { copies.removeOne(from: line) } else { remove() }
         }
-        .labelsHidden()
+        // Without a label rather than with a hidden one, which makes the control darker.
         .fixedSize()
+        .accessibilityLabel(Text(verbatim: spokenName))
         .accessibilityValue(Text("\(line.count) cards"))
     }
 
