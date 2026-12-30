@@ -70,7 +70,7 @@ nothing without the verifier that only this attempt has.
   that the cards are still on the server only when the server has just said so (`SyncModel.loss`).
 
 **The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite`, and in `servers/<hash of the address>/` the cards and prices
-(`catalog-<version>.sqlite`) and the pictures. They are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
+(`catalog-<version>.sqlite`), the scanner's fingerprints and the pictures. The first two are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
 second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again. A new
 table, as the one for the exchange rates, is a migration instead, and what is there stays.
 
@@ -79,7 +79,8 @@ meanwhile harms nothing. Only `pictures` and what a deletion that was cut off ha
 in the same folder, and the portfolio, what waits to be sent and the saved scans are elsewhere. `PictureDeletionTests` compares every other file before and after.
 On a Mac, 40,000 pictures take 1 second to count and 6 to delete. Neither makes a download or the scanner wait.
 
-**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
+**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, cards and fingerprints in English, so that scanning can begin, and then
+the same for the other languages, page by page. Each page is saved together with the cursor that says how far
 it came, so it can be cut off anywhere and goes on from there. **Another kind of data** is one more
 `Feed` with its table. The exchange rates aren't one: they are a single small
 answer, asked for with its ETag, and take the place of the ones before. They are fetched beside all the rest, so a server that is slow with them, or fails, holds back neither changes nor prices.
@@ -105,6 +106,21 @@ answer, asked for with its ETag, and take the place of the ones before. They are
 requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 5 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
+
+### The cards for the scanner
+
+Everybody gets the fingerprints of all cards in all languages: there is nothing to choose. In December 2026 that is 42,600 of them, about 133 MB to fetch, of which
+65 MB are the English ones, and about 138 MB on the phone. After that only what is new.
+
+- **`FingerprintStore`** keeps them as one file for each language, 3,072 bytes for each, and a small database that says whose each row is. The scanner maps the
+  files, so a row that is saved is **never written over or moved**: new ones go last, and when too many are nobody's, another file is made and takes over. The rows are on the disk before
+  the database counts on them. So a download that is cut off, a phone that is full or an app that is closed leaves what was there.
+- **A language is scanned when all of it is here** (`KnownCards`), cards and fingerprints: with half a language a card could be taken for the one that looks like it. English comes first,
+  so that is what the scanner starts with. Until then the panel says how far it is, or why nothing comes. The other languages join while the scanner runs.
+- What is there goes on being used while something newer comes, also when the server says "start over".
+- They stay when the user signs out, like the pictures, so the next one can scan at once.
+- `CardRecognizer.method` is how the fingerprints are made, and the app asks for that kind only. A server without it answers 404: the app says so and goes on with what it has.
+- iOS gives the app about half a minute after it is left. Then the download stops, and goes on when the app is open again.
 
 ## The condition of a card
 
@@ -255,14 +271,15 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 The approach was settled in a prototype and works; build on it rather than researching it again. It uses only Apple's Vision framework.
 
 1. **Crop**: the guide on the screen, and also the card's own outline when one is found that overlaps the guide by more than 60%.
-2. **Fingerprint** the artwork and the whole card (`VNGenerateImageFeaturePrintRequest`, revision 2) and compare with every card, brute force.
+2. **Fingerprint** the artwork and the whole card (`VNGenerateImageFeaturePrintRequest`, revision 2) and compare with every card, brute force, each language by itself.
 3. **Read the number**: bottom left on cards since 2017, bottom right before. The corner where the best artwork match has it is read
    first, and the other one only when that didn't confirm a card. The forms are "12/198", "60a/122", "TG1/TG30", "SL1" (also SH, AR, RT)
-   and promo codes such as "SVP 45" and "SWSH 1".
+   and promo codes such as "SVP 45" and "SWSH 1", and "12/SV-P" on Asian ones.
 4. **Look for the stamp** (`StampDetector`), only when the cards it could be are both with and without the anniversary stamp: a flat
    yellow mouse head with black-tipped ears and a red digit on each cheek. It looks at the colours of the straightened card and
    takes about 2 ms.
-5. **Decide** over several frames (`ScanTracker`, where the thresholds are):
+5. **Read what the text is written with** (`CardScript`), only when something depends on it. See "Which language" below.
+6. **Decide** over several frames (`ScanTracker`, where the thresholds are):
 
 | Outcome | Rule |
 |---|---|
@@ -270,7 +287,8 @@ The approach was settled in a prototype and works; build on it rather than resea
 | Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number, and no other card with the same artwork. |
 | Accept by number only | The card has no reference image: the same code read 3 times, a code no other card has, no close rival, no clear artwork match. |
 | Accept by stamp | The stamp is seen in 2 frames and only one of the cards it could be has one. With two, the question is only between them. |
-| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). |
+| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). Also when the text can't say which language it is. |
+| Another language | The text is written with something that none of the cards it looks like is, in 2 frames. The panel says which language, and that the card isn't here. |
 | Gone | Similarity below 0.60 for 5 frames. The same card can then be scanned again. |
 
 "The same artwork" is decided while scanning (`CardIndex.sharingArtwork`), by comparing the artwork of the card with every other:
@@ -278,6 +296,20 @@ similarity of 0.90, 0.80 for cards with the same name, or 0.65 for two cards mar
 cards that are printed again (same name, text and illustrator) in a set of reprints, or as a card there is no picture of. Cards with the
 same name and number always count, whatever they look like. Two cards known to be drawn by different people need 0.90, as if their
 names differed.
+
+### Which language
+
+The same artwork is printed in several languages, often with the same number, so neither says which card it is. **The language is read, never guessed** (`CardLanguage.swift`).
+
+- **Each language is searched by itself**, and within one everything is decided as if there were no others. So English cards aren't asked about more often because the Japanese ones are there.
+- **The script** is read from the text in the lower half of the card: kana is Japanese, and traditional and simplified Chinese are told apart by the characters that only one of them has.
+  Too few letters, or a mix, says nothing. It takes 100 to 150 ms, five times as long as anything else, so it is read only when several languages are possible, when the card may be in another language than English, or when there
+  is only the artwork to go by. After two equal readings it isn't read again for that card.
+- **In English** the number or the artwork is enough, as before. **For the others the text has to say it too**, and a number counts only for one of the three best matches: sets of the same size are
+  many, and a card may be known in only one of its languages.
+- When the text can't be read the app asks, also when only one card is left to choose from: the same card may exist in a language that Kortopia doesn't have it in.
+- **The number isn't in the data for Asian cards.** It is made from the card's number and the size of its set (`AsianNumber`). Three sets have a wrong size at the source and are corrected there.
+- A new language is a line in `CardLanguage.all`, what it is written with in `CardScript`, and the checks below.
 
 What was learned:
 
@@ -298,7 +330,7 @@ What was learned:
 - The plain wide-angle camera starts fastest. It is zoomed so that a card fills the guide at the closest distance the lens can focus.
 - The first Vision call is slow, so a dummy frame is run while the camera starts.
 - Fingerprints made on the Mac work on the iPhone, as long as the Vision revision and the crop regions are the same. If either changes, raise
-  `CardGeometry.version` and rebuild all card data (`scripts/update_cards.sh --force`).
+  `CardGeometry.version`. That is a new method (`CardRecognizer.method`): all fingerprints on the server have to be made again before the app can scan with it.
 
 ## Card data
 
@@ -340,15 +372,25 @@ swift run -c release --package-path Packages/CardScanner cardtool bench       # 
 ```
 
 Baseline for `photos`: 48 frames, 44 decided or asked correctly (8 of them by asking: 30th Classic cards whose stamp isn't found, mostly
-sideways ones, and a few lookalikes), **0 wrong**, 4 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 856
-scans, 766 right, 82 asked, 2 asked without the right card (energies of the trainer kits), 6 undecided, 0 wrong. `scan 400 --unknown`: 2 to 3%
+sideways ones, and a few lookalikes), **0 wrong**, 4 undecided. It replays one saved frame per scan, so it is harsher than live scanning. All languages are always
+loaded, and **0 wrong** is what counts in each:
+
+| Check | Scans | Right | Asked | Undecided | Wrong |
+|---|---|---|---|---|---|
+| `scan 45 --each --language=en` | 856 | 770 | 81, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
+| `scan 300 --language=ja` | 300 | 289 | 11 | 0 | 0 |
+| `scan 300 --language=zh-tw` | 300 | 261 | 35 | 4 | 0 |
+| `scan 300 --language=zh-cn`, all there are | 48 | 26 | 20 | 2 | 0 |
+
+Many simplified Chinese ones are asked about because the set is mostly trainers and energies with little text on them, so the language can't be read. The right card is then the
+only choice. There are no real photos of Asian cards yet. `scan 400 --unknown`: 2 to 3%
 accepted as another card, nearly all on a number shared with a card that looks faintly alike. Simulated scans are easier than real ones and
 only good for catching regressions, and there are no real photos of cards from before 2023.
 
 A misread digit can still give a wrong card in a simulated scan, when another card with the same name has that number: COL 62 Magmar is taken for HGSS 2-52 in 5
 of 200 scans. The same energy in one trainer kit has several numbers, so there it can be the wrong one of them.
 
-On a Mac: the cards load in about 70 ms, and a search takes about 1 ms.
+On a Mac: the 42,600 cards load in about 70 ms, and a search takes about 2 ms.
 
 The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
 To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier
@@ -410,7 +452,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   top of the portfolio is used, the sheet opens on signing in at once.
   - The language is changed in iOS. `UIPrefersShowingLanguageSettings` makes iOS show the choice also on a phone with only one language.
   - The sizes are counted each time the screen opens, behind everything else, and the counting stops when it closes.
-  - The cards and the newest set are the scanner's own (`CardData`), not the server's: what can be scanned.
+  - The cards and the newest set are the server's, in all languages, as far as they have come.
   - The sources are what the server's data comes from today: `kortopia-sync` has them. Change the texts when it gets another. The exchange rates the server
     gets by itself, from the European Central Bank.
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
@@ -471,7 +513,9 @@ GitHub starts the app.
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
 - DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+  `fetching|fetching-no-answer|other-language|other-language-coming|`
   `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
+- DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
 - DEBUG: `-rates none` is the sample data before any exchange rates have come. The ones it has otherwise are invented.
@@ -479,7 +523,8 @@ GitHub starts the app.
   it is the user's own comparison, and `-card <id,id>` scans those cards.
 - DEBUG: `-screen trade-done` is the overview of what finishing does, `trade-attention` with cards of ours that aren't in the portfolio, in another version and
   in another condition, `trade-finished` after confirming, `trade-undo` that closed again, and `trade-changed` after the portfolio changed behind the overview.
-- DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
+- An id without a language in front is an English one, here and for `-card`: `ja/SV2a`.
+- DEBUG: `-screen set` opens the set `-set <id>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
   With `-screen choose-preview` it is the card whose preview is open, added to the choices if it
