@@ -52,6 +52,12 @@ enum PriceText {
             .precision(.fractionLength(abs(amount) < 100 ? 2 : 0)).locale(locale))
     }
 
+    /// The same as VoiceOver says it, as it may pass over a sign.
+    static func spokenChange(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        let amount = change(abs(cents), locale: locale).replacing("+", with: "")
+        return cents == 0 ? amount : cents > 0 ? String(localized: "plus \(amount)") : String(localized: "minus \(amount)")
+    }
+
     /// The part of the value that prices were behind, without a sign: the amount beside it has one.
     static func percent(_ share: Double, locale: Locale = .autoupdatingCurrent) -> String {
         abs(share).formatted(.percent.precision(.fractionLength(abs(share) < 0.0995 ? 1 : 0)).locale(locale))

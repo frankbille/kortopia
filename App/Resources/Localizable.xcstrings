@@ -847,6 +847,16 @@
         }
       }
     },
+    "minus %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minus %@"
+          }
+        }
+      }
+    },
     "Missing" : {
       "localizations" : {
         "da" : {
@@ -1123,6 +1133,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Billeder af de seneste scanninger, så scanneren kan blive bedre. De forlader aldrig denne enhed af sig selv."
+          }
+        }
+      }
+    },
+    "plus %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plus %@"
           }
         }
       }

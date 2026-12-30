@@ -110,6 +110,11 @@ struct ChangeTexts {
         #expect(PriceText.percent(share, locale: danish) == inDanish + "\u{a0}%")
     }
 
+    @Test func voiceOverSaysTheSignInWords() {
+        #expect(PriceText.spokenChange(31_200, locale: english) == "plus €312" && PriceText.spokenChange(-45, locale: english) == "minus €0.45")
+        #expect(PriceText.spokenChange(0, locale: english) == "€0.00" && PriceText.spokenChange(-45, locale: danish) == "minus 3,36\u{a0}kr.")
+    }
+
     @Test func centsInTheShownCurrency() {
         #expect(PriceText.shown(1234, locale: english) == 12.34)
         #expect(abs(PriceText.shown(1000, locale: danish) - 74.7) < 1e-9)

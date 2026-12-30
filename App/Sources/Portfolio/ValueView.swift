@@ -114,7 +114,7 @@ private struct ValueChange: View {
     }
 
     @ViewBuilder private var parts: some View {
-        part(change.prices == 0 ? "equal" : change.prices > 0 ? "arrow.up.right" : "arrow.down.right", ValueChart.color(rising: change.prices >= 0),
+        part(change.prices == 0 ? "equal" : change.prices > 0 ? "arrow.up.right" : "arrow.down.right", change.prices == 0 ? .secondary : ValueChart.color(rising: change.prices > 0),
              Text("Prices"), change.prices, change.share)
         part("square.stack.fill", .secondary, Text("Cards"), change.cards, nil)
     }
@@ -127,7 +127,10 @@ private struct ValueChange: View {
             if let share, cents != 0 { Text(verbatim: "(\(PriceText.percent(share)))").foregroundStyle(.secondary).monospacedDigit() }
         }
         .lineLimit(1).minimumScaleFactor(0.6)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement()
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(name)
+        .accessibilityValue(Text(verbatim: ([PriceText.spokenChange(cents)] + (cents == 0 ? [] : [share].compactMap(\.self).map { PriceText.percent($0) })).joined(separator: ", ")))
     }
 }
 
