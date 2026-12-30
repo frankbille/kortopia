@@ -8,7 +8,8 @@ extension Date {
 
 /// Something done to one copy, as it waits in the queue and as the server gets it.
 struct PortfolioChange: Encodable, Equatable, Sendable {
-    enum Kind: String, Encodable { case add, change, remove }
+    /// "restore" undoes a removal, as if the copy had been there all the time. It needs only the copy.
+    enum Kind: String, Encodable { case add, change, remove, restore }
 
     /// The server does nothing when it gets the same one again.
     var id: String
