@@ -42,7 +42,7 @@ private struct Table {
     /// Two alike, one of which is traded, another version of the same card, and another card.
     let spare, out, other, second: String
     let cards: [TradeCard]
-    let taking: [TradedCopy]
+    let taking: [ShownCopy]
     var portfolio: PortfolioDatabase { phone.portfolio }
     var added: [String] { get throws { try phone.kept.keys.filter { ![spare, out, other, second].contains($0) } } }
 
@@ -62,8 +62,8 @@ private struct Table {
                  TradeCard(card: card("sv01-003"), side: .theirs, version: received, condition: "poor", place: 3),
                  TradeCard(card: card("sv01-002"), side: .ours, version: "normal", condition: "played", copy: second, place: 2),
                  TradeCard(card: card(), side: .ours, version: "normal", condition: "good", copy: out, place: 1)]
-        taking = [TradedCopy(id: second, cardID: "en/sv01-002", version: "normal", condition: "played"),
-                  TradedCopy(id: out, cardID: "en/sv01-001", version: "normal", condition: "good")]
+        taking = [ShownCopy(id: second, cardID: "en/sv01-002", version: "normal", condition: "played"),
+                  ShownCopy(id: out, cardID: "en/sv01-001", version: "normal", condition: "good")]
         try portfolio.saveTrade(cards)
     }
 
@@ -134,11 +134,11 @@ private struct Table {
         case .gone: try table.portfolio.remove([table.out])
         case .condition: try table.portfolio.change([table.out], condition: "poor")
         case .version: try table.portfolio.change([table.out], to: "reverse")
-        case .card: taking[1] = TradedCopy(id: table.out, cardID: "en/sv01-009", version: "normal", condition: "good")
+        case .card: taking[1] = ShownCopy(id: table.out, cardID: "en/sv01-009", version: "normal", condition: "good")
         case .twice: taking.append(taking[0])
         }
         let before = try dump(table.portfolio)
-        #expect(throws: TradeError.changed) { try table.portfolio.finishTrade(table.cards, taking: taking) }
+        #expect(throws: PortfolioError.changed) { try table.portfolio.finishTrade(table.cards, taking: taking) }
         #expect(try dump(table.portfolio) == before)
     }
 
@@ -179,7 +179,7 @@ private struct Table {
         let cards = [TradeCard(card: card("sv01-003"), side: .theirs, version: "reverse", place: 2),
                      TradeCard(card: card(), side: .ours, version: "normal", copy: id, place: 1)]
         try database.saveTrade(cards)
-        _ = try database.finishTrade(cards, taking: [TradedCopy(id: id, cardID: "en/sv01-001", version: "normal", condition: "")])
+        _ = try database.finishTrade(cards, taking: [ShownCopy(id: id, cardID: "en/sv01-001", version: "normal", condition: "")])
         database.close()
         database = try PortfolioDatabase(url: url, owner: "mira")
         #expect(try database.tradeCards().isEmpty && database.entries().map(\.card.id) == ["en/sv01-003"])
@@ -385,7 +385,7 @@ private struct Table {
         let id = table.other, before = try table.phone.kept
         let cards = [TradeCard(card: card(), side: .ours, version: "reverse", copy: id, place: 1)]
         try table.portfolio.saveTrade(cards, removing: table.cards.map(\.id))
-        let trade = try table.portfolio.finishTrade(cards, taking: [TradedCopy(id: id, cardID: "en/sv01-001", version: "reverse", condition: "")])
+        let trade = try table.portfolio.finishTrade(cards, taking: [ShownCopy(id: id, cardID: "en/sv01-001", version: "reverse", condition: "")])
         try await table.sync()
         try table.portfolio.undoTrade(trade)
         try await table.sync()

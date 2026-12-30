@@ -9,7 +9,7 @@ struct SetView: View {
     @Environment(SyncModel.self) private var sync
     @AppStorage("setScope") private var scope = SetModel.Scope.all
     @AppStorage("setOrder") private var order = SetModel.Order(.number)
-    @State private var open: PortfolioEntry?
+    @State private var open: SetModel.Item?
     @State private var missing: SetModel.Item?
     @State private var titleHeight: CGFloat = 0
     /// The name at the top has scrolled away, so the bar shows it.
@@ -63,7 +63,7 @@ struct SetView: View {
             }
         }
         .onChange(of: returns) { (open, missing) = (nil, nil) }
-        .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id) }
+        .sheet(item: $open) { CardDetailView(portfolio: portfolio, card: $0.card) }
         .sheet(item: $missing) { MissingCardPreview(portfolio: portfolio, card: $0.card) }
         .saveFailedAlert(portfolio, active: open == nil && missing == nil)
     }
@@ -103,59 +103,22 @@ struct SetView: View {
 
     // MARK: The cards
 
-    @ViewBuilder private func cell(_ item: SetModel.Item, among shown: SetModel.Scope) -> some View {
-        if !item.owned {
-            Button { missing = item } label: { card(item, among: shown) }
-                .buttonStyle(.plain)
-        } else if item.entries.count == 1 {
-            Button { open = item.entries[0] } label: { card(item, among: shown) }
-                .buttonStyle(.plain)
-        } else {
-            VersionsButton(portfolio: portfolio, item: item, open: $open) { card(item, among: shown) }
-        }
+    private func cell(_ item: SetModel.Item, among shown: SetModel.Scope) -> some View {
+        Button { if item.owned { open = item } else { missing = item } } label: { card(item, among: shown) }
+            .buttonStyle(.plain)
     }
 
     private func card(_ item: SetModel.Item, among shown: SetModel.Scope) -> CardCell {
-        var detail = item.card.number
-        if item.entries.count > 1 {
-            detail += " · " + String(localized: "\(item.entries.count) versions")
-        } else if let entry = item.entries.first {
-            detail = CardCell.detail(item.card, version: entry.version)
-        }
+        let versions = item.entries.count > 1 ? CopyText.versions(item.entries) : nil
+        let detail = item.entries.count == 1 ? CardCell.detail(item.card, version: item.entries[0].version) : item.card.number
         let worth = model.worth(item), known = model.isPriceKnown(item)
         // With several versions there is no one condition to show.
         let copies = item.entries.count == 1 ? item.entries[0].copies : []
-        return CardCell(card: item.card, detail: detail, value: CardCell.value(worth, known: known, priceText), quantity: item.quantity,
+        return CardCell(card: item.card, detail: detail, versions: versions, value: CardCell.value(worth, known: known, priceText), quantity: item.quantity,
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
                         spoken: CardLabel.list(item.card.spokenName, [detail, CardCell.spoken(worth, known: known, priceText)]),
-                        state: item.owned ? CardCell.state(String(localized: "You have \(item.quantity)"), copies) : Text("Missing"))
-    }
-}
-
-/// A card that we have several versions of: a tap asks which one to open. Not a `Menu`, which hides the card while it is open.
-private struct VersionsButton<Label: View>: View {
-    let portfolio: Portfolio
-    let item: SetModel.Item
-    @Binding var open: PortfolioEntry?
-    @ViewBuilder let label: Label
-    @State private var asking = false
-    @Environment(\.returns) private var returns
-    @Environment(\.priceText) private var priceText
-
-    var body: some View {
-        Button { asking = true } label: { label }
-            .buttonStyle(.plain)
-            .confirmationDialog("Which version?", isPresented: $asking, titleVisibility: .visible) {
-                let names = VersionName.names(item.card.versions)
-                ForEach(item.entries) { entry in
-                    let name = names[entry.version] ?? VersionName.name(entry.version)
-                    let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
-                    let line = { (value: String) in [name, "×\(entry.quantity)", value].filter { !$0.isEmpty }.joined(separator: " · ") }
-                    Button { open = entry } label: { Text(verbatim: line(CardCell.value(worth, known: known, priceText))) }
-                        .accessibilityLabel(Text(verbatim: line(CardCell.spoken(worth, known: known, priceText))))
-                }
-            }
-            .onChange(of: returns) { asking = false }
+                        state: item.owned ? CardCell.state([String(localized: "You have \(item.quantity)"), versions].compactMap(\.self).joined(separator: ", "), copies)
+                            : Text("Missing"))
     }
 }
 

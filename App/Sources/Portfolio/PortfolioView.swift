@@ -33,17 +33,16 @@ struct PortfolioView: View {
         .onAppear {
             portfolio.prices.load(portfolio.entries.map(\.card.id))
             home.history.load()
-            if let screen = DebugLaunch.screen, ["card", "conditions", "condition-help"].contains(screen) {
-                let id = DebugScreens.id(DebugLaunch.card ?? "sv08.5-074"), ours = portfolio.entries.filter { $0.card.id == id }
-                // The conditions are those of several copies.
-                open = screen == "conditions" ? ours.first { $0.quantity > 1 } ?? ours.first : ours.first
+            if let screen = DebugLaunch.screen, ["card", "condition-help"].contains(screen) {
+                let id = DebugScreens.id(DebugLaunch.card ?? "sv08.5-074")
+                open = portfolio.entries.first { $0.card.id == id }
             }
             if let screen = DebugLaunch.screen, ["set", "set-card", "set-unknown"].contains(screen) {
                 let id = DebugScreens.id(DebugLaunch.set ?? "sv03.5")
                 openSet = setModel(id, name: portfolio.entries.first { $0.card.setKey == id }?.card.setName ?? id)
             }
         }
-        .sheet(item: $open) { CardDetailView(portfolio: portfolio, id: $0.id, cardList: home.cardList) }
+        .sheet(item: $open) { CardDetailView(portfolio: portfolio, card: $0.card, version: $0.version, cardList: home.cardList) }
         .onChange(of: returns) { open = nil }
         .sheet(isPresented: $showSettings, onDismiss: { home.again = nil }) { SettingsView(home: home, signOut: signOut) }
         .saveFailedAlert(portfolio, active: open == nil && openSet == nil)

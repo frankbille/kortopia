@@ -1,102 +1,95 @@
 import KortopiaKit
 import SwiftUI
 
+/// A card with all our copies of it, whatever their version.
 struct CardDetailView: View {
-    let portfolio: Portfolio
-    let id: PortfolioEntry.ID
+    private let portfolio: Portfolio
     /// To open the set of the card. Nil: the card was opened from its set, which is right behind it.
-    var cardList: CardList?
+    private let cardList: CardList?
+    @State private var copies: CardCopies
     @State private var openSet: SetModel?
+    /// The copies that the user is asked about, as they were when it was asked.
+    @State private var removing: [CopyLine] = []
     @State private var confirmRemove = false
-    @State private var showConditions = false
     @State private var conditionHelp = false
     /// The explanation of the calculated price, with text too large for a popover.
     @State private var priceHelp = false
-    /// Fewer copies were asked for and they differ: which one goes?
-    @State private var askWhich = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.priceText) private var priceText
 
+    /// - Parameter version: the one that was tapped, whose lines come first.
+    init(portfolio: Portfolio, card: SavedCard, version: String? = nil, cardList: CardList? = nil) {
+        (self.portfolio, self.cardList) = (portfolio, cardList)
+        _copies = State(initialValue: CardCopies(portfolio: portfolio, card: card, opened: version))
+    }
+
+    private var card: SavedCard { copies.card }
+
     var body: some View {
         NavigationStack {
-            // Not a `Group`: without the card it would be nothing, and take the open set along.
-            ZStack {
-                if let entry = portfolio.current(id) {
-                    GeometryReader { geometry in
-                        if geometry.size.width > 600 {
-                            HStack(spacing: 0) {
-                                picture(entry).padding(20).frame(width: geometry.size.width * 0.45)
-                                list(entry, withPicture: false)
-                            }
-                        } else {
-                            list(entry, withPicture: true)
-                        }
+            GeometryReader { geometry in
+                if geometry.size.width > 600 {
+                    HStack(spacing: 0) {
+                        picture.padding(20).frame(width: geometry.size.width * 0.45)
+                        list(pictureHeight: nil)
                     }
-                    .navigationTitle(Text.name(of: entry.card))
+                } else {
+                    // Lower on a small phone, so that our copies show under it.
+                    list(pictureHeight: min(380, geometry.size.height * 0.45))
                 }
             }
+            .navigationTitle(Text.name(of: card))
             .background(Color(.systemGroupedBackground))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
             }
-            .navigationDestination(isPresented: $showConditions) { ConditionsView(portfolio: portfolio, id: id) }
-            .navigationDestination(item: $openSet) { set in
-                // The card can be removed from its set. Then there is none to go back to, only the screen it was opened from.
-                let removed = portfolio.current(id) == nil
-                SetView(portfolio: portfolio, model: set)
-                    .navigationBarBackButtonHidden(removed)
-                    .toolbar {
-                        if removed {
-                            ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-                        }
-                    }
-            }
+            .navigationDestination(item: $openSet) { SetView(portfolio: portfolio, model: $0) }
         }
         .presentationSizing(.page)
         .saveFailedAlert(portfolio, active: openSet == nil)
         .sheet(isPresented: $conditionHelp) { ConditionHelp() }
         .sheet(isPresented: $priceHelp) { PriceByConditionHelpSheet() }
+        // Set here and not from the start, so that it is presented.
         .onAppear {
-            // Set here and not from the start, so that the push happens.
-            if DebugLaunch.screen == "conditions" { showConditions = true }
+            portfolio.prices.load([card.id])
             if DebugLaunch.screen == "condition-help" { conditionHelp = true }
         }
     }
 
-    private func showSet(of card: SavedCard) {
+    private func showSet() {
         guard let cardList else { return dismiss() }
         // Once, also with a double tap.
         guard openSet == nil else { return }
         openSet = SetModel(id: card.setKey, name: card.setName, portfolio: portfolio, list: cardList)
     }
 
-    private func picture(_ entry: PortfolioEntry) -> some View {
-        CardImageView(entry.card, size: .large)
+    private var picture: some View {
+        CardImageView(card, size: .large)
             .shadow(radius: 8, y: 4)
     }
 
-    private func list(_ entry: PortfolioEntry, withPicture: Bool) -> some View {
-        let prices = portfolio.prices[entry.card.id]
-        let versions = unique(entry.card.versions + [entry.version] + (prices?.prices.map(\.version) ?? []))
-        let names = VersionName.names(versions)
+    private func list(pictureHeight: CGFloat?) -> some View {
+        let lines = copies.lines, count = lines.reduce(0) { $0 + $1.count }
         return List {
-            if withPicture {
-                picture(entry)
-                    .frame(maxHeight: 380)
+            if let pictureHeight {
+                picture
+                    .frame(maxHeight: pictureHeight)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
+            CopiesSection(copies: copies, lines: lines, remove: ask, conditionHelp: { conditionHelp = true }, priceHelp: { priceHelp = true })
             Section {
-                LabeledContent("Language", value: LanguageName.name(entry.card.language))
-                Button { showSet(of: entry.card) } label: {
+                LabeledContent("Language", value: LanguageName.name(card.language))
+                Button(action: showSet) {
                     LabeledContent("Set") {
                         HStack(spacing: 6) {
                             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) {
-                                Text.name(entry.card.setName, in: entry.card.language)
-                                if !entry.card.isEnglish { Text(verbatim: entry.card.setID).font(.footnote) }
+                                Text.name(card.setName, in: card.language)
+                                if !card.isEnglish { Text(verbatim: card.setID).font(.footnote) }
                             }
                             Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                                 .accessibilityHidden(true)
@@ -105,95 +98,60 @@ struct CardDetailView: View {
                 }
                 .tint(.primary)
                 .accessibilityHint(Text("Shows the set"))
-                LabeledContent("Number", value: entry.card.number)
-                Stepper(value: quantity(entry), in: 1...max(999, entry.quantity)) {
-                    LabeledContent("Quantity", value: entry.quantity.formatted())
-                }
-                .confirmationDialog("Which card do you want to remove?", isPresented: $askWhich, titleVisibility: .visible) {
-                    ForEach(CardCondition.counts(entry.copies), id: \.code) { each in
-                        Button {
-                            portfolio.removeOne(of: entry, condition: each.code)
-                        } label: {
-                            Text(verbatim: CardCondition.name(each.code) + (each.count > 1 ? " · ×\(each.count)" : ""))
-                        }
-                    }
-                }
-                let choices = unique(entry.card.versions + [entry.version]).filter { !$0.isEmpty || entry.version.isEmpty }
-                if choices.count > 1 {
-                    Picker("Version", selection: version(entry)) {
-                        ForEach(choices, id: \.self) { Text(verbatim: names[$0] ?? $0).tag($0) }
-                    }
-                }
-                condition(entry)
+                LabeledContent("Number", value: card.number)
             }
-            PriceByCondition(portfolio: portfolio, entry: entry) { priceHelp = true }
-            Section {
-                ForEach(prices?.prices ?? [], id: \.version) { price in
-                    LabeledContent {
-                        VStack(alignment: .trailing) {
-                            Text(verbatim: priceText.amount(price) ?? PriceText.none).foregroundStyle(.primary).monospacedDigit()
-                            Text(verbatim: "Cardmarket").font(.caption)
-                        }
-                    } label: {
-                        Text(verbatim: names[price.version] ?? price.version)
-                            .fontWeight(price.version == entry.version ? .semibold : .regular)
-                    }
+            prices(owned: Set(lines.map(\.version)))
+            // One copy is removed on its line.
+            if count > 1 {
+                Section {
+                    Button("Remove from portfolio", systemImage: "trash", role: .destructive) { ask(lines) }
+                        .foregroundStyle(.red)
                 }
-                if prices == nil { Text("Price not fetched yet") } else if prices?.prices.isEmpty == true { Text("No price") }
-            } header: {
-                Text("Price per card")
-            } footer: {
-                if let day = PriceText.day(prices?.day) { Text("Prices from \(PriceText.day(day))") }
-            }
-            Section {
-                Button("Remove from portfolio", systemImage: "trash", role: .destructive) { confirmRemove = true }
-                    .foregroundStyle(.red)
             }
         }
-        .alert("Remove \(entry.card.name)?", isPresented: $confirmRemove) {
+        .animation(reduceMotion ? nil : .default, value: lines)
+        .alert(question, isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
-                if portfolio.remove(entry) { dismiss() }
+                // Nothing is left of the card: back to where it was opened.
+                if copies.remove(removing), copies.lines.isEmpty { dismiss() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(entry.quantity) cards are removed from your portfolio.")
+            Text("\(removing.reduce(0) { $0 + $1.count }) cards are removed from your portfolio.")
         }
     }
 
-    /// One copy is set right here, several have a screen of their own.
-    @ViewBuilder private func condition(_ entry: PortfolioEntry) -> some View {
-        if entry.quantity == 1 {
-            ConditionMenu(title: Text("Condition"), condition: entry.copies[0].condition, help: { conditionHelp = true }) {
-                portfolio.setCondition($0, of: entry.copies, in: entry)
-            }
-        } else {
-            Button { showConditions = true } label: {
-                LabeledContent("Condition") {
-                    HStack(spacing: 6) {
-                        // With large text it is under the title.
-                        Text(verbatim: CardCondition.summary(entry.copies)).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
-                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
+    private func ask(_ lines: [CopyLine]) {
+        removing = lines
+        confirmRemove = true
+    }
+
+    /// By what tells the copies from the others, when there are any.
+    private var question: Text {
+        guard removing.count == 1, let line = removing.first, copies.lines.count > 1 else { return Text("Remove \(card.name)?") }
+        let what = [copies.names[line.version] ?? line.version, line.condition.isEmpty ? "" : CardCondition.name(line.condition)].filter { !$0.isEmpty }
+        return Text("Remove \(what.isEmpty ? card.name : what.joined(separator: ", "))?")
+    }
+
+    private func prices(owned: Set<String>) -> some View {
+        let prices = portfolio.prices[card.id], names = copies.names
+        return Section {
+            ForEach(prices?.prices ?? [], id: \.version) { price in
+                LabeledContent {
+                    VStack(alignment: .trailing) {
+                        Text(verbatim: priceText.amount(price) ?? PriceText.none).foregroundStyle(.primary).monospacedDigit()
+                        Text(verbatim: "Cardmarket").font(.caption)
                     }
+                } label: {
+                    Text(verbatim: names[price.version] ?? price.version)
+                        .fontWeight(owned.contains(price.version) ? .semibold : .regular)
                 }
             }
-            .tint(.primary)
+            if prices == nil { Text("Price not fetched yet") } else if prices?.prices.isEmpty == true { Text("No price") }
+        } header: {
+            Text("Price per card")
+        } footer: {
+            if let day = PriceText.day(prices?.day) { Text("Prices from \(PriceText.day(day))") }
         }
-    }
-
-    private func unique(_ versions: [String]) -> [String] {
-        versions.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-    }
-
-    private func quantity(_ entry: PortfolioEntry) -> Binding<Int> {
-        Binding(get: { entry.quantity }, set: { new in
-            if new < entry.quantity, Set(entry.copies.map(\.condition)).count > 1 { askWhich = true } else { portfolio.setQuantity(new, of: entry) }
-        })
-    }
-
-    private func version(_ entry: PortfolioEntry) -> Binding<String> {
-        Binding(get: { entry.version }, set: { new in
-            _ = portfolio.changeVersion(of: entry, to: new)
-        })
     }
 }

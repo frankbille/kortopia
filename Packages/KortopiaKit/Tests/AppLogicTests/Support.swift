@@ -45,3 +45,49 @@ extension Portfolio {
     /// The cards in the order they are shown, without the headers.
     func list(_ order: Order, matching search: String = "") -> [PortfolioEntry] { groups(order, matching: search).flatMap(\.entries) }
 }
+
+/// Short ways to do to an entry what the card's page does to lines, for tests that are about something else.
+extension Portfolio {
+    /// The copy as it is now, as a line of its own.
+    private func line(of copy: PortfolioCopy) -> CopyLine? {
+        for entry in entries {
+            if let now = entry.copies.first(where: { $0.id == copy.id }) {
+                return CopyLine(cardID: entry.card.id, version: entry.version, condition: now.condition, copies: [now])
+            }
+        }
+        return nil
+    }
+
+    /// 0 removes the entry. Fewer copies take the newest there are now.
+    @discardableResult
+    func setQuantity(_ quantity: Int, of entry: PortfolioEntry) -> Bool {
+        let more = max(quantity, 0) - entry.quantity
+        if quantity <= 0 { return remove(entry) }
+        if more > 0 { return (0..<more).allSatisfy { _ in add(entry.card, version: entry.version) } }
+        let copies = self.entry(entry.id)?.copies ?? []
+        return remove(copies.prefix(-more).compactMap(line(of:))) == .done
+    }
+
+    /// The entry that now holds the cards.
+    @discardableResult
+    func changeVersion(of entry: PortfolioEntry, to version: String) -> PortfolioEntry? {
+        guard version != entry.version else { return self.entry(entry.id) }
+        for copy in entry.copies {
+            guard let line = line(of: copy), change(line, .all, .version(version)) == .done else { return nil }
+        }
+        return self.entry(.init(cardID: entry.card.id, version: version))
+    }
+
+    /// "" removes it.
+    @discardableResult
+    func setCondition(_ condition: String, of copies: [PortfolioCopy], in entry: PortfolioEntry) -> Bool {
+        copies.allSatisfy { copy in line(of: copy).map { change($0, .all, .condition(condition)) == .done } ?? false }
+    }
+
+    /// Takes away the newest of the copies in this condition.
+    @discardableResult
+    func removeOne(of entry: PortfolioEntry, condition: String) -> Bool {
+        guard let line = lines(of: entry.card.id).first(where: { $0.version == entry.version && $0.condition == condition }) else { return false }
+        return change(line, .one, .remove) == .done
+    }
+}

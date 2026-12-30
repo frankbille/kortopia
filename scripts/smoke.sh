@@ -79,7 +79,9 @@ look set-card -preview -screen set-card
 look set-japanese -preview -screen set -set ja/SV2a
 look card -preview -screen card
 look card-japanese -preview -screen card -card ja/SV2a-025
-look conditions -preview -screen conditions
+look card-five -preview -screen card -invented YES -card moss1-034
+look card-forty -preview -screen card -invented YES -card moss1-051
+look set-invented -preview -screen set -invented YES -set moss1
 look condition-help -preview -screen condition-help
 look portfolio-empty -preview -screen portfolio-empty
 look database-error -preview -screen database-error

@@ -14,7 +14,7 @@ struct TradePlan: Equatable {
     }
 
     enum Fate: Hashable {
-        case out(TradedCopy)
+        case out(ShownCopy)
         case missing(Missing)
     }
 
@@ -88,7 +88,7 @@ struct TradePlan: Equatable {
 
         ours = mine.map { card in
             if let copy = taken[card.id] {
-                return Out(card: card, fate: .out(TradedCopy(id: copy.id, cardID: card.card.id, version: card.version, condition: copy.condition)))
+                return Out(card: card, fate: .out(ShownCopy(id: copy.id, cardID: card.card.id, version: card.version, condition: copy.condition)))
             }
             let have = versions[card.card.id] ?? []
             let missing: Missing
@@ -104,7 +104,7 @@ struct TradePlan: Equatable {
         }
     }
 
-    var taking: [TradedCopy] {
+    var taking: [ShownCopy] {
         ours.compactMap { if case .out(let copy) = $0.fate { copy } else { nil } }
     }
 

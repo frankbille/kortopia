@@ -46,22 +46,6 @@ struct PortfolioChanges {
         #expect(owned.entries.isEmpty)
     }
 
-    @Test func anEntryIsFoundAfterItsVersionChanged() {
-        let owned = portfolio(), versions = ["normal", "reverse", "holo"]
-        for version in versions { owned.add(card(versions: versions), version: version) }
-        let ids = versions.map { version in owned.entries.first { $0.version == version }!.id }
-        #expect(owned.current(ids[0])?.version == "normal")
-        // Into one that was there, twice, and then to a version that wasn't.
-        _ = owned.changeVersion(of: owned.current(ids[0])!, to: "reverse")
-        _ = owned.changeVersion(of: owned.current(ids[0])!, to: "holo")
-        _ = owned.changeVersion(of: owned.current(ids[0])!, to: "normal")
-        #expect(owned.entries.map(\.quantity) == [3])
-        for id in ids { #expect(owned.current(id) == owned.entries[0]) }
-        owned.remove(owned.entries[0])
-        for id in ids { #expect(owned.current(id) == nil) }
-        #expect(owned.current(PortfolioEntry.ID(cardID: "en/sv01-002", version: "normal")) == nil)
-    }
-
     @Test(arguments: [PortfolioError.newerVersion, .damaged, .anotherUser])
     func withoutADatabaseNothingLooksSaved(error: PortfolioError) {
         let owned = Portfolio(catalog: .inMemory()) { throw error }
@@ -123,51 +107,6 @@ struct PortfolioReading {
     @Test(arguments: [("eevee", 2), ("  ÉEVEE prism ", 2), ("074/131", 2), ("151", 3), ("charizard 151", 2), ("zzz", 0), ("", 16)])
     func search(text: String, count: Int) throws {
         #expect(try filled().list(.init(.newest), matching: text).count == count)
-    }
-}
-
-struct PortfolioVersions {
-    private let versions = ["normal", "reverse", "holo"]
-    private func id(_ version: String) -> PortfolioEntry.ID { PortfolioEntry.ID(cardID: "en/sv01-001", version: version) }
-
-    private func change(_ owned: Portfolio, _ from: String, _ to: String) {
-        _ = owned.changeVersion(of: owned.entry(id(from))!, to: to)
-    }
-
-    @Test func thereAndBackAgain() {
-        let owned = portfolio()
-        owned.add(card(versions: versions), version: "normal")
-        for _ in 0..<3 {
-            change(owned, "normal", "reverse")
-            #expect(owned.current(id("normal"))?.version == "reverse" && owned.current(id("reverse"))?.version == "reverse")
-            change(owned, "reverse", "normal")
-            #expect(owned.current(id("normal"))?.version == "normal" && owned.current(id("reverse"))?.version == "normal")
-        }
-        // Without an end this would never return.
-        owned.remove(owned.entries[0])
-        #expect(owned.current(id("normal")) == nil && owned.current(id("reverse")) == nil)
-    }
-
-    @Test func allTheWayRound() {
-        let owned = portfolio()
-        owned.add(card(versions: versions), version: "normal")
-        var held: Set = ["normal"]
-        for (from, to) in [("normal", "reverse"), ("reverse", "holo"), ("holo", "normal"), ("normal", "reverse")] {
-            change(owned, from, to)
-            held.insert(to)
-            for version in held { #expect(owned.current(id(version))?.version == to) }
-        }
-        owned.remove(owned.entries[0])
-        for version in versions { #expect(owned.current(id(version)) == nil) }
-    }
-
-    @Test func theSameVersionChangesNothing() {
-        let owned = portfolio()
-        owned.add(card(), version: "normal")
-        var changes = 0
-        owned.changed = { changes += 1 }
-        #expect(owned.changeVersion(of: owned.entries[0], to: "normal") == owned.entries[0])
-        #expect(changes == 0)
     }
 }
 

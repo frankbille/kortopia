@@ -1,18 +1,7 @@
 import Foundation
 import GRDB
 
-/// A copy that a trade takes out, as the user saw it before confirming.
-public struct TradedCopy: Hashable, Sendable {
-    public let id, cardID, version, condition: String
-
-    public init(id: String, cardID: String, version: String, condition: String) {
-        (self.id, self.cardID, self.version, self.condition) = (id, cardID, version, condition)
-    }
-}
-
 public enum TradeError: Error, Equatable {
-    /// A copy is gone, or isn't as it was shown.
-    case changed
     /// There are cards of another trade.
     case started
 }
@@ -73,15 +62,13 @@ extension PortfolioDatabase {
     // MARK: Finishing
 
     /// Takes the copies of `taking` out of the portfolio, adds the cards on their side to it, and empties the comparison, all of it or nothing.
-    /// Throws `TradeError.changed`, and does nothing, if a copy is gone, isn't as it was shown, or is given twice.
-    public func finishTrade(_ cards: [TradeCard], taking: [TradedCopy], at time: Date = Date()) throws -> FinishedTrade {
+    /// Throws `PortfolioError.changed`, and does nothing, if a copy is gone, isn't as it was shown, or is given twice.
+    public func finishTrade(_ cards: [TradeCard], taking: [ShownCopy], at time: Date = Date()) throws -> FinishedTrade {
         try db.write { db in
-            guard Set(taking.map(\.id)).count == taking.count else { throw TradeError.changed }
+            guard Set(taking.map(\.id)).count == taking.count else { throw PortfolioError.changed }
             // All are looked at before anything is written.
             let rows = try taking.map { copy in
-                guard let row = try Row.fetchOne(db, sql: "SELECT rowid, * FROM copy WHERE id = ?", arguments: [copy.id]),
-                      row["cardID"] as String == copy.cardID, row["version"] as String == copy.version, row["condition"] as String == copy.condition
-                else { throw TradeError.changed }
+                guard let row = try Self.row(db, of: copy) else { throw PortfolioError.changed }
                 return row.map { (column: $0, value: $1) }
             }
             for copy in taking {

@@ -5,6 +5,8 @@ import SwiftUI
 struct CardCell: View {
     let card: SavedCard
     let detail: String
+    /// How many we have of each version, where one card stands for all of them.
+    var versions: String? = nil
     let value: String
     /// Copies, shown on the picture when there are several.
     var quantity = 0
@@ -25,9 +27,9 @@ struct CardCell: View {
         return [GridItem(.adaptive(minimum: width.min, maximum: width.max), spacing: 14, alignment: .top)]
     }
 
-    /// The number, and the version when it isn't the ordinary one.
-    static func detail(_ card: SavedCard, version: String) -> String {
-        guard !["", "normal"].contains(version) else { return card.number }
+    /// The number, and the version when it isn't the ordinary one, or when the card is there in others too.
+    static func detail(_ card: SavedCard, version: String, among several: Bool = false) -> String {
+        guard !version.isEmpty, version != "normal" || several else { return card.number }
         return "\(card.number) · \(VersionName.names(card.versions)[version] ?? VersionName.name(version))"
     }
 
@@ -51,6 +53,9 @@ struct CardCell: View {
                 .padding(.bottom, 4)
             Text.name(of: card).font(.subheadline.weight(.semibold)).lineLimit(1)
             detailLine
+            if let versions {
+                Text(verbatim: versions).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+            }
             // A price broken over two lines reads as another price.
             Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
         }
@@ -111,7 +116,7 @@ extension CardCell {
     /// An entry of the portfolio.
     /// - Parameter underSet: the set's header says which language it is.
     init(portfolio: Portfolio, entry: PortfolioEntry, underSet: Bool, priceText: PriceText) {
-        let detail = Self.detail(entry.card, version: entry.version)
+        let detail = Self.detail(entry.card, version: entry.version, among: portfolio.several.contains(entry.card.id))
         let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
         self.init(card: entry.card, detail: underSet || entry.card.isEnglish ? detail : "\(LanguageName.name(entry.card.language)) · \(detail)", value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
                   spoken: CardLabel.list(entry.card.spokenName, [entry.card.setLabel, detail, Self.spoken(worth, known: known, priceText)]),

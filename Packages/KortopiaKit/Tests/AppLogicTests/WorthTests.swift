@@ -50,13 +50,14 @@ struct WorthOfCopies {
         #expect(owned.worth(of: add(owned, 2, "poor")) == worth(400, false))
         #expect(owned.worth(of: add(owned, 3, "poor", "good")) == worth(2, false))
         #expect(owned.worth(of: add(owned, 4, "psa-10")) == worth(300, false))
-        for entry in owned.entries { #expect(owned.parts(of: entry).isEmpty) }
+        for entry in owned.entries { #expect(owned.lines(of: entry.card.id).allSatisfy { owned.part($0)?.share == nil }) }
     }
 
     @Test func noneWithoutAPrice() throws {
         let owned = try priced([euro(nil)])
         let entry = add(owned, 1, "good")
-        #expect(owned.worth(of: entry) == nil && owned.value(of: entry) == nil && owned.parts(of: entry).isEmpty)
+        #expect(owned.worth(of: entry) == nil && owned.value(of: entry) == nil)
+        #expect(owned.part(owned.lines(of: entry.card.id)[0]) == nil)
         #expect(owned.totals == Portfolio.Totals(value: 0, cards: 1, unpriced: 1))
     }
 
@@ -107,17 +108,18 @@ struct WorthOfCopies {
 }
 
 struct WorthParts {
-    @Test func oneForEachConditionBestFirst() throws {
+    @Test func oneForEachLineBestFirst() throws {
         let owned = try priced([euro(8.47)])
         let entry = add(owned, 1, "", "light-played", "near-mint", "light-played", "psa-10")
-        #expect(owned.parts(of: entry) == [
+        let parts = owned.lines(of: entry.card.id).compactMap(owned.part)
+        #expect(parts == [
             .init(code: "near-mint", count: 1, price: 847, each: 847, share: nil),
             .init(code: "light-played", count: 2, price: 847, each: 466, share: 55),
             .init(code: "psa-10", count: 1, price: 847, each: 847, share: nil),
             .init(code: "", count: 1, price: 847, each: 847, share: nil),
         ])
-        #expect(owned.parts(of: entry).map(\.cents) == [847, 932, 847, 847])
-        #expect(owned.parts(of: entry).reduce(0) { $0 + $1.cents } == owned.worth(of: entry)?.cents)
+        #expect(parts.map(\.cents) == [847, 932, 847, 847])
+        #expect(parts.reduce(0) { $0 + $1.cents } == owned.worth(of: entry)?.cents)
     }
 }
 
