@@ -46,6 +46,7 @@ final class Home {
             case .cards:
                 await cardList.changed()
                 await images.changed()
+            case .fingerprints: break
             case .rates: await currency.reload()
             }
         }

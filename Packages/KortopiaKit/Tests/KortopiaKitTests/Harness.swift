@@ -54,6 +54,12 @@ final class PretendServer: Sendable {
         /// The rows of each feed, with the number of the change they came with. Nil: removed.
         var cards: [(id: String, name: String?, rev: Int)] = []
         var prices: [(id: String, market: Int?, rev: Int)] = []
+        /// An empty list: the card has none any more.
+        var fingerprints: [(id: String, prints: [Data], rev: Int)] = []
+        /// The server has no fingerprints by the app's method.
+        var noFingerprints = false
+        /// The changes asked for, with their query.
+        var asked: [String] = []
         /// The value of each day, by user. A day is never removed: only a server that was put back lacks some.
         var days: [String: [(id: String, value: Value, rev: Int)]] = [:]
         var pageSize = 1000
@@ -79,6 +85,7 @@ final class PretendServer: Sendable {
 
     func change<T>(_ body: (inout State) throws -> T) rethrows -> T { try state.withLockUnchecked(body) }
     var paths: [String] { change { $0.requests.map(\.path) } }
+    var asked: [String] { change { $0.asked } }
     func copies(_ user: String) -> [String: Copy] { change { ($0.users[user]?.copies ?? [:]).filter { !$0.value.removed } } }
 
     /// As another device would do it.
@@ -103,6 +110,13 @@ final class PretendServer: Sendable {
             let rev = (state.cards.map(\.rev) + state.prices.map(\.rev)).max() ?? 0
             for (id, name) in cards { state.cards.removeAll { $0.id == id }; state.cards.append((id, name, rev + 1)) }
             for (id, market) in prices { state.prices.removeAll { $0.id == id }; state.prices.append((id, market, rev + 1)) }
+        }
+    }
+
+    func deliver(fingerprints: [String: [Data]]) {
+        change { state in
+            let rev = state.fingerprints.map(\.rev).max() ?? 0
+            for (id, prints) in fingerprints { state.fingerprints.removeAll { $0.id == id }; state.fingerprints.append((id, prints, rev + 1)) }
         }
     }
 
@@ -135,6 +149,10 @@ final class PretendServer: Sendable {
                 state.busy += 1
                 state.mostAtOnce = max(state.mostAtOnce, state.busy)
                 state.requests.append((request.httpMethod!, path, key.flatMap { state.keys[$0] }, request.httpBody))
+                if path.hasPrefix("/changes/") {
+                    let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                    state.asked.append("\(path.dropFirst("/changes/".count)) \(query.filter { $0.name == "language" }.compactMap(\.value).joined(separator: ","))")
+                }
                 return state.trouble.isEmpty ? nil : state.trouble.removeFirst()
             }
             defer { if !isRates { self.change { $0.busy -= 1 } } }
@@ -190,9 +208,10 @@ final class PretendServer: Sendable {
                     HTTPURLResponse(url: request.url!, statusCode: known ? 304 : 200, httpVersion: nil, headerFields: ["ETag": rates.tag])!)
         case "/changes/cards":
             return feed(request, query, rows: change { $0.cards.map { ($0.rev, $0.id, $0.name.map { $0 as Any }) } }) { page in
-                ["sets": page.isEmpty ? [] : [["id": "en/sv01", "language": "en", "name": "Scarlet & Violet", "releaseDate": "2023-03-31", "official": 198]],
-                 "cards": page.compactMap { _, id, name in name.map { ["id": id, "set": "en/sv01", "name": $0, "number": "001", "versions": ["normal"], "reprinted": false,
-                                                                      "stamped": false, "images": ["small": "v1"], "new-field": 1] as [String: Any] } },
+                ["sets": Set(page.map { $0.1.prefix { $0 != "/" } }).map {
+                    ["id": "\($0)/sv01", "language": "\($0)", "name": "Scarlet & Violet", "releaseDate": "2023-03-31", "official": 198] },
+                 "cards": page.compactMap { _, id, name in name.map { ["id": id, "set": "\(id.prefix { $0 != "/" })/sv01", "name": $0, "number": "001", "versions": ["normal"], "reprinted": false,
+                                                                      "stamped": false, "images": ["small": "v1", "large": "v1"], "new-field": 1] as [String: Any] } },
                  "removedSets": [], "removedCards": page.filter { $0.2 == nil }.map(\.1)]
             }
         case "/changes/prices":
@@ -200,6 +219,11 @@ final class PretendServer: Sendable {
                 ["sources": [["source": "cardmarket", "currency": "EUR", "day": "2026-12-28"]],
                  "prices": page.map { _, id, market in
                      ["card": id, "version": "normal", "source": "cardmarket", "currency": "EUR", "day": "2026-12-28"].merging(market.map { ["market": $0] } ?? [:]) { $1 } }]
+            }
+        case "/changes/fingerprints":
+            if change({ $0.noFingerprints }) { return problem(request, 404, "not_found") }
+            return feed(request, query, rows: change { $0.fingerprints.map { ($0.rev, $0.id, $0.prints as Any) } }) { page in
+                ["cards": page.map { _, id, prints in ["card": id, "fingerprints": (prints as! [Data]).map { $0.base64EncodedString() }] as [String: Any] }]
             }
         case "/auth/renew":
             return change { state in
@@ -227,11 +251,17 @@ final class PretendServer: Sendable {
     private func feed(_ request: URLRequest, _ query: [URLQueryItem], rows: [(Int, String, Any?)],
                       _ body: ([(Int, String, Any?)]) -> [String: Any]) -> (Data, URLResponse) {
         let (epoch, size) = change { ($0.epoch, $0.pageSize) }
-        guard let after = position(query.first { $0.name == "cursor" }?.value, epoch: epoch) else { return problem(request, 410, "cursor_expired") }
+        // A cursor is only good for the same languages.
+        let languages = query.filter { $0.name == "language" }.compactMap(\.value)
+        let prefix = languages.isEmpty ? "" : languages.joined(separator: "+") + "|"
+        let cursor = query.first { $0.name == "cursor" }?.value
+        if let cursor, !cursor.hasPrefix(prefix) { return problem(request, 410, "cursor_expired") }
+        guard let after = position(cursor.map { String($0.dropFirst(prefix.count)) }, epoch: epoch) else { return problem(request, 410, "cursor_expired") }
+        let rows = languages.isEmpty ? rows : rows.filter { row in languages.contains { row.1.hasPrefix("\($0)/") } }
         let left = rows.filter { row in after.map { (row.0, row.1) > ($0.rev, $0.id) } ?? (row.2 != nil) }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }
         let page = Array(left.prefix(size)), more = left.count > size
         let last = more ? (page.last!.0, page.last!.1) : (rows.map(\.0).max() ?? 0, "~")
-        return reply(request, 200, body(page).merging(["cursor": "\(epoch).\(last.0).\(last.1)", "more": more]) { $1 })
+        return reply(request, 200, body(page).merging(["cursor": "\(prefix)\(epoch).\(last.0).\(last.1)", "more": more]) { $1 })
     }
 
     /// The same rules as the server's `Portfolio.kt`.

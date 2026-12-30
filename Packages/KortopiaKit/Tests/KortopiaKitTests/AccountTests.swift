@@ -195,7 +195,7 @@ import os
             try await group.waitForAll()
         }
         #expect(server.change { $0.mostAtOnce } == 1)
-        #expect(server.paths.count <= 8) // at most once more for those that came during the first
+        #expect(server.paths.count <= 12) // at most once more for those that came during the first
     }
 
     @Test func whatIsAskedForDuringARunIsDone() async throws {

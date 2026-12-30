@@ -60,6 +60,10 @@ public final class Catalog: Sendable {
 
     private init(db: any DatabaseWriter) throws {
         self.db = db
+        try Self.migrator.migrate(db)
+    }
+
+    static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("tables") { db in
             try db.create(table: "cardSet") { t in
@@ -107,7 +111,21 @@ public final class Catalog: Sendable {
                 t.column("tag", .text)
             }
         }
-        try migrator.migrate(db)
+        // What the scanner needs to know of a card. A migration too, so that all there was, also the prices, is still shown offline.
+        migrator.registerMigration("cardsForScanner") { db in
+            try db.alter(table: "card") { t in
+                t.add(column: "printed", .text)
+                t.add(column: "illustrator", .text)
+                t.add(column: "reprinted", .boolean).notNull().defaults(to: false)
+                t.add(column: "stamped", .boolean).notNull().defaults(to: false)
+            }
+            // To count the cards that have a picture without reading them.
+            try db.execute(sql: "CREATE INDEX cardWithPicture ON card(id) WHERE large IS NOT NULL")
+            // The new columns are empty until the English cards have come again, on top of what is there.
+            try FeedPosition.startOver(db, "cards")
+            try db.execute(sql: "UPDATE feed SET complete = 0 WHERE name = 'cards'")
+        }
+        return migrator
     }
 
     public func close() { try? db.close() }
@@ -143,8 +161,19 @@ public final class Catalog: Sendable {
     /// The same without holding up the caller.
     public func currentPrices(_ cardIDs: [String]) async -> [String: CardPrices] { (try? await db.read { try Self.prices($0, cardIDs) }) ?? [:] }
 
-    /// Whether everything has come once: what isn't here then isn't on the server either.
-    public func isComplete(_ data: SyncedData) -> Bool { (try? db.read { try FeedPosition.read($0, data.name).complete }) ?? false }
+    /// Whether everything has come once, in all languages: what isn't here then isn't on the server either.
+    public func isComplete(_ data: SyncedData) -> Bool {
+        // Only cards and prices come by language.
+        guard data == .cards || data == .prices else { return complete([data.name]) }
+        return complete(Set(CardLanguage.all.map { CardLanguage.position(data.name, of: $0) }))
+    }
+
+    /// The same for the cards or prices of one language.
+    public func isComplete(_ data: SyncedData, language: String) -> Bool { complete([CardLanguage.position(data.name, of: language)]) }
+
+    private func complete(_ names: Set<String>) -> Bool {
+        (try? db.read { db in try names.allSatisfy { try FeedPosition.read(db, $0).complete } }) ?? false
+    }
 
     /// Nil: none have come.
     public func rates() -> ExchangeRates? { try? db.read { try Self.savedRates($0).rates } }
@@ -218,7 +247,7 @@ public final class Catalog: Sendable {
             for card in set.cards {
                 // "001/198" and "#044" back to how the server has it.
                 let number = card.number.hasPrefix("#") ? String(card.number.dropFirst()) : String(card.number.prefix { $0 != "/" })
-                try db.execute(sql: "INSERT OR REPLACE INTO card VALUES (?, ?, ?, ?, ?, 'preview', 'preview', 1)",
+                try db.execute(sql: "INSERT OR REPLACE INTO card (id, setID, name, number, versions, small, large, round) VALUES (?, ?, ?, ?, ?, 'preview', 'preview', 1)",
                                arguments: [card.id, set.id, card.name, number, String(decoding: JSONEncoder().encode(card.versions), as: UTF8.self)])
             }
         }
@@ -243,7 +272,9 @@ public final class Catalog: Sendable {
     public func markComplete() throws {
         try db.write { db in
             for data in [SyncedData.prices, .cards] {
-                try FeedPosition(cursor: nil, round: 1, fetchingAll: false, complete: true).save(db, data.name)
+                for language in CardLanguage.all {
+                    try FeedPosition(cursor: nil, round: 1, fetchingAll: false, complete: true).save(db, CardLanguage.position(data.name, of: language))
+                }
             }
         }
     }
@@ -255,6 +286,7 @@ extension SyncedData {
         case .portfolio: PortfolioDatabase.feed
         case .prices: "prices"
         case .cards: "cards"
+        case .fingerprints: "fingerprints"
         case .values: "values"
         case .rates: "rates"
         }

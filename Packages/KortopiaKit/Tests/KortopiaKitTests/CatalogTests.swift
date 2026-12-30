@@ -31,10 +31,12 @@ import os
         server.change { $0.pageSize = 3 }
         #expect(!catalog.isComplete(.cards) && !catalog.isComplete(.prices))
         try await engine.sync(.everything)
-        #expect(server.paths == Array(repeating: "/changes/prices", count: 3) + Array(repeating: "/changes/cards", count: 3))
+        // English is all there before the other languages begin.
+        let english: [String] = Array(repeating: "prices en", count: 3) + Array(repeating: "cards en", count: 3)
+        #expect(server.asked == english + ["prices ja,zh-tw,zh-cn", "cards ja,zh-tw,zh-cn"])
         #expect(names.count == 7 && priced.count == 7)
         #expect(catalog.isComplete(.cards) && catalog.isComplete(.prices))
-        #expect(changed == [.prices, .cards])
+        #expect(changed == [.prices, .cards, .prices, .cards])
         #expect(catalog.card("en/sv01-001")?.number == "001/198")
         #expect(catalog.prices(ids)["en/sv01-001"]?.day == "2026-12-28")
     }
@@ -43,8 +45,8 @@ import os
         deliverSeven()
         try await engine.sync(.everything)
         try await engine.sync(.everything)
-        #expect(server.paths.count == 4)
-        #expect(changed == [.prices, .cards])
+        #expect(server.paths.count == 8)
+        #expect(changed == [.prices, .cards, .prices, .cards])
     }
 
     @Test func changedAndRemovedCardsAndPrices() async throws {
@@ -54,7 +56,7 @@ import os
         try await engine.sync(.everything)
         #expect(catalog.card("en/sv01-001")?.name == "Forretress" && catalog.card("en/sv01-002") == nil && names.count == 6)
         #expect(priced["en/sv01-001"] == 2.5 && priced["en/sv01-002"] == nil && priced.count == 6)
-        #expect(changed == [.prices, .cards, .prices, .cards])
+        #expect(changed.dropFirst(4) == [.prices, .cards])
     }
 
     @Test func aSyncThatIsCutOffGoesOnFromWhereItWas() async throws {
@@ -63,7 +65,7 @@ import os
         await #expect(throws: ServerError.noAnswer) { try await engine.sync(.everything) }
         #expect(priced.count == 3 && names.isEmpty && !catalog.isComplete(.prices))
         try await engine.sync(.everything)
-        #expect(server.paths.count == 2 + 2 + 3) // not the first page again
+        #expect(server.paths.count == 9) // not the first page again: two, then two of prices, three of cards and two more
         #expect(priced.count == 7 && names.count == 7 && catalog.isComplete(.prices))
     }
 
@@ -89,8 +91,8 @@ import os
         }
         try await phone.engine.sync(.everything)
         #expect(server.paths == ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
-                                 "/changes/cards", "/changes/cards", "/changes/cards"]
-            + (scope == .everything ? ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/changes/cards"] : []))
+                                 "/changes/cards", "/changes/cards", "/changes/cards", "/changes/prices", "/changes/cards"]
+            + (scope == .everything ? ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/changes/cards", "/changes/prices", "/changes/cards"] : []))
         #expect(server.copies("mira").count == 1)
     }
 
@@ -107,8 +109,34 @@ import os
         #expect(names.count == 7 && catalog.card(ids[6]) != nil && catalog.isComplete(.cards))
         let requests = server.paths.count
         try await engine.sync(.everything)
-        #expect(server.paths.count - requests == 2) // one of prices, the last page of cards
+        // One of prices and the last page of cards, then both of the other languages, whose cursors are no good either.
+        #expect(server.paths.count - requests == 6)
         #expect(names.count == 6 && catalog.card(ids[6]) == nil && catalog.card("en/sv01-001")?.name == "Forretress")
+    }
+
+    @Test func whatHasNotComeAgainIsOnlyRemovedFromTheSameLanguages() async throws {
+        let cards = ["en/sv01-001", "en/sv01-002", "ja/sv01-001", "ja/sv01-002", "zh-tw/sv01-001"]
+        server.deliver(cards: Dictionary(uniqueKeysWithValues: cards.map { ($0, "Pineco") }),
+                       prices: Dictionary(uniqueKeysWithValues: cards.map { ($0, 100) }))
+        try await engine.sync(.everything)
+        func there() -> [String] { cards.filter { catalog.card($0) != nil } }
+        func pricedCards() -> [String] { catalog.prices(cards).keys.sorted() }
+        #expect(there() == cards && pricedCards() == cards)
+        let gone = ["en/sv01-002", "ja/sv01-002"]
+        server.change { state in
+            state.epoch += 1
+            state.cards.removeAll { gone.contains($0.id) }
+            state.prices.removeAll { gone.contains($0.id) }
+            // English comes again, and then nothing: 410 and a page of each.
+            state.trouble = Array(repeating: .slow(.zero), count: 4) + [.noAnswer]
+        }
+        await #expect(throws: ServerError.noAnswer) { try await engine.sync(.everything) }
+        let english = cards.filter { $0 != "en/sv01-002" }
+        #expect(there() == english && pricedCards() == english)
+        try await engine.sync(.everything)
+        let left = cards.filter { !gone.contains($0) }
+        #expect(there() == left && pricedCards() == left)
+        #expect(["en", "ja", "zh-tw"].allSatisfy { catalog.set("\($0)/sv01") != nil })
     }
 
     @Test func startingOverCanBeCutOffBeforeItsFirstPage() async throws {
