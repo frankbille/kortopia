@@ -26,8 +26,10 @@ public actor SyncEngine {
         self.server = server
         self.portfolio = portfolio
         self.changed = changed
-        // The prices first: they are what a trade needs, and the scanner knows the names itself.
-        feeds = [PriceFeed(catalog: catalog), CardFeed(catalog: catalog)]
+        // The server works the days' values out from the prices: asked for before them, the phone seldom has newer prices than days.
+        let values: [any Feed] = portfolio.map { [ValueFeed(portfolio: $0)] } ?? []
+        // Then the prices: they are what a trade needs, and the scanner knows the names itself.
+        feeds = values + [PriceFeed(catalog: catalog), CardFeed(catalog: catalog)]
     }
 
     /// Returns when all that was asked for is done. Throws a `ServerError`, or what the phone's own storage says.

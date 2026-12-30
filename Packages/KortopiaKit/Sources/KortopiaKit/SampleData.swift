@@ -3,7 +3,8 @@ import Foundation
 /// A portfolio and prices in memory, for previews and the app's `-preview` mode. Needs no server.
 /// Cards and prices are real ones from December 2026.
 public enum SampleData {
-    public static func database() throws -> PortfolioDatabase {
+    /// - Parameter history: of so many days, the last one today, it also has what the portfolio was worth.
+    public static func database(history: Int = 0) throws -> PortfolioDatabase {
         let database = try PortfolioDatabase.inMemory()
         let now = Date()
         for (index, sample) in samples.enumerated() {
@@ -13,7 +14,47 @@ public enum SampleData {
         }
         try database.db.write { _ = try PortfolioDatabase.save($0, shares) }
         try database.pretendSent()
+        if history > 0 { try database.store(days(history)) }
         return database
+    }
+
+    /// What the sample's copies are worth today, in cents.
+    static var worth: Int {
+        samples.reduce(0) { sum, sample in
+            guard let price = sample.prices.first(where: { $0.version == sample.version }) else { return sum }
+            return (0..<sample.quantity).reduce(sum) { sum, copy in
+                sum + (shares.cents(of: price, condition: copy < sample.conditions.count ? sample.conditions[copy] : "") ?? 0)
+            }
+        }
+    }
+
+    /// Made up, but the same each time: backwards from what the portfolio is worth today, so that the last day agrees with it to the cent.
+    static func days(_ count: Int) -> [PortfolioDay] {
+        var dice = Dice(state: 1)
+        var day = Day(Date()), value = worth
+        var days: [PortfolioDay] = []
+        for ago in 0..<max(count - 1, 0) {
+            // What came in, or went out, on this day. In shares of the value, so that it stays above zero however far back.
+            let year = ago % 365
+            var cards = 0
+            if count <= 7 {
+                if ago == 0 { cards = value * 4 / 100 }
+            } else if ago == 40 {
+                cards = 184_484 // the Umbreon
+            } else if ago == 75 {
+                cards = -value * 6 / 100
+            } else if [12, 40, 118, 160, 205, 248, 291, 337].contains(year) {
+                cards = value * Int.random(in: 3...8, using: &dice) / 100
+            }
+            // Up to about 1.2 % a day, a little more often up than down.
+            let move = Double.random(in: -0.011...0.012, using: &dice)
+            let fromPrices = Int((Double(value - cards) * move / (1 + move)).rounded())
+            days.append(PortfolioDay(day: day, value: value, fromPrices: fromPrices))
+            value -= cards + fromPrices
+            day = Day(number: day.number - 1)
+        }
+        days.append(PortfolioDay(day: day, value: value, fromPrices: nil))
+        return days.reversed()
     }
 
     /// As if they had come from a server.
@@ -29,7 +70,8 @@ public enum SampleData {
     public static func catalog(_ sets: [CatalogSet] = []) throws -> Catalog {
         let catalog = Catalog.inMemory()
         for set in sets { try catalog.store(set) }
-        for sample in samples { try catalog.store(CardPrices(cardID: sample.card.id, day: "2026-12-28", prices: sample.prices)) }
+        let today = Day(Date()).text
+        for sample in samples { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
         for (ref, prices) in missing { try catalog.store(CardPrices(cardID: "en/\(ref)", prices: prices)) }
         try catalog.markComplete()
         return catalog
@@ -109,5 +151,17 @@ public enum SampleData {
             sample("me03-001", "Spinarak", "001/088", "Perfect Order", "normal", 5,
                    [price("normal", 0.03, 0.02), price("reverse", 0.07, 0.02)]),
         ]
+    }
+}
+
+/// Numbers by chance, but the same from the same start.
+private struct Dice: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }
