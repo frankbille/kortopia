@@ -25,7 +25,7 @@ Both packages also build for macOS, so that `swift test` runs without a simulato
    server has said that it has it. The server has the portfolio; the phone has a copy, and is the only one with what hasn't been sent. So a new
    version of the app must open data saved by an older one: the database has named migrations that are never edited, and a saved file from
    every version in the tests. Never solve a storage error by deleting data; a file that can't be opened is left untouched and the app says so.
-   (Before the release a wipe is accepted when a change needs it, see `CLAUDE.md`.)
+   (Before the release a wipe is accepted when a change needs it, see `AGENTS.md`.)
 3. **A wrong card is worse than no card.** When the scanner can't tell, it asks or keeps looking.
 4. **The parts are independent**, so that a change runs only its own tests. `scripts/changed_areas.sh` holds the rules, for this Mac and for
    GitHub, and `scripts/changed_areas_test.sh` tests them.
