@@ -30,7 +30,11 @@ private struct ValueContent: View {
         // Nothing to compare with yet.
         let first = graph.points.count == 1
         Group { layout(shown, change, first: first) }
-            .task { drawsGraph = true }
+            .task {
+                // Until the first frame is on the screen: without the pause, the graph would be part of it.
+                try? await Task.sleep(for: .milliseconds(50))
+                drawsGraph = true
+            }
     }
 
     @ViewBuilder private func layout(_ shown: ValueGraph.Point?, _ change: ValueGraph.Change, first: Bool) -> some View {
