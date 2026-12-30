@@ -160,52 +160,54 @@ private struct ValueChart: View {
         let marks = graph.drawn().map(Mark.init), first = marks[0].id, last = marks.last!.id, alone = marks.count == 1
         let low = marks.map { min($0.value, $0.cards) }.min()!, high = marks.map { max($0.value, $0.cards) }.max()!
         let margin = max((high - low) * 0.1, high * 0.01, 0.01), floor = max(low - margin, 0)
-        VStack(spacing: 4) {
-            Chart {
-                if alone {
-                    // The first day: where the line will go on from.
-                    RuleMark(xStart: .value(unnamed, last - 1), xEnd: .value(unnamed, last), y: .value(unnamed, marks[0].value))
-                        .foregroundStyle(.tertiary).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
-                } else {
-                    ForEach(marks) { mark in
-                        AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, floor), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "cards"))
-                            .foregroundStyle(.linearGradient(colors: [.gray.opacity(0.35), .gray.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                        AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, mark.cards), yEnd: .value(unnamed, max(mark.value, mark.cards)), series: .value(unnamed, "up"))
-                            .foregroundStyle(Self.color(rising: true).opacity(0.35))
-                        AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, min(mark.value, mark.cards)), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "down"))
-                            .foregroundStyle(Self.color(rising: false).opacity(0.35))
-                        LineMark(x: .value(unnamed, mark.id), y: .value(unnamed, mark.value))
-                            .foregroundStyle(.tint).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
-                    }
-                }
-                if let shown { RuleMark(x: .value(unnamed, shown.day.number)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1)) }
-                let end = shown.map(Mark.init) ?? marks.last!
-                PointMark(x: .value(unnamed, end.id), y: .value(unnamed, end.value)).foregroundStyle(.tint).symbolSize(70)
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis {
-                if scale, !alone {
-                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
-                        AxisGridLine()
-                        AxisValueLabel(format: PriceText.whole)
-                    }
+        let end = PriceText.euro(Double(graph.points.last!.value) / 100)
+        Chart {
+            if alone {
+                // The first day: where the line will go on from.
+                RuleMark(xStart: .value(unnamed, last - 1), xEnd: .value(unnamed, last), y: .value(unnamed, marks[0].value))
+                    .foregroundStyle(.tertiary).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
+            } else {
+                ForEach(marks) { mark in
+                    AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, floor), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "cards"))
+                        .foregroundStyle(.linearGradient(colors: [.gray.opacity(0.35), .gray.opacity(0.08)], startPoint: .top, endPoint: .bottom))
+                    AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, mark.cards), yEnd: .value(unnamed, max(mark.value, mark.cards)), series: .value(unnamed, "up"))
+                        .foregroundStyle(Self.color(rising: true).opacity(0.35))
+                    AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, min(mark.value, mark.cards)), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "down"))
+                        .foregroundStyle(Self.color(rising: false).opacity(0.35))
+                    LineMark(x: .value(unnamed, mark.id), y: .value(unnamed, mark.value))
+                        .foregroundStyle(.tint).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
                 }
             }
-            .chartXScale(domain: (alone ? first - 1 : first)...last)
-            .chartYScale(domain: floor...(high + margin))
-            .chartXSelection(value: $touched)
-            .accessibilityElement()
-            .accessibilityLabel("Value over time")
-            .accessibilityValue(alone ? Text(verbatim: "") : Text("From \(PriceText.euro(Double(graph.points[0].value) / 100)) to \(PriceText.euro(Double(graph.points.last!.value) / 100))"))
-            .accessibilityChartDescriptor(ValueDescription(graph: graph))
-            HStack {
-                if !alone { Text(verbatim: PriceText.day(graph.points[0].day.date)) }
-                Spacer()
-                Text("Today")
-            }
-            .font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            if let shown { RuleMark(x: .value(unnamed, shown.day.number)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1)) }
+            let mark = shown.map(Mark.init) ?? marks.last!
+            PointMark(x: .value(unnamed, mark.id), y: .value(unnamed, mark.value)).foregroundStyle(.tint).symbolSize(70)
         }
+        .chartXAxis {
+            // The ends, and part of the chart so that they are under the ends of the line.
+            AxisMarks(values: alone ? [last] : [first, last]) { mark in
+                let isLast = mark.index == mark.count - 1
+                AxisValueLabel(anchor: isLast ? .topTrailing : .topLeading, collisionResolution: .disabled, horizontalSpacing: 0) {
+                    (isLast ? Text("Today") : Text(verbatim: PriceText.day(graph.points[0].day.date)))
+                        .font(.caption).foregroundStyle(Color(.secondaryLabel)).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
+            }
+        }
+        .chartYAxis {
+            if scale, !alone {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
+                    AxisGridLine()
+                    AxisValueLabel(format: PriceText.whole)
+                }
+            }
+        }
+        .chartXScale(domain: (alone ? first - 1 : first)...last)
+        .chartYScale(domain: floor...(high + margin))
+        .chartXSelection(value: $touched)
+        .accessibilityElement()
+        .accessibilityLabel("Value over time")
+        .accessibilityValue(alone ? Text(verbatim: end)
+            : Text("From \(PriceText.euro(Double(graph.points[0].value) / 100)) on \(PriceText.day(graph.points[0].day.date)) to \(end) today"))
+        .accessibilityChartDescriptor(ValueDescription(graph: graph))
     }
 }
 

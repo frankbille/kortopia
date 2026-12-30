@@ -123,12 +123,11 @@ struct PortfolioView: View {
                 }
                 // A new grid with and without headers: one that got them later stopped pinning them when the sets were turned around.
                 .id(order.sort == .set)
+                // Under the graph, which stays while searching.
+                if groups.isEmpty { ContentUnavailableView.search(text: search) }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
-        }
-        .overlay {
-            if groups.isEmpty { ContentUnavailableView.search(text: search) }
         }
         .searchable(text: $search, prompt: Text("Name, number or set"))
         .refreshable { await home.sync.sync() }

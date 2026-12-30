@@ -691,18 +691,18 @@
         }
       }
     },
-    "From %@ to %@" : {
+    "From %@ on %@ to %@ today" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fra %1$@ til %2$@"
+            "value" : "Fra %1$@ den %2$@ til %3$@ i dag"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "From %1$@ to %2$@"
+            "value" : "From %1$@ on %2$@ to %3$@ today"
           }
         }
       }
