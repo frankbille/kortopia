@@ -38,43 +38,54 @@ struct VersionNames {
 }
 
 struct PriceTexts {
-    let english = Locale(identifier: "en_US"), danish = Locale(identifier: "da_DK"), danishInGermany = Locale(identifier: "da_DE")
+    let english = inEuro("en_US")
 
     @Test func theTrendElseTheLowestOffer() {
-        #expect(PriceText.amount(VersionPrice(version: "holo", eur: 2.5, eurLow: 1), locale: english) == "€2.50")
-        #expect(PriceText.amount(VersionPrice(version: "holo", eurLow: 1), locale: english) == "€1.00")
-        #expect(PriceText.amount(VersionPrice(version: "holo", eur: 1234.5), locale: danishInGermany) == "1.234,50\u{a0}€")
+        #expect(english.amount(VersionPrice(version: "holo", eur: 2.5, eurLow: 1)) == "€2.50")
+        #expect(english.amount(VersionPrice(version: "holo", eurLow: 1)) == "€1.00")
+        #expect(inEuro("da_DE").amount(VersionPrice(version: "holo", eur: 1234.5)) == "1.234,50\u{a0}€")
     }
 
-    /// The last ones are what iOS makes of a language that belongs to one country and a region that is another.
-    @Test(arguments: ["da_DK", "en_DK", "en_US@rg=dkzzzz", "en_GB@rg=dkzzzz"])
-    func kronerInDenmarkInAnyLanguage(locale: String) {
-        let locale = Locale(identifier: locale)
-        #expect(PriceText.amount(VersionPrice(version: "holo", eur: 100), locale: locale) == "747,00\u{a0}kr.")
-        #expect(PriceText.amount(VersionPrice(version: "holo", eurLow: 1000), locale: locale) == "7.470,00\u{a0}kr.")
-        #expect(PriceText.euro(0, locale: locale) == "0,00\u{a0}kr.")
+    /// The currency is the one that is given, and the locale only says how it is written.
+    @Test(arguments: ["da_DK", "en_DK"])
+    func largeAmountsInKroner(locale: String) {
+        let text = inKroner(locale)
+        #expect(text.amount(VersionPrice(version: "holo", eur: 100)) == "747,00\u{a0}kr.")
+        #expect(text.amount(VersionPrice(version: "holo", eurLow: 1000)) == "7.470,00\u{a0}kr.")
+        #expect(text.euro(166_666.67) == "1.245.000,02\u{a0}kr.")
+        #expect(text.euro(0) == "0,00\u{a0}kr.")
     }
 
-    @Test(arguments: ["da_DE", "en_DE", "da_DK@rg=dezzzz", "sv_SE", "nb_NO", "en_US"])
-    func euroOutsideDenmarkInAnyLanguage(locale: String) {
-        let locale = Locale(identifier: locale)
-        #expect(ShownCurrency.of(locale) == .euro)
-        #expect(PriceText.euro(100, locale: locale).contains("€"))
-        #expect(PriceText.euro(100, locale: locale).contains("100"))
+    /// Only the whole amount is rounded: three cards of 0.01 at 7.47 are 0.22 kroner, although one of them is shown as 0.07.
+    @Test func onlyTheSumIsConverted() {
+        let text = inKroner("da_DK")
+        #expect(text.euro(0.01) == "0,07\u{a0}kr.")
+        #expect(text.euro(0.03) == "0,22\u{a0}kr.")
+    }
+
+    @Test func aYenHasNoDecimals() {
+        let yen = PriceText(currency: ShownCurrency(code: "JPY", perEuro: 184), locale: Locale(identifier: "en_US"))
+        #expect(yen.euro(12.34) == "¥2,271")
+        #expect(yen.change(45) == "+¥83" && yen.change(-10_000) == "-¥18,400")
+    }
+
+    @Test func aChosenCurrencyIsWrittenAsTheLocaleDoes() {
+        let dollars = PriceText(currency: ShownCurrency(code: "USD", perEuro: 1.17), locale: Locale(identifier: "da_DK"))
+        #expect(dollars.euro(1000) == "1.170,00\u{a0}US$")
     }
 
     @Test func noPrice() {
-        #expect(PriceText.amount(VersionPrice(version: "holo"), locale: english) == nil)
-        #expect(PriceText.amount(nil, locale: english) == nil)
+        #expect(english.amount(VersionPrice(version: "holo")) == nil)
+        #expect(english.amount(nil) == nil)
     }
 
     @Test func unknownIsNotTheSameAsNone() {
         let prices = CardPrices(cardID: "en/sv01-001", prices: [VersionPrice(version: "holo", eur: 2)])
-        #expect(PriceText.text(nil, version: "holo") == PriceText.unknown)
+        #expect(english.text(nil, version: "holo") == PriceText.unknown)
         #expect(PriceText.unknown != PriceText.none)
-        #expect(PriceText.text(CardPrices(cardID: "en/sv01-001", prices: []), version: "holo") == PriceText.none)
-        #expect(PriceText.text(prices, version: "normal") == PriceText.none)
-        #expect(PriceText.text(prices, version: "holo", locale: english) == "€2.00")
+        #expect(english.text(CardPrices(cardID: "en/sv01-001", prices: []), version: "holo") == PriceText.none)
+        #expect(english.text(prices, version: "normal") == PriceText.none)
+        #expect(english.text(prices, version: "holo") == "€2.00")
     }
 
     @Test func aDayIsInUTC() throws {
@@ -88,7 +99,7 @@ struct PriceTexts {
 }
 
 struct ChangeTexts {
-    let english = Locale(identifier: "en_US"), danish = Locale(identifier: "da_DK")
+    let english = inEuro("en_US"), danish = inKroner("da_DK")
 
     /// In cents of euro: 13.38 and 13.39 euro are just below and above 100 kroner.
     @Test(arguments: [
@@ -97,8 +108,8 @@ struct ChangeTexts {
         (31_200, "+€312", "+2.331\u{a0}kr."), (0, "€0.00", "0,00\u{a0}kr."),
     ])
     func aChangeHasASignAndNoDecimalsFromAHundred(cents: Int, inEnglish: String, inDanish: String) {
-        #expect(PriceText.change(cents, locale: english) == inEnglish)
-        #expect(PriceText.change(cents, locale: danish) == inDanish)
+        #expect(english.change(cents) == inEnglish)
+        #expect(danish.change(cents) == inDanish)
     }
 
     @Test(arguments: [
@@ -106,8 +117,8 @@ struct ChangeTexts {
         (-0.256, "26%", "26"), (9, "900%", "900"),
     ])
     func aPercentHasNoSignAndOneDecimalBelowTen(share: Double, inEnglish: String, inDanish: String) {
-        #expect(PriceText.percent(share, locale: english) == inEnglish)
-        #expect(PriceText.percent(share, locale: danish) == inDanish + "\u{a0}%")
+        #expect(PriceText.percent(share, locale: english.locale) == inEnglish)
+        #expect(PriceText.percent(share, locale: danish.locale) == inDanish + "\u{a0}%")
     }
 
     @Test func noPercentThatWouldBeZero() {
@@ -115,14 +126,14 @@ struct ChangeTexts {
     }
 
     @Test func voiceOverSaysTheSignInWords() {
-        #expect(PriceText.spokenChange(31_200, locale: english) == "plus €312" && PriceText.spokenChange(-45, locale: english) == "minus €0.45")
-        #expect(PriceText.spokenChange(0, locale: english) == "€0.00" && PriceText.spokenChange(-45, locale: danish) == "minus 3,36\u{a0}kr.")
+        #expect(english.spokenChange(31_200) == "plus €312" && english.spokenChange(-45) == "minus €0.45")
+        #expect(english.spokenChange(0) == "€0.00" && danish.spokenChange(-45) == "minus 3,36\u{a0}kr.")
     }
 
     @Test func centsInTheShownCurrency() {
-        #expect(PriceText.shown(1234, locale: english) == 12.34)
-        #expect(abs(PriceText.shown(1000, locale: danish) - 74.7) < 1e-9)
-        #expect(PriceText.inShownCurrency(12.34, locale: english) == "€12.34")
-        #expect(PriceText.inShownCurrency(12.34, locale: danish) == "12,34\u{a0}kr.")
+        #expect(english.shown(1234) == 12.34)
+        #expect(abs(danish.shown(1000) - 74.7) < 1e-9)
+        #expect(english.inShownCurrency(12.34) == "€12.34")
+        #expect(danish.inShownCurrency(12.34) == "12,34\u{a0}kr.")
     }
 }

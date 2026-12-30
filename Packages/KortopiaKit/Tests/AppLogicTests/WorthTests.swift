@@ -145,28 +145,28 @@ struct SetWorth {
 }
 
 struct WorthTexts {
-    let english = Locale(identifier: "en_US"), danish = Locale(identifier: "da_DK")
+    let english = inEuro("en_US"), danish = inKroner("da_DK")
 
     @Test func aCalculatedPriceIsMarked() {
-        #expect(PriceText.worth(worth(466, true), locale: english) == "≈\u{a0}€4.66")
-        #expect(PriceText.worth(worth(466, true), locale: danish) == "≈\u{a0}34,81\u{a0}kr.")
-        #expect(PriceText.worth(worth(466, false), locale: english) == "€4.66")
-        #expect(PriceText.worth(worth(466, false), locale: danish) == "34,81\u{a0}kr.")
+        #expect(english.worth(worth(466, true)) == "≈\u{a0}€4.66")
+        #expect(danish.worth(worth(466, true)) == "≈\u{a0}34,81\u{a0}kr.")
+        #expect(english.worth(worth(466, false)) == "€4.66")
+        #expect(danish.worth(worth(466, false)) == "34,81\u{a0}kr.")
     }
 
     /// The package has no string catalog, so the words are English here whatever the locale.
     @Test func voiceOverSaysAbout() {
-        #expect(PriceText.spoken(worth(466, true), locale: english) == "about €4.66")
-        #expect(PriceText.spoken(worth(466, true), locale: danish) == "about 34,81\u{a0}kr.")
-        #expect(PriceText.spoken(worth(466, false), locale: english) == "€4.66")
-        #expect(PriceText.spoken(worth(466, false), locale: danish) == "34,81\u{a0}kr.")
+        #expect(english.spoken(worth(466, true)) == "about €4.66")
+        #expect(danish.spoken(worth(466, true)) == "about 34,81\u{a0}kr.")
+        #expect(english.spoken(worth(466, false)) == "€4.66")
+        #expect(danish.spoken(worth(466, false)) == "34,81\u{a0}kr.")
     }
 
     @Test func whatAPartIsMadeOf() {
-        func text(_ count: Int, _ share: Int?, _ locale: Locale) -> String? {
-            PriceText.explanation(.init(code: "light-played", count: count, price: 847, each: share == nil ? 847 : 466, share: share), locale: locale)
+        func text(_ count: Int, _ share: Int?, _ prices: PriceText) -> String? {
+            prices.explanation(.init(code: "light-played", count: count, price: 847, each: share == nil ? 847 : 466, share: share))
         }
-        let percent = 0.55.formatted(.percent.locale(danish))
+        let percent = 0.55.formatted(.percent.locale(danish.locale))
         #expect(text(1, 55, english) == "55% of €8.47")
         #expect(text(2, 55, english) == "55% of €8.47 each")
         #expect(text(2, nil, english) == "€8.47 each")

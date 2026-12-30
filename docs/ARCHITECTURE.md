@@ -49,9 +49,7 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   Without a connection a card whose picture isn't on the phone shows its name and number.
 - **What the scanner needs stays in the app** (`CardData`): scanning works before anything has come from the server, and without it.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer, as the server has them. There are no other prices in the app.
-  - **Shown in kroner in Denmark**: when the phone's region is Denmark, whatever the language, a euro price is shown in Danish kroner.
-    Prices are stored, added up and compared in euro, and only `PriceText` turns them into text. The rate is fixed,
-    7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). A day in the past is shown with the same rate as the value now, see "The value over time". **This is temporary**: #32 replaces it with real exchange rates and a choice of currency.
+  - **Shown in the currency the user wants**, with the European Central Bank's rates. They are stored, added up and compared in euro. See "The currency prices are shown in".
   - A copy with a condition is worth a share of it. See "What a copy is worth".
   - "–" is a price that hasn't come yet. "No price" is said only when all prices have come and there is none.
 - **The condition is Cardmarket's scale**, seven steps, and belongs to the copy, not to the entry. See "The condition of a card".
@@ -75,16 +73,17 @@ nothing without the verifier that only this attempt has.
 
 **The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite`, and in `servers/<hash of the address>/` the cards and prices
 (`catalog-<version>.sqlite`) and the pictures. They are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
-second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again.
+second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again. A new
+table, as the one for the exchange rates, is a migration instead, and what is there stays.
 
 **Deleting the pictures** (`CardImageStore.deleteAll`, in the settings) renames their folder and then removes it, so that all are gone at once and a download
 meanwhile harms nothing. Only `pictures` and what a deletion that was cut off has left (`pictures-deleted-…`) are ever touched: the prices and cards are
 in the same folder, and the portfolio, what waits to be sent and the saved scans are elsewhere. `PictureDeletionTests` compares every other file before and after.
 On a Mac, 40,000 pictures take 1 second to count and 6 to delete. Neither makes a download or the scanner wait.
 
-**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
+**The sync** (`Sync/SyncEngine`): the portfolio, then the exchange rates, then the portfolio's value for each day, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
 it came, so it can be cut off anywhere and goes on from there. **Another kind of data** is one more
-`Feed` with its table.
+`Feed` with its table. The exchange rates aren't one: they are a single small answer, asked for with its ETag, and take the place of the ones before.
 
 - `SyncModel` decides when: when the app opens or comes to the front (everything), a second after a change (the portfolio), when the connection
   is back, on pull to refresh, and again after 3, 15 and then every 60 seconds while it fails. Changes that wait are sent when the app is left.
@@ -102,7 +101,7 @@ it came, so it can be cut off anywhere and goes on from there. **Another kind of
 - A new user on the server with the same name is another user. When a server has been set up from nothing, the phone has the only copy, and the app says so.
 
 **How long it takes** (on a Mac, the app's own code, a server with 25,000 invented cards, 40,000 prices and 2,000 copies): the first sync is 52
-requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 4 requests and less than 1 KB, and a day's
+requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 5 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
 
@@ -189,11 +188,28 @@ had moved since the period began, so a card that is bought lifts both, and only 
 
 **The periods** are the ones shorter than the history, and all of it. The choice is saved as it was made, also while there are too few days for it.
 
-**One rate for the whole graph**, the one the value now is shown with. With the rate of each day, a change of the exchange rate would look like prices going up or down, and the two amounts
-wouldn't add up to the change. #32 should do the same with its newest rate.
+**One rate for the whole graph**, the newest, which the value now is shown with too. With the rate of each day, a change of the exchange rate would look like prices going up or down, and the two amounts
+wouldn't add up to the change. So the app never asks for the server's history of rates.
 
 **Quick with years of days**: 1,500 of them are about 50 KB the first time, and then one request of less than 100 bytes. They are read in the background after the
 start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the highest and lowest. A finger finds every day all the same.
+
+## The currency prices are shown in
+
+The user chooses it in the settings. Until then, and with "Automatic", it is the one of the phone's region, whatever the language. `CurrencyModel` (`App/Logic`) knows the choice and the rates, and
+makes the `PriceText` that everything shows prices with.
+
+- **Only the text is converted.** Prices are stored, added up, sorted and compared in euro. A sum is added up first and converted then, and rounded once, when it becomes text. So a new rate or another currency
+  never changes an order, a percent or the shape of the graph.
+- **One place turns an amount into text**: `PriceText`, which a view gets from its surroundings (`@Environment(\.priceText)`). It can't be made without a currency, so the compiler finds a place that was forgotten, and
+  a change is seen at once on every screen. Anything new that shows money, such as trade mode, adds up in euro and calls `euro` (an amount) or `change` (with a sign).
+- **Euro is what is left when there is no rate**, because the prices come in it, so nothing is made up. That is so before the first rates have come, for a region whose currency the bank has no rate for, such as Vietnam, and when
+  a currency goes away, as when a country gets the euro. What the user chose is kept, and counts again when there is a rate.
+- **The rates** come from the server's `/rates`, early in a sync, and are kept with the prices (`Catalog`), so they are there without a connection and for the next user. The last ones are used however old they are:
+  the list of currencies says which day they are from. When the server has none (404), the phone keeps those it has. Nothing waits for them: when they come, the amounts change where they are, and nothing else on the scanner does.
+- **The bank has to be named** as the source where rates are shown or in the settings. Both do it.
+- **All currencies that have a rate can be chosen**, about 30: kroner, euro and dollars first, which are always there, and the rest by name.
+- Amounts are written with the currency's code or the sign it has in the phone's language ("DKK 74.60" in English, "74,60 kr." in Danish). Not with the shortest sign: "kr" is also Swedish and Norwegian.
 
 ## Recognising a card
 
@@ -373,7 +389,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
-  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition` and `PriceText`.
+  (prices in memory, shared by the screens), `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
   out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
 - **The sign-in window is in a framework that isn't linked** (`SignInWindowLoader`): linking `AuthenticationServices` made every start 0.1 seconds
@@ -426,8 +442,8 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   - The language is changed in iOS. `UIPrefersShowingLanguageSettings` makes iOS show the choice also on a phone with only one language.
   - The sizes are counted each time the screen opens, behind everything else, and the counting stops when it closes.
   - The cards and the newest set are the scanner's own (`CardData`), not the server's: what can be scanned.
-  - The sources are what the server's data comes from today: `kortopia-sync` has them. Change the texts when it gets another.
-    The European Central Bank isn't one yet: the server has its rates, but the app shows a fixed one until #32.
+  - The sources are what the server's data comes from today: `kortopia-sync` has them. Change the texts when it gets another. The exchange rates the server
+    gets by itself, from the European Central Bank.
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
   sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards
   without a price are last, in both directions.
@@ -470,7 +486,7 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
   Uninstalling the app deletes what hasn't been sent to the server, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
 - `scripts/try_server.py` runs a server to try the app against, with invented cards, a pretend provider and https, and can lose answers, end sessions,
   go away and so on. Its help says how. It needs the server as a jar or an image, and Docker for the
-  server's database, a PostgreSQL of its own that is removed afterwards. With `--history 365` there are prices for a year, and copies can be added as if long ago. Never use the owner's own server, or write its address anywhere.
+  server's database, a PostgreSQL of its own that is removed afterwards. With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -484,9 +500,10 @@ GitHub starts the app.
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder.
 - DEBUG: `-screen scan|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
-  `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|sign-in-again|first-sync|no-answer`. The last six need `-preview`. Without `-preview` it uses the real data.
+  `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
-- `-valuePeriod week|month|year|all` is the saved choice of period, only for that start.
+- `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
+- DEBUG: `-rates none` is the sample data before any exchange rates have come. The ones it has otherwise are invented.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.

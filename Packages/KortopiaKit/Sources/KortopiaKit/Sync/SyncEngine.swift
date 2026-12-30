@@ -13,6 +13,7 @@ public actor SyncEngine {
 
     private let server: ServerConnection
     private let portfolio: PortfolioDatabase?
+    private let catalog: Catalog
     private let feeds: [any Feed]
     private let changed: @Sendable (SyncedData) async -> Void
     private var wanted: Scope?
@@ -27,6 +28,7 @@ public actor SyncEngine {
     public init(server: ServerConnection, portfolio: PortfolioDatabase?, catalog: Catalog, changed: @escaping @Sendable (SyncedData) async -> Void) {
         self.server = server
         self.portfolio = portfolio
+        self.catalog = catalog
         self.changed = changed
         // The server works the days' values out from the prices: asked for before them, the phone seldom has newer prices than days.
         let values: [any Feed] = portfolio.map { [ValueFeed(portfolio: $0)] } ?? []
@@ -62,6 +64,7 @@ public actor SyncEngine {
         var failures = [try await failure { try await server.renewIfOld() }]
         if let portfolio { failures.append(try await failure { try await exchange(portfolio) }) }
         if scope == .everything {
+            failures.append(try await failure { try await fetchRates() })
             for feed in feeds { failures.append(try await failure { try await fetch(feed) }) }
         }
         if let first = failures.compactMap(\.self).first { throw first }
@@ -118,6 +121,21 @@ public actor SyncEngine {
         }
     }
 
+    /// A few numbers, so not a `Feed`. Before them: every price on the screen is shown with these.
+    private func fetchRates() async throws {
+        let saved = try await catalog.ratesAndTag()
+        var different = false
+        do {
+            if let answer = try await server.answer("/rates", unless: saved.tag) {
+                different = try await catalog.save(ServerClient.decode(answer.data), tag: answer.tag)
+            }
+        } catch ServerError.refused(404, _) {
+            // The server has none, or is from before it had any. What the phone has is kept.
+        }
+        if different { await changed(.rates) }
+        try await sendWhatWasAsked()
+    }
+
     private func fetch(_ feed: some Feed) async throws {
         var different = false
         let failed = await error { try await fetch(feed, &different) }
@@ -140,16 +158,19 @@ public actor SyncEngine {
                 restarted = true
                 try await feed.startOver()
             }
-            // Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
-            if asked, let portfolio {
-                asked = false
-                if wanted == .portfolio {
-                    wanted = nil
-                    try await exchange(portfolio)
-                } else if try await portfolio.isBehind() {
-                    try await exchange(portfolio)
-                }
-            }
+            try await sendWhatWasAsked()
+        }
+    }
+
+    /// Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
+    private func sendWhatWasAsked() async throws {
+        guard asked, let portfolio else { return }
+        asked = false
+        if wanted == .portfolio {
+            wanted = nil
+            try await exchange(portfolio)
+        } else if try await portfolio.isBehind() {
+            try await exchange(portfolio)
         }
     }
 

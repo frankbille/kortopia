@@ -44,11 +44,19 @@ struct ServerClient: Sendable {
 
     /// The body of a successful answer.
     func data(_ method: String = "GET", _ path: String, query: [URLQueryItem] = [], body: Data? = nil, key: String? = nil) async throws -> Data {
+        // There is always one without a tag.
+        try await answer(method, path, query: query, body: body, key: key)!.data
+    }
+
+    /// A successful answer with its ETag. With a tag, nil when what it was given with is still what the server has.
+    func answer(_ method: String = "GET", _ path: String, query: [URLQueryItem] = [], body: Data? = nil, key: String? = nil,
+                unless tag: String? = nil) async throws -> (data: Data, tag: String?)? {
         var request = URLRequest(url: server.url(path, query))
         request.httpMethod = method
         request.httpBody = body
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        if let tag { request.setValue(tag, forHTTPHeaderField: "If-None-Match") }
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await transport(request)
@@ -57,7 +65,8 @@ struct ServerClient: Sendable {
             throw ServerError.noAnswer
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if (200..<300).contains(status) { return data }
+        if (200..<300).contains(status) { return (data, (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag")) }
+        if status == 304, tag != nil { return nil }
         let code = (try? JSONDecoder().decode(Problem.self, from: data))?.code
         switch status {
         // Only from the server itself, and not from something in front of it.

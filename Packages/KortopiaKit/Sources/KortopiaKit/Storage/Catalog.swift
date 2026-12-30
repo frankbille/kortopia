@@ -98,6 +98,15 @@ public final class Catalog: Sendable {
             }
             try FeedPosition.create(db)
         }
+        // A migration of its own, and the file's `version` stays: it only adds a table, so nothing needs to be fetched again.
+        migrator.registerMigration("rates") { db in
+            // One row: the latest answer, and its tag to ask with.
+            try db.create(table: "rates") { t in
+                t.primaryKey("id", .integer)
+                t.column("answer", .text).notNull()
+                t.column("tag", .text)
+            }
+        }
         try migrator.migrate(db)
     }
 
@@ -136,6 +145,36 @@ public final class Catalog: Sendable {
 
     /// Whether everything has come once: what isn't here then isn't on the server either.
     public func isComplete(_ data: SyncedData) -> Bool { (try? db.read { try FeedPosition.read($0, data.name).complete }) ?? false }
+
+    /// Nil: none have come.
+    public func rates() -> ExchangeRates? { try? db.read { try Self.savedRates($0).rates } }
+
+    /// The same without holding up the caller.
+    public func currentRates() async -> ExchangeRates? { try? await db.read { try Self.savedRates($0).rates } }
+
+    /// The rates and the tag to ask the server with. No tag without rates that can be read, or it would never send them again.
+    func ratesAndTag() async throws -> (rates: ExchangeRates?, tag: String?) { try await db.read { try Self.savedRates($0) } }
+
+    private static func savedRates(_ db: Database) throws -> (rates: ExchangeRates?, tag: String?) {
+        guard let row = try Row.fetchOne(db, sql: "SELECT answer, tag FROM rates"),
+              let rates = try? JSONDecoder().decode(ExchangeRates.self, from: Data((row["answer"] as String).utf8)) else { return (nil, nil) }
+        return (rates, row["tag"])
+    }
+
+    // MARK: Writing
+
+    /// Whether they are other rates than before.
+    func save(_ rates: ExchangeRates, tag: String?) async throws -> Bool {
+        try await db.write { db in
+            let before = try Self.savedRates(db).rates
+            try Self.write(db, rates, tag: tag)
+            return rates != before
+        }
+    }
+
+    private static func write(_ db: Database, _ rates: ExchangeRates, tag: String?) throws {
+        try db.execute(sql: "INSERT OR REPLACE INTO rates VALUES (1, ?, ?)", arguments: [String(decoding: JSONEncoder().encode(rates), as: UTF8.self), tag])
+    }
 
     private static let cards = """
         SELECT card.*, cardSet.name AS setName, cardSet.official FROM card LEFT JOIN cardSet ON cardSet.id = card.setID
@@ -185,6 +224,10 @@ public final class Catalog: Sendable {
         }
     }
 
+    public func store(_ rates: ExchangeRates) throws {
+        try db.write { try Self.write($0, rates, tag: nil) }
+    }
+
     public func store(_ prices: CardPrices) throws {
         try db.write { db in
             for price in prices.prices {
@@ -213,6 +256,7 @@ extension SyncedData {
         case .prices: "prices"
         case .cards: "cards"
         case .values: "values"
+        case .rates: "rates"
         }
     }
 }

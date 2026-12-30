@@ -105,7 +105,7 @@ struct PortfolioReading {
         #expect(sample.totals.value > 3000)
     }
 
-    @Test func theTotalIsInKronerOnlyInDenmark() throws {
+    @Test func theTotalIsInEuroWhateverItIsShownIn() throws {
         let owned = portfolio(catalog: try catalog(prices: [
             "en/sv01-001": [euro(100)],
             "en/sv01-002": [euro(nil, low: 10, "reverse")],
@@ -116,10 +116,8 @@ struct PortfolioReading {
         }
         let totals = owned.totals
         #expect(totals == Portfolio.Totals(value: 210, cards: 6, unpriced: 3)) // euro, wherever the phone is
-        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "da_DK")) == "1.568,70\u{a0}kr.")
-        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "en_DK")) == "1.568,70\u{a0}kr.")
-        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "da_DE")) == "210,00\u{a0}€")
-        #expect(PriceText.euro(totals.value, locale: Locale(identifier: "en_US")) == "€210.00")
+        #expect(inKroner("da_DK").euro(totals.value) == "1.568,70\u{a0}kr.")
+        #expect(inEuro("en_US").euro(totals.value) == "€210.00")
     }
 
     @Test(arguments: [("eevee", 2), ("  ÉEVEE prism ", 2), ("074/131", 2), ("151", 3), ("charizard 151", 2), ("zzz", 0), ("", 16)])

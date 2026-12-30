@@ -16,6 +16,7 @@ struct CardDetailView: View {
     @State private var askWhich = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         NavigationStack {
@@ -126,7 +127,7 @@ struct CardDetailView: View {
                 ForEach(prices?.prices ?? [], id: \.version) { price in
                     LabeledContent {
                         VStack(alignment: .trailing) {
-                            Text(verbatim: PriceText.amount(price) ?? PriceText.none).foregroundStyle(.primary).monospacedDigit()
+                            Text(verbatim: priceText.amount(price) ?? PriceText.none).foregroundStyle(.primary).monospacedDigit()
                             Text(verbatim: "Cardmarket").font(.caption)
                         }
                     } label: {

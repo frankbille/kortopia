@@ -32,13 +32,13 @@ struct CardCell: View {
     }
 
     /// - Parameter known: false when the prices haven't come yet.
-    static func value(_ worth: Portfolio.Worth?, known: Bool) -> String {
-        worth.map { PriceText.worth($0) } ?? (known ? PriceText.none : PriceText.unknown)
+    static func value(_ worth: Portfolio.Worth?, known: Bool, _ priceText: PriceText) -> String {
+        worth.map { priceText.worth($0) } ?? (known ? PriceText.none : PriceText.unknown)
     }
 
     /// What VoiceOver says of it. "–" says nothing when it is read aloud.
-    static func spoken(_ worth: Portfolio.Worth?, known: Bool) -> String {
-        worth.map { PriceText.spoken($0) } ?? (known ? PriceText.none : String(localized: "Price not fetched yet"))
+    static func spoken(_ worth: Portfolio.Worth?, known: Bool, _ priceText: PriceText) -> String {
+        worth.map { priceText.spoken($0) } ?? (known ? PriceText.none : String(localized: "Price not fetched yet"))
     }
 
     var body: some View {
@@ -114,11 +114,11 @@ struct CardCell: View {
 
 extension CardCell {
     /// An entry of the portfolio.
-    init(portfolio: Portfolio, entry: PortfolioEntry) {
+    init(portfolio: Portfolio, entry: PortfolioEntry, priceText: PriceText) {
         let detail = Self.detail(entry.card, version: entry.version)
         let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
-        self.init(card: entry.card, detail: detail, value: Self.value(worth, known: known), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
-                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(worth, known: known))",
+        self.init(card: entry.card, detail: detail, value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
+                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(worth, known: known, priceText))",
                   state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
     }
 }

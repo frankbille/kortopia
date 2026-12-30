@@ -7,6 +7,7 @@ struct RecentRow: View {
     let scan: RecentScan
     let remove: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         let lines = model.lines(scan), owned = model.ownership(of: scan).text
@@ -84,7 +85,7 @@ struct RecentRow: View {
     }
 
     private func price(_ version: String) -> String {
-        let price = PriceText.text(model.portfolio.prices[scan.card.id], version: version)
+        let price = priceText.text(model.portfolio.prices[scan.card.id], version: version)
         return version.isEmpty ? price : "\(name(version)) · \(price)"
     }
 }

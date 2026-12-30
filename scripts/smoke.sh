@@ -70,6 +70,7 @@ look address -preview -screen address
 look providers -preview -screen providers
 look no-user -preview -screen no-user
 look settings -preview -screen settings
+look currency -preview -screen currency
 look sign-in-again -preview -screen sign-in-again
 look first-sync -preview -screen first-sync
 look no-answer -preview -screen no-answer

@@ -34,7 +34,7 @@ import Testing
         #expect(days.first == PortfolioDay(day: Day("2030-06-01")!, value: 100, fromPrices: nil))
         #expect(days.last == PortfolioDay(day: Day("2030-06-07")!, value: 700, fromPrices: 10))
         #expect(try await portfolio.currentDays() == days)
-        #expect(server.paths == ["/portfolio/sync"] + Array(repeating: "/portfolio/values", count: 3) + ["/changes/prices", "/changes/cards"])
+        #expect(server.paths == ["/portfolio/sync", "/rates"] + Array(repeating: "/portfolio/values", count: 3) + ["/changes/prices", "/changes/cards"])
     }
 
     @Test func onlyNewAndChangedDaysComeAfterwards() async throws {
@@ -90,8 +90,8 @@ import Testing
         // The server is put back: 6 and 7 June aren't there, and nothing says so.
         server.change { $0.epoch += 1; $0.pageSize = 2; $0.days["mira"]!.removeLast(2) }
         server.work("mira", [day(1, 150)])
-        // The portfolio's 410 and its answer. Then the days': 410, one page, and nothing more.
-        server.change { $0.trouble = Array(repeating: .slow(.zero), count: 4) + [.noAnswer] }
+        // The portfolio's 410 and its answer, and the rates. Then the days': 410, one page, and nothing more.
+        server.change { $0.trouble = Array(repeating: .slow(.zero), count: 5) + [.noAnswer] }
         await #expect(throws: ServerError.noAnswer) { try await sync() }
         #expect(try values.count == 7)
         let before = asked
@@ -114,7 +114,7 @@ import Testing
 
     @Test func aFirstSyncThatIsCutOffShowsNothingUntilAllHaveCome() async throws {
         sevenDays()
-        server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .slow(.zero), .noAnswer] }
+        server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .slow(.zero), .slow(.zero), .noAnswer] }
         await #expect(throws: ServerError.noAnswer) { try await sync() }
         #expect(try portfolio.days().isEmpty && saved() == 3)
         let before = asked
@@ -128,7 +128,7 @@ import Testing
         try await phone.engine.sync(.portfolio)
         server.deliver(cards: ["en/sv01-001": "Pineco"], prices: ["en/sv01-001": 100])
         try portfolio.add(card(), version: "normal")
-        server.change { $0.trouble = [.slow(.zero), trouble] }
+        server.change { $0.trouble = [.slow(.zero), .slow(.zero), trouble] }
         await #expect(throws: ServerError.self) { try await sync() }
         #expect(server.copies("mira").count == 1)
         #expect(phone.catalog.card("en/sv01-001") != nil && phone.catalog.prices(["en/sv01-001"]).count == 1)
@@ -139,14 +139,14 @@ import Testing
         let phone = phone
         server.change {
             $0.pageSize = 3
-            $0.trouble = [.slow(.zero), .meanwhile {
+            $0.trouble = [.slow(.zero), .slow(.zero), .meanwhile {
                 try phone.portfolio.add(card(), version: "normal")
                 Task { try? await phone.engine.sync(.portfolio) }
                 try await Task.sleep(for: .milliseconds(200)) // until the engine has heard of it
             }]
         }
         try await sync()
-        #expect(server.paths == ["/portfolio/sync", "/portfolio/values", "/portfolio/sync", "/portfolio/values", "/portfolio/values",
+        #expect(server.paths == ["/portfolio/sync", "/rates", "/portfolio/values", "/portfolio/sync", "/portfolio/values", "/portfolio/values",
                                  "/changes/prices", "/changes/cards"])
         #expect(server.copies("mira").count == 1)
     }

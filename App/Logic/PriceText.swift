@@ -7,54 +7,51 @@ struct ShownCurrency: Equatable {
     let perEuro: Double
 
     static let euro = ShownCurrency(code: "EUR", perEuro: 1)
-    /// Temporary: a fixed rate, good enough because the krone is pegged to the euro. Real exchange rates and a choice of currency
-    /// replace it: https://github.com/frankbille/kortopia/issues/32
-    static let krone = ShownCurrency(code: "DKK", perEuro: 7.47)
-
-    /// Decided by the region of the phone, not by the language of the app.
-    static func of(_ locale: Locale) -> ShownCurrency { locale.region == .denmark ? .krone : .euro }
 }
 
-enum PriceText {
+/// Turns amounts into text in one currency. Nothing has a currency by itself, so that no price is left in another than the rest.
+struct PriceText: Equatable {
+    let currency: ShownCurrency
+    var locale = Locale.autoupdatingCurrent
+
     /// In the currency it is shown in. Nil without a price.
-    static func amount(_ price: VersionPrice?, locale: Locale = .autoupdatingCurrent) -> String? {
-        price?.value.map { euro($0, locale: locale) }
+    func amount(_ price: VersionPrice?) -> String? {
+        price?.value.map { euro($0) }
     }
 
     /// - Parameter prices: nil when they haven't come yet.
-    static func text(_ prices: CardPrices?, version: String, locale: Locale = .autoupdatingCurrent) -> String {
-        guard let prices else { return unknown }
-        return amount(prices.prices.first { $0.version == version }, locale: locale) ?? none
+    func text(_ prices: CardPrices?, version: String) -> String {
+        guard let prices else { return Self.unknown }
+        return amount(prices.prices.first { $0.version == version }) ?? Self.none
     }
 
     /// An amount in euro, in the currency it is shown in.
-    static func euro(_ value: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        inShownCurrency(value * ShownCurrency.of(locale).perEuro, locale: locale)
-    }
+    func euro(_ value: Double) -> String { inShownCurrency(value * currency.perEuro) }
 
     /// An amount that is in the currency it is shown in already.
-    static func inShownCurrency(_ amount: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        amount.formatted(.currency(code: ShownCurrency.of(locale).code).locale(locale))
+    func inShownCurrency(_ amount: Double) -> String {
+        amount.formatted(.currency(code: currency.code).locale(locale))
     }
 
     /// For the amounts beside a graph.
-    static var whole: FloatingPointFormatStyle<Double>.Currency {
-        .currency(code: ShownCurrency.of(.autoupdatingCurrent).code).precision(.fractionLength(0...2))
+    var whole: FloatingPointFormatStyle<Double>.Currency {
+        .currency(code: currency.code).precision(.fractionLength(0...2)).locale(locale)
     }
 
     /// Cents in euro as an amount in the currency it is shown in, to draw with.
-    static func shown(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> Double { Double(cents) / 100 * ShownCurrency.of(locale).perEuro }
+    func shown(_ cents: Int) -> Double { Double(cents) / 100 * currency.perEuro }
 
     /// How much a value has changed, in cents: "+€312" or "-€0.45". Large amounts are whole.
-    static func change(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> String {
-        let amount = shown(cents, locale: locale)
-        return amount.formatted(.currency(code: ShownCurrency.of(locale).code).sign(strategy: .always(showZero: false))
-            .precision(.fractionLength(abs(amount) < 100 ? 2 : 0)).locale(locale))
+    func change(_ cents: Int) -> String {
+        let amount = shown(cents)
+        let style = FloatingPointFormatStyle<Double>.Currency(code: currency.code, locale: locale).sign(strategy: .always(showZero: false))
+        // Below a hundred, as many decimals as the currency has: a yen has none.
+        return amount.formatted(abs(amount) < 100 ? style : style.precision(.fractionLength(0)))
     }
 
     /// The same as VoiceOver says it, as it may pass over a sign.
-    static func spokenChange(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> String {
-        let amount = change(abs(cents), locale: locale).replacing("+", with: "")
+    func spokenChange(_ cents: Int) -> String {
+        let amount = change(abs(cents)).replacing("+", with: "")
         return cents == 0 ? amount : cents > 0 ? String(localized: "plus \(amount)") : String(localized: "minus \(amount)")
     }
 
@@ -65,20 +62,20 @@ enum PriceText {
     }
 
     /// What copies are worth, marked when it is worked out from their condition and so isn't the price as it is.
-    static func worth(_ worth: Portfolio.Worth, locale: Locale = .autoupdatingCurrent) -> String {
-        let amount = euro(worth.euro, locale: locale)
+    func worth(_ worth: Portfolio.Worth) -> String {
+        let amount = euro(worth.euro)
         return worth.calculated ? "≈\u{a0}" + amount : amount
     }
 
     /// The same as VoiceOver says it.
-    static func spoken(_ worth: Portfolio.Worth, locale: Locale = .autoupdatingCurrent) -> String {
-        let amount = euro(worth.euro, locale: locale)
+    func spoken(_ worth: Portfolio.Worth) -> String {
+        let amount = euro(worth.euro)
         return worth.calculated ? String(localized: "about \(amount)") : amount
     }
 
     /// What a part of an entry's worth is made of, such as "55% of €8.47 each". Nil: its amount says it all.
-    static func explanation(_ part: Portfolio.WorthPart, locale: Locale = .autoupdatingCurrent) -> String? {
-        let price = euro(Double(part.price) / 100, locale: locale)
+    func explanation(_ part: Portfolio.WorthPart) -> String? {
+        let price = euro(Double(part.price) / 100)
         guard let share = part.share else { return part.count > 1 ? String(localized: "\(price) each") : nil }
         let percent = (Double(share) / 100).formatted(.percent.locale(locale))
         return part.count > 1 ? String(localized: "\(percent) of \(price) each") : String(localized: "\(percent) of \(price)")

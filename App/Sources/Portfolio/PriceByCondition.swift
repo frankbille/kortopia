@@ -9,6 +9,7 @@ struct PriceByCondition: View {
     let showHelp: () -> Void
     @State private var help = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         let parts = portfolio.parts(of: entry)
@@ -16,7 +17,7 @@ struct PriceByCondition: View {
             Section {
                 ForEach(parts, id: \.code) { part in
                     let title = entry.quantity > 1 ? CardCondition.counted(.init(code: part.code, count: part.count)) : CardCondition.name(part.code)
-                    row(Text(verbatim: title), part.worth, PriceText.explanation(part))
+                    row(Text(verbatim: title), part.worth, priceText.explanation(part))
                 }
                 if entry.quantity > 1 { row(Text("All \(entry.quantity) cards"), worth, nil) }
             } header: {
@@ -54,7 +55,7 @@ struct PriceByCondition: View {
         LabeledContent {
             // With large text it is under the title.
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) {
-                Text(verbatim: PriceText.worth(worth)).foregroundStyle(.primary).monospacedDigit()
+                Text(verbatim: priceText.worth(worth)).foregroundStyle(.primary).monospacedDigit()
                 if let explanation { Text(verbatim: explanation).font(.caption).monospacedDigit() }
             }
         } label: {
@@ -62,7 +63,7 @@ struct PriceByCondition: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(Text(verbatim: [PriceText.spoken(worth), explanation].compactMap(\.self).joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: [priceText.spoken(worth), explanation].compactMap(\.self).joined(separator: ", ")))
     }
 }
 

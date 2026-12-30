@@ -22,6 +22,7 @@ private struct ValueContent: View {
     @State private var finger = Finger()
     /// The first graph after a start takes longer to draw than everything else here, so the value and the cards don't wait for it.
     @State private var drawsGraph = false
+    @Environment(\.priceText) private var priceText
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -66,7 +67,7 @@ private struct ValueContent: View {
             ValueSummary(totals: totals, font: .largeTitle.bold(), counted: Text("\(totals.cards) cards")).hidden()
                 .overlay(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: PriceText.euro(Double(shown.value) / 100)).font(.largeTitle.bold()).monospacedDigit()
+                        Text(verbatim: priceText.euro(Double(shown.value) / 100)).font(.largeTitle.bold()).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.5)
                         Text(verbatim: PriceText.day(shown.day.date)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -78,7 +79,7 @@ private struct ValueContent: View {
 
     /// In its place from the start, so that nothing moves when it comes.
     private func chart(scale: Bool) -> some View {
-        Color.clear.overlay { if drawsGraph { ValueChart(graph: graph, scale: scale, finger: finger).equatable() } }
+        Color.clear.overlay { if drawsGraph { ValueChart(graph: graph, scale: scale, finger: finger, priceText: priceText).equatable() } }
     }
 
     @ViewBuilder private var choice: some View {
@@ -107,6 +108,7 @@ private struct ValueChange: View {
     let change: ValueGraph.Change
     /// Under each other, where there is room for it.
     let stacked: Bool
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         Group {
@@ -134,14 +136,14 @@ private struct ValueChange: View {
         HStack(spacing: 5) {
             Image(systemName: symbol).imageScale(.small).fontWeight(.semibold).foregroundStyle(color).accessibilityHidden(true)
             name.foregroundStyle(.secondary)
-            Text(verbatim: PriceText.change(cents)).fontWeight(.semibold).monospacedDigit()
+            Text(verbatim: priceText.change(cents)).fontWeight(.semibold).monospacedDigit()
             if let percent = PriceText.percent(share) { Text(verbatim: "(\(percent))").foregroundStyle(.secondary).monospacedDigit() }
         }
         .lineLimit(1).minimumScaleFactor(0.6)
         .accessibilityElement()
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(name)
-        .accessibilityValue(Text(verbatim: [PriceText.spokenChange(cents), PriceText.percent(share)].compactMap(\.self).joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: [priceText.spokenChange(cents), PriceText.percent(share)].compactMap(\.self).joined(separator: ", ")))
     }
 }
 
@@ -155,8 +157,10 @@ private struct ValueChart: View, Equatable {
     /// With amounts beside it, where there is room for them.
     let scale: Bool
     let finger: Finger
+    /// Given and compared, or the graph would keep the old currency.
+    let priceText: PriceText
 
-    static func == (a: ValueChart, b: ValueChart) -> Bool { a.graph == b.graph && a.scale == b.scale && a.finger === b.finger }
+    static func == (a: ValueChart, b: ValueChart) -> Bool { a.graph == b.graph && a.scale == b.scale && a.finger === b.finger && a.priceText == b.priceText }
 
     /// VoiceOver gets a description of its own, so nothing here needs a name. A text of its own, or it would be one to translate.
     private let unnamed = ""
@@ -173,15 +177,15 @@ private struct ValueChart: View, Equatable {
         var top: Double { max(value, cards) }
         var bottom: Double { min(value, cards) }
 
-        init(_ point: ValueGraph.Point) {
+        init(_ point: ValueGraph.Point, _ priceText: PriceText) {
             // Cards that had gone up and left again can have taken more with them than was ever put in.
-            (id, value, cards) = (point.day.number, PriceText.shown(point.value), PriceText.shown(max(point.withoutPrices, 0)))
+            (id, value, cards) = (point.day.number, priceText.shown(point.value), priceText.shown(max(point.withoutPrices, 0)))
         }
     }
 
     /// What is drawn, and from which amount to which, with a little room above and below.
     private var drawing: (marks: [Mark], range: ClosedRange<Double>) {
-        var marks = graph.drawn().map(Mark.init)
+        var marks = graph.drawn().map { Mark($0, priceText) }
         let low = marks.map(\.bottom).min()!, high = marks.map(\.top).max()!
         let margin = max((high - low) * 0.1, high * 0.01, 0.01), floor = max(low - margin, 0)
         for index in marks.indices { marks[index].floor = floor }
@@ -191,7 +195,7 @@ private struct ValueChart: View, Equatable {
     var body: some View {
         let (marks, range) = drawing
         let first = marks[0].id, last = marks.last!.id, alone = marks.count == 1
-        let end = PriceText.euro(Double(graph.points.last!.value) / 100)
+        let end = priceText.euro(Double(graph.points.last!.value) / 100)
         Chart {
             if alone {
                 // The first day: where the line will go on from.
@@ -223,20 +227,20 @@ private struct ValueChart: View, Equatable {
             if scale, !alone {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
                     AxisGridLine()
-                    AxisValueLabel(format: PriceText.whole)
+                    AxisValueLabel(format: priceText.whole)
                 }
             }
         }
         .chartXScale(domain: (alone ? first - 1 : first)...last)
         .chartYScale(domain: range)
-        .chartOverlay { FingerMark(graph: graph, finger: finger, chart: $0) }
+        .chartOverlay { FingerMark(graph: graph, finger: finger, chart: $0, priceText: priceText) }
         // Only told, never asked: to read it here would draw the graph again.
         .chartXSelection(value: Binding { nil } set: { finger.day = $0 })
         .accessibilityElement()
         .accessibilityLabel("Value over time")
         .accessibilityValue(alone ? Text(verbatim: end)
-            : Text("From \(PriceText.euro(Double(graph.points[0].value) / 100)) on \(PriceText.day(graph.points[0].day.date)) to \(end) today"))
-        .accessibilityChartDescriptor(ValueDescription(graph: graph))
+            : Text("From \(priceText.euro(Double(graph.points[0].value) / 100)) on \(PriceText.day(graph.points[0].day.date)) to \(end) today"))
+        .accessibilityChartDescriptor(ValueDescription(graph: graph, priceText: priceText))
     }
 }
 
@@ -245,11 +249,12 @@ private struct FingerMark: View {
     let graph: ValueGraph
     let finger: Finger
     let chart: ChartProxy
+    let priceText: PriceText
 
     var body: some View {
         GeometryReader { space in
             let point = finger.day.map(graph.point(closestTo:)) ?? graph.points.last!
-            if let plot = chart.plotFrame.map({ space[$0] }), let x = chart.position(forX: point.day.number), let y = chart.position(forY: PriceText.shown(point.value)) {
+            if let plot = chart.plotFrame.map({ space[$0] }), let x = chart.position(forX: point.day.number), let y = chart.position(forY: priceText.shown(point.value)) {
                 if finger.day != nil {
                     Rectangle().fill(.secondary).frame(width: 1, height: plot.height).position(x: plot.minX + x, y: plot.midY)
                 }
@@ -263,9 +268,16 @@ private struct FingerMark: View {
 /// The graph as VoiceOver reads it aloud and plays it.
 private struct ValueDescription: AXChartDescriptorRepresentable {
     let graph: ValueGraph
+    let priceText: PriceText
+
+    /// What was made is kept, so that another currency or graph has to be put into it.
+    func updateChartDescriptor(_ descriptor: AXChartDescriptor) {
+        let new = makeChartDescriptor()
+        (descriptor.xAxis, descriptor.yAxis, descriptor.series) = (new.xAxis, new.yAxis, new.series)
+    }
 
     func makeChartDescriptor() -> AXChartDescriptor {
-        let points = graph.drawn(), values = points.map { PriceText.shown($0.value) }
+        let points = graph.drawn(), values = points.map { priceText.shown($0.value) }
         let first = Double(points[0].day.number), last = Double(points.last!.day.number)
         return AXChartDescriptor(
             title: String(localized: "Value over time"), summary: nil,
@@ -273,7 +285,7 @@ private struct ValueDescription: AXChartDescriptorRepresentable {
                 PriceText.day(Day(number: Int($0.rounded())).date)
             },
             yAxis: AXNumericDataAxisDescriptor(title: String(localized: "Value"), range: values.min()!...max(values.max()!, values.min()! + 0.01), gridlinePositions: []) {
-                PriceText.inShownCurrency($0)
+                priceText.inShownCurrency($0)
             },
             additionalAxes: [],
             series: [AXDataSeriesDescriptor(name: String(localized: "Value"), isContinuous: true,

@@ -13,6 +13,7 @@ final class Home {
     let cardList: CardList
     let sync: SyncModel
     let settings: SettingsModel
+    let currency: CurrencyModel
     /// Set while the user signs in again after the session has ended.
     var again: SignInModel?
     /// Nil with the sample data, which has no server.
@@ -34,6 +35,7 @@ final class Home {
         let catalog = (try? Catalog(folder: folder)) ?? .inMemory()
         let portfolio = Portfolio(catalog: catalog) { try accounts.portfolio(of: account) }
         let history = ValueHistory(database: portfolio.database)
+        let currency = CurrencyModel(catalog: catalog, defaults: .standard)
         let cardList = CardList(catalog: catalog)
         let images = CardImages(catalog: catalog, store: CardImageStore(folder: folder.appending(path: "pictures"), server: connection))
         let engine = SyncEngine(server: connection, portfolio: portfolio.database, catalog: catalog) { data in
@@ -44,10 +46,12 @@ final class Home {
             case .cards:
                 await cardList.changed()
                 await images.changed()
+            case .rates: await currency.reload()
             }
         }
         (self.account, self.accounts, self.connection, self.catalog, self.engine) = (account, accounts, connection, catalog, engine)
         (self.portfolio, self.history, self.cardList, self.images) = (portfolio, history, cardList, images)
+        self.currency = currency
         settings = Self.settings(images, scans: log.directory)
         sync = SyncModel(portfolio: portfolio, defaults: .standard) { try await engine.sync($0) }
         sync.reachable = { images.retry() }
@@ -62,6 +66,7 @@ final class Home {
         (self.account, self.portfolio, self.catalog, self.images, self.sync) = (account, portfolio, catalog, images, sync)
         (accounts, connection, engine) = (nil, nil, nil)
         cardList = CardList(catalog: catalog)
+        currency = CurrencyModel(catalog: catalog, defaults: .standard)
         history = ValueHistory(database: portfolio.database)
         scanner = Scanner(portfolio: portfolio, start: ScannerStart())
         scanner.begin { [weak self] in self?.scannerIsReady() }
