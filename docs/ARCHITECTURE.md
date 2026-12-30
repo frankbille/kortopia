@@ -40,8 +40,8 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   changed card data can never break a portfolio.
 - **Card ids never change or disappear**: language + "/" + the source's id, such as `en/sv01-001`. They are the server's: saved portfolios point to them.
 - **Every card has a language**, and nothing in the app assumes where the cards come from.
-- **One row for each physical copy**, on the phone and on the server. The app shows them as one entry per card and version ("normal", "reverse",
-  "reverse-pokeball"...) with a quantity. The scanner recognises the card, not the version.
+- **One row for each physical copy**, on the phone and on the server, with its own version ("normal", "reverse", "reverse-pokeball"...) and condition. The portfolio's
+  grid shows them as one entry per card and version, with a quantity, and the card's page shows them all. See "The copies of a card". The scanner recognises the card, not the version.
 - **Card images are copyrighted** and never in the repo, nor in the app. The app fetches a picture from the server when it is shown, and keeps it.
   Without a connection a card whose picture isn't on the phone shows its name and number.
 - **What the scanner needs comes from the server**, the cards and their fingerprints, and is kept on the phone: once it has come, scanning works without
@@ -122,6 +122,24 @@ Everybody gets the fingerprints of all cards in all languages: there is nothing 
 - `CardRecognizer.method` is how the fingerprints are made, and the app asks for that kind only. A server without it answers 404: the app says so and goes on with what it has.
 - iOS gives the app about half a minute after it is left. Then the download stops, and goes on when the app is open again.
 
+## The copies of a card
+
+The card's page (`CardDetailView`, `CopiesSection`, `CardCopies`) belongs to the card, not to a version of it: every tile of the card opens the same page, with the tapped version's lines first.
+
+- **A line (`CopyLine`) is only a way to show copies that are the same in everything.** What is done is done to certain copies, by their ids: to all of the line, as it was shown, or to one of them, which is the newest. Anything that is
+  added to a copy, such as a grading, belongs in what makes copies alike, and is shown where the condition is.
+- **A copy that isn't as it was shown is left alone.** The database looks at each of them once more in the transaction (`change(_:_:)` with `ShownCopy`, as when a trade is finished). If one is gone, or has another version or condition,
+  nothing at all is changed, no other copy is taken instead, and the page says so in one line for a few seconds. So it doesn't matter what a sync did while a menu or a question was open.
+- **Changing all of a line is all or nothing**, with its place in the queue, and goes to the server in one request: what has the same time in the queue isn't split over two (`nextRequest`), unless it fills more than one by itself.
+- **"+" adds one like the line**, condition included, since the user says so on a line that says what it is. A copy added by scanning, or by "Add another version", has no condition.
+- **"−" takes the newest**, and asks before the last one of a line. After another device has changed the lines, or they have moved, taps on the count do nothing for half a second: another line may have come under the finger.
+- **A line is the same one as long as its oldest copy is in it**, so it stays in its place while the count or all of it changes.
+- **Without any copy left**, as when another device has removed them or the portfolio was moved to another user, the page keeps its card and says that it isn't in the portfolio. It only closes when the user removed the last one there.
+- The versions to choose from are the card list's, those saved with our copies, and those our copies have. So one that has gone from the list is still shown, kept and possible to choose.
+- A version without a price says so, and is counted beside the total. Amounts are added up in euro and converted once, so in another currency the lines can differ from the total by the last decimal, as everywhere in the app.
+- The menu of a line is for all of the line, with "Only one of them" as a menu of its own, so that nothing takes more taps than when the page had one version. The number of taps was counted: one more copy is 1, another version or condition 2.
+- A tile of the set screen says how many we have of each version (`CopyText`), and opens the page at once.
+
 ## The condition of a card
 
 `CardCondition` (`App/Logic`) has the steps, best first. The code is what is saved in the copy's `condition`, on the phone and on the server:
@@ -139,10 +157,8 @@ Everybody gets the fingerprints of all cards in all languages: there is nothing 
 - **The codes never change**: they are in the server's database and read by later versions. Empty means not set, and the app never sets one by itself.
 - **A code the app doesn't know is kept** and shown by its words ("psa-10" as "Psa 10"), and only another choice by the user replaces it. So a later version can
   add codes, for graded cards for example, while an older one is still in use. The server takes 40 characters.
-- **One entry has all copies of a version, whatever their condition**, so everything that counts copies is untouched by it. With one copy the condition is
-  set on the card's screen; with several, one row there opens a list with a line for each copy, oldest first, and one for all of them.
-- Another copy begins as not set. When there is to be one less and the copies differ, the app asks which one, since only the user knows which card is gone.
-  When they are alike it is the newest, without a question.
+- **One entry has all copies of a version, whatever their condition**, so everything that counts copies is untouched by it. It is chosen on the copy's line on the card's page.
+- A scanned copy begins as not set.
 - A change of condition says nothing about the version, and the other way round, so when two devices change one each, both are kept.
 - The help is the last line of the menu with the steps, where somebody who can't choose is already looking.
 
@@ -156,8 +172,8 @@ A copy with a condition is worth a share of the usual price. The rule is the ser
 - **The app has no shares of its own.** They come with every answer to `/portfolio/sync` and are saved together with the copies and the cursor. Other shares alone count as a change of the portfolio, so all values follow at once. Without
   any, before the first sync or with an older server, every copy has the price as it is. The ones in `SampleData` are only for previews.
 - The price that was fetched is never changed, and only copies we have follow their condition: a scan, a choice, a preview and a card missing from a set show the price as it is.
-- **A calculated price has "≈" before it**, and VoiceOver says "about". The card's screen then has "Price by condition", a row for each condition among the copies with what it was calculated from ("90% of €325.01"), and the explanation behind a
-  question mark. Never call the price from Cardmarket "the near mint price": it isn't for one condition.
+- **A calculated price has "≈" before it**, and VoiceOver says "about". On the card's page the line says what it was calculated from ("90% of €325.01"), and the explanation is behind a
+  question mark above the lines. Never call the price from Cardmarket "the near mint price": it isn't for one condition.
 - **Calculated means that a copy is worth something else than the price as it is.** So nothing is marked for near mint while its share is 100%, for a card of one cent, or when there is only a lowest offer.
 - The totals of the portfolio and of a set have no "≈", although calculated prices are in them.
 
@@ -399,7 +415,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 ## The app
 
-- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
+- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine` and `CardCopies` (the card's page),
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
@@ -412,8 +428,8 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   discards it. Discarding is not "Wrong card": the log hears nothing, and what was added stays, as does the card in the scanned cards.
 - **What was added by scanning** is kept in one place: `Portfolio.additions`, one for each copy, with the scan it came from. The panel, the preview and
   the scanned cards read it, so an undo in one shows in the others. Only in memory, like the scanned cards themselves.
-  - It only says what is still true. When a card gets fewer copies elsewhere in the app, the newest additions go first, so that undo never takes
-    a copy that was there before; a changed version takes its additions along.
+  - It only says what is still true. Each addition is a certain copy: undo takes that one or none, never one that was there before, and when its version is changed on the card's
+    page the addition follows.
   - "Added (2)" is what came from this scan. "You have 5" is the portfolio, "You have 5 in total" when some of them came from this scan, and
     nothing when all of them did.
   - The same card scanned again is a row of its own, unmarked, but not right after, while it is still the result, and not if nothing was added
@@ -468,8 +484,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   - Searching the portfolio finds them by language and code too, and by half and full width letters alike.
   - **An id is never used without its language**: the same id after it is another card in another language, with another price, or none.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
-  never pile up. The card can be removed or change version meanwhile: `Portfolio.current` finds the entry that has its copies now, and
-  when there is none, the set has a close button instead of a way back.
+  never pile up.
 - **The set screen** shows our cards of a set, or all its cards, one for each card whatever the number of versions.
   - The cards are the server's (`CardList`). Until they have come, and for a set it doesn't have, our own cards show, from the portfolio's copies.
   - The set's total is the number of different cards, ours that aren't in the list included, or the printed set size if that is larger.
@@ -477,7 +492,6 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   - A card we don't have shows the price of one copy of its first version, never another version's.
   - **Sorted by value, the order is frozen** (`SetModel.settle`): cards don't move while prices come in or a quantity changes, only
     when the sorting, the choice of cards or the card list changes, and on pull to refresh.
-  - A tap on a card that we have in several versions asks which one to open. Not with a `Menu`: iOS hides the card while that is open.
 
 ## Development
 
@@ -519,7 +533,9 @@ GitHub starts the app.
   such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
 - DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
   `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|`
-  `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
+  `condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
+- DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
+  `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set.
 - DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
