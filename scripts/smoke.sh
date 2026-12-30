@@ -66,13 +66,17 @@ look trade-changed -preview -screen trade-changed
 look found-preview -preview -screen found-preview
 look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
+look choose-language -preview -screen choose-language
+look scan-japanese -preview -screen scan -card ja/SV2a-025
 look recent -preview -screen recent
 look portfolio -preview -screen portfolio
 look portfolio-days -preview -screen portfolio -history 3
 look portfolio-first-day -preview -screen portfolio -history 1
 look set -preview -screen set
 look set-card -preview -screen set-card
+look set-japanese -preview -screen set -set ja/SV2a
 look card -preview -screen card
+look card-japanese -preview -screen card -card ja/SV2a-025
 look conditions -preview -screen conditions
 look condition-help -preview -screen condition-help
 look portfolio-empty -preview -screen portfolio-empty

@@ -12,6 +12,8 @@ extension Portfolio {
         let id: String
         /// The set's name. Nil: these cards have no header.
         let setName: String?
+        /// "Japanese · SV2a" of a set in another language than English.
+        var setLabel: String? { setName == nil ? nil : CardLabel.set(id) }
         let entries: [PortfolioEntry]
         /// Copies in `entries`, and copies owned of the set in all: more than are shown while searching.
         let shown: Int, total: Int
@@ -21,8 +23,11 @@ extension Portfolio {
     func groups(_ order: Order, matching search: String = "") -> [Group] {
         let words = Self.fold(search).split(separator: " ")
         let found = words.isEmpty ? entries : entries.filter { entry in
-            let text = Self.fold("\(entry.card.name) \(entry.card.number) \(entry.card.setName)")
-            return words.allSatisfy { text.contains($0) }
+            let card = entry.card
+            let text = Self.fold("\(card.name) \(card.number) \(card.setName)")
+            // A card in another language is also found by it and by the set's code, from the start of a word.
+            let label = card.isEnglish ? [] : Self.fold(card.setLabel).split(separator: " ")
+            return words.allSatisfy { word in text.contains(word) || label.contains { $0.hasPrefix(word) } }
         }
         if found.isEmpty { return [] }
         let list: [PortfolioEntry]
@@ -59,6 +64,7 @@ extension Portfolio {
     private static func copies(_ entries: [PortfolioEntry]) -> Int { entries.reduce(0) { $0 + $1.quantity } }
 
     private static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        // Half and full width alike: "ﾋﾟ" is "ピ".
+        text.precomposedStringWithCompatibilityMapping.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }

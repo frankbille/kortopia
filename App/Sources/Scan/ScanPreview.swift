@@ -12,6 +12,8 @@ struct ScanPreview: View {
     /// one more while it closes.
     @State private var added: Set<String>
     @State private var numberOnly: Bool
+    /// It is one of several in more than one language.
+    @State private var mixed: Bool
 
     init(model: ScanModel, card: Card) {
         (self.model, self.card) = (model, card)
@@ -20,10 +22,12 @@ struct ScanPreview: View {
         _version = State(initialValue: result?.version ?? card.versions.first ?? "")
         _added = State(initialValue: Set((result?.added ?? [:]).keys))
         _numberOnly = State(initialValue: result?.numberOnly ?? false)
+        let offered: [Card] = if case .choose(let cards) = model.state { cards } else { [] }
+        _mixed = State(initialValue: CardLabel.mixed(offered))
     }
 
     var body: some View {
-        CardPreview(portfolio: model.portfolio, card: SavedCard(card), version: $version, added: added) {
+        CardPreview(portfolio: model.portfolio, card: SavedCard(card), version: $version, added: added, namesLanguage: mixed) {
             VStack(spacing: 10) {
                 if numberOnly {
                     Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
