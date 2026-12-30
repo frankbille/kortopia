@@ -5,7 +5,7 @@
 
 It needs Docker: the server's database is PostgreSQL in a container of its own, and with --image the server runs in one too.
 The app uses https://localhost:<port> (trust the CA that is printed: xcrun simctl keychain <udid> add-root-cert <path>).
-<port>+1 is the server, +2 the provider, +4 the database, and +3 the control (plain http, GET, answers JSON):
+<port>+1 is the server, +2 the provider, +4 the database, +5 the provider's profile pictures (https), and +3 the control (plain http, GET, answers JSON):
 /log /log/clear /person?name=mira|otto|nova|cancel| /mode?offline=1 | lose=N | cut=N | delay=MS | status=503&count=N (all with &path=) /mode/clear
 /fingerprints/none (the server answers that it has none of the app's method, until /mode/clear)
 /next-day?count= /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
@@ -13,6 +13,7 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 /portfolio/condition?person=&card=&condition=&count=
 /portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
 /rates?day=YYYY-MM-DD&DKK=&USD= /rates/none
+/picture?person=&is=face|other|none|gone|html|huge|slow|error|moved|etag /picture/log /picture/log/clear
 The first prices are dated 7 days ago, and /next-day moves on a day at a time, up to today. With --history they are DAYS ago, and every day up to today is
 delivered before READY, about 2% of the prices moving each day, and all of them on the first day and today. A day is one in Central Europe, as for the server.
 /portfolio/add, remove, condition and fill take ago=DAYS (a fraction will do): the change is dated that long ago. With spread=DAYS, fill spreads the copies
@@ -24,6 +25,10 @@ the artwork and number of a Chinese one, and some the artwork of an English one.
 others. Prices are only for English and Japanese cards. The scanner's fingerprints are invented, so the app can fetch them, but recognises nothing.
 With --scan the pictures look like cards, and the fingerprints are made from them with this checkout's cardtool, so that they can be scanned. That needs
 Xcode, and takes a minute or so longer.
+mira has a profile picture at the provider, so GET /api/v1/me says where it is; otto and nova have none. /picture changes what is at that address: other
+is another picture, none takes the claim away (at the next sign-in, as every change of who has one), gone is 404, html a page, huge more than 10 MB without
+a Content-Length, slow a byte a second, error 503, moved a redirect to the host 127.0.0.1, and etag has an ETag and answers 304. /picture/log has every
+request for a picture with all its headers.
 Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
 """
 import argparse, base64, colorsys, datetime, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
@@ -31,6 +36,7 @@ import subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, u
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PEOPLE = ("mira", "otto", "nova")  # nova has no user on the server
+PICTURE_IS = ("face", "other", "none", "gone", "html", "huge", "slow", "error", "moved", "etag")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 METHOD = "vision2-crop1"  # how the app makes fingerprints
 # Sets of each language beside English, and what their ids begin with.
@@ -87,7 +93,7 @@ def serve(handler, port, host="127.0.0.1", context=None):
 
 # The pretend provider. Also runs alone in a container, so it takes everything from one dictionary.
 def provider(config, port, host):
-    issuer, codes, auto = f"http://localhost:{port}", {}, {"name": ""}
+    issuer, codes, auto, pictured = f"http://localhost:{port}", {}, {"name": ""}, {"mira"}
     n, e, d = (int(config["key"][part], 16) for part in ("n", "e", "d"))
     size = (n.bit_length() + 7) // 8
 
@@ -110,6 +116,9 @@ def provider(config, port, host):
             if path == "/_person":
                 auto["name"] = q.get("name", "")
                 return self.reply(200, auto)
+            if path == "/_picture":
+                (pictured.add if q.get("claim") == "1" else pictured.discard)(q.get("name"))
+                return self.reply(200, {"pictured": sorted(pictured)})
             if path != "/authorize" or q.get("client_id") != config["client"] or q.get("code_challenge_method") != "S256":
                 return self.reply(400, {"error": "invalid_request"})
             choice = q.pop("choose", auto["name"])
@@ -137,6 +146,7 @@ def provider(config, port, host):
                 return self.reply(400, {"error": "invalid_grant"})
             claims = {"iss": issuer, "aud": config["client"], "sub": "try-" + name, "iat": int(time.time()), "exp": int(time.time()) + 300, "nonce": nonce,
                       "email": name + "@example.org", "email_verified": True, "preferred_username": name}
+            if name in pictured: claims["picture"] = f"{config['pictures']}/people/{name}/picture"
             if config["group"]: claims["groups"] = ["others"] if name == "nova" else ["users"]
             self.reply(200, {"access_token": secrets.token_urlsafe(16), "token_type": "Bearer", "expires_in": 300, "id_token": sign(claims)})
 
@@ -279,8 +289,76 @@ def picture(art, number, language):
                         left = (wide - (len(digits) * 4 - 1) * block) // 2 + (i * 4 + x) * block
                         row[left * 3:(left + block) * 3] = b"\xff" * (block * 3)
         rows.append(b"\0" + bytes(row))
-    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+    return png(wide, high, rows)
+
+
+def png_chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def png(wide, high, rows):
+    """8 bits of red, green and blue; each row begins with its filter, 0."""
+    header = png_chunk(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0))
+    return b"\x89PNG\r\n\x1a\n" + header + png_chunk(b"IDAT", zlib.compress(b"".join(rows))) + png_chunk(b"IEND", b"")
+
+
+def portrait(name, other=False):
+    """A profile picture of 300 x 300 in the person's colour: a smiling face, or for another one hills under a sun."""
+    hue = (0.93, 0.55, 0.3)[PEOPLE.index(name)] + (0.5 if other else 0)
+    rgb = lambda h, s, v: bytes(int(c * 255) for c in colorsys.hsv_to_rgb(h % 1, s, v))
+    back, front, dark, light = rgb(hue, 0.65, 0.85), rgb(0.11, 0.45, 1), rgb(hue, 0.7, 0.25), rgb(0.14, 0.7, 1)
+    near, far = rgb(hue + 0.3, 0.7, 0.45), rgb(hue + 0.3, 0.5, 0.65)
+    inside = lambda x, y, cx, cy, r: (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+    def face(x, y):
+        if inside(x, y, 112, 130, 14) or inside(x, y, 188, 130, 14) or (y > 172 and inside(x, y, 150, 160, 62) and not inside(x, y, 150, 160, 48)): return dark
+        return front if inside(x, y, 150, 152, 108) else back
+    def hills(x, y):
+        if inside(x, y, 215, 390, 200): return near
+        if inside(x, y, 70, 360, 190): return far
+        return light if inside(x, y, 195, 90, 45) else back
+    colour = hills if other else face
+    return png(300, 300, [b"\0" + b"".join(colour(x, y) for x in range(300)) for y in range(300)])
+
+
+def picture_host(port, context):
+    """Where the provider keeps the profile pictures. Gives the settings of who's is what, and the log."""
+    modes, log = {}, []
+
+    class Pictures(Quiet):
+        def log_request(self, code="-", size="-"):  # every answer begins here
+            log.append({"method": self.command, "path": self.path, "headers": list(self.headers.items()), "status": int(code)})
+
+        def do_GET(self):
+            found = re.fullmatch(r"(/moved)?/people/(\w+)/picture", self.query()[0])
+            if not found or found[2] not in PEOPLE: return self.reply(404, b"", "text/plain")
+            moved, name = found[1], found[2]
+            mode = "face" if moved else modes.get(name, "face")
+            if mode in ("gone", "error"): return self.reply(404 if mode == "gone" else 503, b"", "text/plain")
+            if mode == "html": return self.reply(200, "<!doctype html><title>Sign in</title><p>This is a page, and no picture.", "text/html; charset=utf-8")
+            if mode == "moved": return self.reply(302, b"", "text/plain", [("Location", f"https://127.0.0.1:{port}/moved{self.path}")])
+            data = portrait(name, mode == "other")
+            headers = [("Cache-Control", "public, max-age=900")]
+            if mode == "etag":
+                tag = f'"{hashlib.sha256(data).hexdigest()[:16]}"'
+                headers.append(("ETag", tag))
+                if self.headers.get("If-None-Match") == tag:
+                    self.send_response(304)
+                    for header in headers: self.send_header(*header)
+                    return self.end_headers()
+            if mode not in ("huge", "slow"): return self.reply(200, data, "image/png", headers)
+            if mode == "huge":  # still a picture, with 12 MB that readers skip, and its length is where the connection ends
+                data = data[:-12] + png_chunk(b"juNk", bytes(12_000_000)) + data[-12:]
+                headers.append(("Connection", "close"))
+            else: headers.append(("Content-Length", str(len(data))))
+            self.send_response(200)
+            for header in [("Content-Type", "image/png"), *headers]: self.send_header(*header)
+            self.end_headers()
+            if mode == "huge": return self.wfile.write(data)
+            for byte in data:
+                self.wfile.write(bytes([byte]))
+                time.sleep(1)
+
+    serve(Pictures, port, context=context)
+    return modes, log
 
 
 def invented_fingerprint(art, card):
@@ -544,6 +622,7 @@ class Refused(Exception):
 
 def proxy_and_control(port, server, kortopia, context):
     log, modes, lock = [], {}, threading.Lock()
+    pictures, picture_log = picture_host(port + 5, context)
 
     def take(mode, path):
         """The mode's setting, if it is on for this path; counts down those that are for a number of requests."""
@@ -634,6 +713,16 @@ def proxy_and_control(port, server, kortopia, context):
             if path in ("/log/clear", "/mode/clear"):
                 with lock: (log if path == "/log/clear" else modes).clear()
                 return {"ok": True}
+            if path == "/picture/log": return list(picture_log)
+            if path == "/picture/log/clear":
+                picture_log.clear()
+                return {"ok": True}
+            if path == "/picture":
+                person, wanted = q["person"], q["is"]
+                if person not in PEOPLE or wanted not in PICTURE_IS: raise Refused(400, f"No such person or picture: {person}, {wanted}")
+                if wanted != "none": pictures[person] = wanted
+                with urllib.request.urlopen(f"http://127.0.0.1:{port + 2}/_picture?name={person}&claim={int(wanted != 'none')}", timeout=10) as answer:
+                    return {"person": person, "is": wanted, **json.load(answer)}
             if path == "/fingerprints/none":
                 with lock: modes["no-fingerprints"] = {"count": -1, "path": ""}
                 return {"ok": True}
@@ -692,7 +781,7 @@ def main():
     if args.asian_cards < 0: parser.error("--asian-cards can't be negative")
     if (args.history or 0) < 0: parser.error("--history can't be negative")
     port = args.port
-    for used in range(port, port + 5):
+    for used in range(port, port + 6):
         with socket.socket() as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try: probe.bind(("127.0.0.1", used))
@@ -702,7 +791,8 @@ def main():
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP): signal.signal(number, stop)
     folder, process, containers = os.path.realpath(tempfile.mkdtemp(prefix="kortopia-try-")), None, []
     try:
-        config = {"client": "kortopia-try", "secret": secrets.token_hex(24), "group": args.group, "port": port + 2, "key": certificates(folder)}
+        config = {"client": "kortopia-try", "secret": secrets.token_hex(24), "group": args.group, "port": port + 2, "pictures": f"https://localhost:{port + 5}",
+                  "key": certificates(folder)}
         print(f"CA {folder}/ca.pem", flush=True)
         cardtool = build_cardtool() if args.scan else None  # before anything is started, as it is what can fail
         pick, sets, cards, amounts, art = catalog(args.sets, args.cards, args.asian_cards)
