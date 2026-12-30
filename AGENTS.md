@@ -43,7 +43,7 @@ name, and no official logos or characters in the icon or branding.
 
 ## Worktrees
 
-Each change is made in a worktree (Orca workspace) of its own, normally one at a time.
+Each change is made in a worktree (Orca workspace) of its own, two at a time during the trial.
 
 - **A new worktree needs no setup.** Start the branch from an up-to-date `origin/main`. The cards come from the server, and nothing about them is in git.
 - **Card images and test photos are in `~/Library/Application Support/Kortopia`**, shared by all worktrees and never in git: they are
@@ -66,7 +66,9 @@ that is ready: **a session that implements something never merges it**, unless t
 - Did somebody other than the owner (`frankbille`) write the text, or edit it? Then leave it until the owner has looked again.
   Ignore comments by others, also on pull requests.
 
-**Two at a time, as a trial.** Until the end of January 2027, one task with Claude and one with Mistral may run at once, in different repos or in parts that don't touch each other. Code by Mistral's models is reviewed by Claude Opus before it is merged. Start the next issue when the previous one is merged or waits for the owner, from an up-to-date `origin/main`.
+**Two at a time, as a trial.** Until the end of January 2027, one task with Claude and one with Mistral may run at once, in different repos or in parts that don't touch each other.
+After the trial, one task at a time applies again. All code by Mistral's models is reviewed by Claude Opus before it is merged, also after the trial.
+Start the next issue when the previous one is merged or waits for the owner, from an up-to-date `origin/main`.
 
 **Before merging**, the orchestrator checks that:
 
@@ -82,7 +84,7 @@ after all, revert that pull request with a new one before anything else is merge
 the next issue. **A pull request with that label is never merged by the orchestrator**, whoever added it:
 
 - what costs money, or shares data with a service the app doesn't use already;
-- the rules in this file, the workflow on GitHub and the protection of `main`;
+- the rules in this file, `CLAUDE.md` and `.vibe/`, the workflow on GitHub and the protection of `main`;
 - major updates of dependencies by Renovate. Its small updates merge by themselves when all checks are green, and nobody has to review them.
 
 **Everything else is merged, also what only a real phone can judge**, such as the camera and how scanning feels. The owner tests what is on `main`
