@@ -1,7 +1,7 @@
 # Kortopia: notes for Claude
 
-Native SwiftUI app (iPhone and iPad, iOS 26.1+) for collectors of physical Pokémon cards: scan a card with the camera, see what it is and
-what it is worth, and keep a portfolio. First of all for the owner's child, a keen collector in Denmark who trades face to face.
+Native SwiftUI app (iPhone and iPad, iOS 26.1+) for collectors of physical Pokémon cards in Denmark who trade face to face: scan a card with the camera, see what it is and
+what it is worth, and keep a portfolio. It has a small number of users, and one person looks after it.
 Installed from Xcode; it is not going to the App Store.
 
 Read `docs/ARCHITECTURE.md` before changing code: structure, principles, decisions, card data, tests and known pitfalls.
