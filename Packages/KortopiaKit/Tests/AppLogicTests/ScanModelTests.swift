@@ -29,6 +29,20 @@ struct ScanStates {
         #expect(model.state == .idle)
     }
 
+    @Test func everyCardAndTheChoicesAreAnOfferOfTheirOwn() throws {
+        #expect(model.offer == nil)
+        model.receive(accept(pineco))
+        let first = try #require(model.offer)
+        model.receive(same)
+        #expect(model.offer == first)
+        model.receive(accept(eevee))
+        #expect(model.offer != nil && model.offer != first)
+        model.discard()
+        #expect(model.offer == nil)
+        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
+        #expect(model.offer == .choices)
+    }
+
     @Test func unknownSet() {
         model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))
         #expect(model.state == .unknownSet("12/86"))

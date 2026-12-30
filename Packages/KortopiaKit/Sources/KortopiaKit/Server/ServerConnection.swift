@@ -26,10 +26,19 @@ public final class ServerConnection: Sendable {
     }
 
     func data(_ method: String = "GET", _ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
+        try await withKey { try await client.data(method, path, query: query, body: body, key: $0) }
+    }
+
+    /// Nil when what the tag was given with is still what the server has: see `ServerClient.answer`.
+    func answer(_ path: String, unless tag: String?) async throws -> (data: Data, tag: String?)? {
+        try await withKey { try await client.answer("GET", path, key: $0, unless: tag) }
+    }
+
+    private func withKey<T>(_ send: (String) async throws -> T) async throws -> T {
         while true {
             guard let used = current()?.key else { throw ServerError.signedOut }
             do {
-                return try await client.data(method, path, query: query, body: body, key: used)
+                return try await send(used)
             } catch ServerError.signedOut {
                 // It was renewed while this was on its way, and the old key ended when the new one was used. Not when it is still the one we have.
                 if current()?.key == used { throw ServerError.signedOut }

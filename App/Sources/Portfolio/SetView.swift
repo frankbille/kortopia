@@ -16,6 +16,7 @@ struct SetView: View {
     @State private var scrolledPast = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.returns) private var returns
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         // Without the set in the card list there is nothing but our own cards to show.
@@ -121,9 +122,9 @@ struct SetView: View {
         let worth = model.worth(item), known = model.isPriceKnown(item)
         // With several versions there is no one condition to show.
         let copies = item.entries.count == 1 ? item.entries[0].copies : []
-        return CardCell(card: item.card, detail: detail, value: CardCell.value(worth, known: known), quantity: item.quantity,
+        return CardCell(card: item.card, detail: detail, value: CardCell.value(worth, known: known, priceText), quantity: item.quantity,
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
-                        spoken: "\(item.card.name), \(detail), \(CardCell.spoken(worth, known: known))",
+                        spoken: "\(item.card.name), \(detail), \(CardCell.spoken(worth, known: known, priceText))",
                         state: item.owned ? CardCell.state(String(localized: "You have \(item.quantity)"), copies) : Text("Missing"))
     }
 }
@@ -136,6 +137,7 @@ private struct VersionsButton<Label: View>: View {
     @ViewBuilder let label: Label
     @State private var asking = false
     @Environment(\.returns) private var returns
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         Button { asking = true } label: { label }
@@ -146,8 +148,8 @@ private struct VersionsButton<Label: View>: View {
                     let name = names[entry.version] ?? VersionName.name(entry.version)
                     let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
                     let line = { (value: String) in [name, "×\(entry.quantity)", value].filter { !$0.isEmpty }.joined(separator: " · ") }
-                    Button { open = entry } label: { Text(verbatim: line(CardCell.value(worth, known: known))) }
-                        .accessibilityLabel(Text(verbatim: line(CardCell.spoken(worth, known: known))))
+                    Button { open = entry } label: { Text(verbatim: line(CardCell.value(worth, known: known, priceText))) }
+                        .accessibilityLabel(Text(verbatim: line(CardCell.spoken(worth, known: known, priceText))))
                 }
             }
             .onChange(of: returns) { asking = false }

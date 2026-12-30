@@ -8,13 +8,17 @@ struct SettingsView: View {
     @State private var askSignOut = false
     @State private var leaving = false
     @State private var askDelete = false
+    @State private var path: [Page] = []
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(\.returns) private var returns
     @Environment(\.openURL) private var openURL
 
+    private enum Page: Hashable { case currency }
+
     var body: some View {
         let sync = home.sync, unsent = home.portfolio.unsent, settings = home.settings
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     LabeledContent("User", value: home.account.user.username)
@@ -46,8 +50,13 @@ struct SettingsView: View {
                         .foregroundStyle(.red)
                 }
                 .disabled(leaving)
-                // The currency goes here too, when it can be chosen.
-                Section { language }
+                Section {
+                    NavigationLink(value: Page.currency) { LabeledContent("Currency", value: home.currency.title(locale)) }
+                    language
+                } footer: {
+                    // Only while prices are waiting for the rates. How old they are is on the currency's own screen.
+                    if home.currency.note(locale) == .waiting { CurrencyNote(note: .waiting) }
+                }
                 pictures(settings)
                 scans(settings)
                 about(settings)
@@ -58,6 +67,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } }
             }
+            .navigationDestination(for: Page.self) { _ in CurrencyView(currency: home.currency) }
             .navigationDestination(item: $home.again) { SignInView(model: $0) }
             .alert("Sign out?", isPresented: $askSignOut) {
                 Button("Sign out", role: .destructive) {
@@ -82,6 +92,8 @@ struct SettingsView: View {
         // Whether everything is on the server, before somebody signs out.
         .task { if home.again == nil { await sync.sync() } }
         .task { await settings.load() }
+        // Set here and not from the start, so that the push happens.
+        .onAppear { if DebugLaunch.screen == "currency" { path = [.currency] } }
         .onChange(of: home.again?.finished) { if home.again?.finished == true { dismiss() } }
         // Not in the middle of signing in, which can take the user to another app for a code.
         .onChange(of: returns) { if home.again == nil { dismiss() } }
@@ -157,6 +169,7 @@ struct SettingsView: View {
             source("Card data", "TCGdex")
             source("Pictures", "TCGdex, CardCorpus, pokemontcg.io")
             source("Prices", "Cardmarket")
+            source("Exchange rates", String(localized: "European Central Bank"))
         } header: {
             Text("Sources")
         } footer: {

@@ -25,6 +25,13 @@ func euro(_ eur: Double?, low: Double? = nil, _ version: String = "normal") -> V
     VersionPrice(version: version, eur: eur, eurLow: low)
 }
 
+/// The currencies that the texts are tested in, at rates that make the sums easy to follow.
+let krone = ShownCurrency(code: "DKK", perEuro: 7.47)
+
+func inEuro(_ locale: String) -> PriceText { PriceText(currency: .euro, locale: Locale(identifier: locale)) }
+
+func inKroner(_ locale: String) -> PriceText { PriceText(currency: krone, locale: Locale(identifier: locale)) }
+
 /// A second has passed every time it is asked, so that no two taps are a double tap.
 func stepping() -> () -> Date {
     var time = Date(timeIntervalSince1970: 0)

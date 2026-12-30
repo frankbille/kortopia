@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A Kortopia server to try the app against, on this Mac: invented cards, a pretend sign-in provider, and https that can misbehave.
 
-    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--pictures 200] [--history DAYS] [--group]
+    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--pictures 200] [--history DAYS] [--group] [--no-rates]
 
 It needs Docker: the server's database is PostgreSQL in a container of its own, and with --image the server runs in one too.
 The app uses https://localhost:<port> (trust the CA that is printed: xcrun simctl keychain <udid> add-root-cert <path>).
@@ -11,10 +11,13 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 /portfolio/remove?person=&count= /portfolio/fill?person=&copies=&spread=
 /portfolio/condition?person=&card=&condition=&count=
 /portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
+/rates?day=YYYY-MM-DD&DKK=&USD= /rates/none
 The first prices are dated 7 days ago, and /next-day moves on a day at a time, up to today. With --history they are DAYS ago, and every day up to today is
 delivered before READY, about 2% of the prices moving each day, and all of them on the first day and today. A day is one in Central Europe, as for the server.
 /portfolio/add, remove, condition and fill take ago=DAYS (a fraction will do): the change is dated that long ago. With spread=DAYS, fill spreads the copies
 evenly over that many days, ending there.
+The exchange rates are invented, for today, and the server fetches none. With --no-rates there are none until /rates makes some. /rates saves the newest day's
+rates with these changed, for that day or the one in day=, and answers what the app now gets. An empty rate, as in DKK=, removes it; /rates/none removes all.
 Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
 """
 import argparse, base64, colorsys, datetime, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
@@ -23,6 +26,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PEOPLE = ("mira", "otto", "nova")  # nova has no user on the server
 SYLLABLES = "ba be bi bo da de du fa fe go ka ki ko la le li lo ma me mi mo na ne no pa pe pi ra re ri ro sa se so ta te ti to va ve".split()
+# What one euro is worth, invented, in the bank's currencies. Text, so that a number is written just as it is here. In alphabetical order, as the server has them.
+RATES = dict(part.split("=") for part in ("AUD=1.7643 BRL=6.3418 CAD=1.6127 CHF=0.9342 CNY=8.2764 CZK=24.318 DKK=7.4612 EUR=1 GBP=0.8712 HKD=9.1267 HUF=389.45 "
+    "IDR=19504.5 ILS=3.8124 INR=104.213 ISK=146.3 JPY=184.02 KRW=1689.34 MXN=21.0875 MYR=4.8231 NOK=11.803 NZD=2.0214 PHP=69.184 PLN=4.2278 RON=5.0913 SEK=10.921 "
+    "SGD=1.5103 THB=37.862 TRY=49.876 USD=1.1734 ZAR=19.8345").split())
 
 
 def b64(data): return base64.urlsafe_b64encode(data).decode().rstrip("=")
@@ -373,6 +380,33 @@ class Kortopia:
         ids = list(self.cards)
         return self.change(person, [self.addition(random.choice(ids), None, ago + spread * (number + 1) / copies) for number in range(copies)])
 
+    def sql(self, text):
+        return run("docker", "exec", self.database, "psql", "-U", "kortopia", "-d", "kortopia", "-qtAX", "-v", "ON_ERROR_STOP=1", "-c", text).strip()
+
+    def save_rates(self, number, rates):
+        text = "{" + ",".join(f'"{code}":{rate}' for code, rate in sorted(rates.items())) + "}"
+        self.sql(f"INSERT INTO exchange_rate (day, rates) VALUES ({number:d}, '{text}') ON CONFLICT (day) DO UPDATE SET rates = excluded.rates")
+
+    def rates(self, changes):
+        if changes:
+            changes = dict(changes)
+            wanted = changes.pop("day", None)
+            for code, rate in changes.items():
+                if not re.fullmatch("[A-Z]{3}", code): raise Refused(400, f"'{code}' is no currency")
+                if rate and not (re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9})?", rate) and float(rate) > 0): raise Refused(400, f"'{rate}' is no rate")
+            newest = self.sql("SELECT day, rates FROM exchange_rate ORDER BY day DESC LIMIT 1")
+            number, text = newest.split("|", 1) if newest else (today(), None)
+            saved = json.loads(text, parse_int=str, parse_float=str) if text else dict(RATES)
+            if wanted is not None:
+                if not re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", wanted): raise Refused(400, f"'{wanted}' is no day")
+                number = (datetime.date.fromisoformat(wanted) - datetime.date(1970, 1, 1)).days
+            self.save_rates(int(number), {code: rate for code, rate in {**saved, **changes}.items() if rate})
+        return self.as_user("keeper", "GET", "/rates")
+
+    def no_rates(self):
+        self.sql("DELETE FROM exchange_rate")
+        return {"ok": True}
+
     def values(self, person):
         found, cursor = {}, None
         while True:
@@ -503,6 +537,8 @@ def proxy_and_control(port, server, kortopia, context):
                 if path == "/portfolio/condition": return kortopia.condition(q["person"], q["card"], q.get("condition", ""), int(q.get("count", 1)), ago)
                 if path == "/portfolio/fill": return kortopia.fill_portfolio(q["person"], int(q.get("copies", 1000)), ago, float(q.get("spread", 0)))
                 if path == "/portfolio/values": return kortopia.values(q["person"])
+                if path == "/rates": return kortopia.rates(q)
+                if path == "/rates/none": return kortopia.no_rates()
             raise Refused(404, "No such control address")
 
     serve(Proxy, port, context=context)
@@ -519,6 +555,7 @@ def main():
     for name, default in (("port", 18443), ("sets", 250), ("cards", 100), ("pictures", 200)): parser.add_argument("--" + name, type=int, default=default)
     parser.add_argument("--history", type=int, metavar="DAYS", help="deliver the prices of every day from this long ago to today")
     parser.add_argument("--group", action="store_true", help="a group at the provider decides who may use the server")
+    parser.add_argument("--no-rates", action="store_true", help="start without exchange rates")
     args = parser.parse_args()
     if args.provider_only:  # in the container: the settings are in a file
         config = json.load(open(args.provider_only))
@@ -544,10 +581,11 @@ def main():
         settings = {"ADMIN_USERNAME": "keeper", "ADMIN_PASSWORD": kortopia.passwords["keeper"], "PUBLIC_URL": f"https://localhost:{port}",
                     "OIDC_MAIN_ISSUER": f"http://localhost:{port + 2}", "OIDC_MAIN_CLIENTID": config["client"], "OIDC_MAIN_CLIENTSECRET": config["secret"],
                     "OIDC_MAIN_NAME": "Try provider", "DB_URL": f"jdbc:postgresql://localhost:{port + 4}/kortopia", "DB_USER": "kortopia",
-                    "DB_PASSWORD": secrets.token_hex(24), **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
+                    "DB_PASSWORD": secrets.token_hex(24), "EXCHANGE_RATES": "false", **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
         env = {"SERVER_PORT": str(port + 1), **{"KORTOPIA_" + name: value for name, value in settings.items()}}
         name = "kortopia-try-" + secrets.token_hex(4)
         containers.append(name + "-db")
+        kortopia.database = name + "-db"
         database(name + "-db", port + 4, settings["DB_PASSWORD"], () if args.jar else (port + 1, port + 2))
         if args.jar:
             provider(config, port + 2, "127.0.0.1")
@@ -576,6 +614,7 @@ def main():
                 time.sleep(0.2)
         print("Delivering cards, prices and pictures...", flush=True)
         kortopia.fill(args.pictures)
+        if not args.no_rates: kortopia.save_rates(today(), RATES)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(folder + "/tls.pem", folder + "/tls.key")
         proxy_and_control(port, port + 1, kortopia, context)

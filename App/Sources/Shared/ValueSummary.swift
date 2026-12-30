@@ -5,10 +5,11 @@ struct ValueSummary: View {
     let totals: Portfolio.Totals
     let font: Font
     let counted: Text
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: PriceText.euro(totals.value)).font(font).monospacedDigit()
+            Text(verbatim: priceText.euro(totals.value)).font(font).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.5)
             // Side by side, or under each other with large text.
             ViewThatFits(in: .horizontal) {

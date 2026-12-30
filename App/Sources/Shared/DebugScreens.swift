@@ -7,7 +7,7 @@ enum DebugScreens {
     static var tab: AppTab {
         switch DebugLaunch.screen {
         case "portfolio", "set", "set-card", "set-unknown", "card", "conditions", "condition-help", "portfolio-empty", "database-error",
-             "settings", "sign-in-again", "first-sync", "no-answer": .portfolio
+             "settings", "currency", "sign-in-again", "first-sync", "no-answer": .portfolio
         default: .scan
         }
     }
@@ -37,7 +37,7 @@ enum DebugScreens {
 
     static func home() -> Home {
         let screen = DebugLaunch.screen
-        let catalog = (try? SampleData.catalog(sampleSets())) ?? .inMemory()
+        let catalog = (try? SampleData.catalog(sampleSets(), rates: DebugLaunch.rates != "none")) ?? .inMemory()
         let portfolio = Portfolio(catalog: catalog) {
             switch screen {
             case "portfolio-empty": try SampleData.empty()

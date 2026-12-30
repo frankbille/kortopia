@@ -87,6 +87,7 @@ struct VersionChips: View {
     var added: Set<String> = []
     let select: (String) -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         let names = VersionName.names(versions)
@@ -94,7 +95,7 @@ struct VersionChips: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     if versions.isEmpty {
-                        Text(verbatim: PriceText.text(prices, version: "")).font(.headline)
+                        Text(verbatim: priceText.text(prices, version: "")).font(.headline)
                     }
                     ForEach(versions, id: \.self) { version in
                         chip(version, name: names[version] ?? version).id(version)
@@ -115,7 +116,7 @@ struct VersionChips: View {
                     if added.contains(chip) { Image(systemName: "checkmark").font(.caption2.bold()).accessibilityHidden(true) }
                     Text(verbatim: name).font(.caption)
                 }
-                Text(verbatim: PriceText.text(prices, version: chip)).font(.subheadline.bold()).monospacedDigit()
+                Text(verbatim: priceText.text(prices, version: chip)).font(.subheadline.bold()).monospacedDigit()
             }
             .lineLimit(1)
             .fixedSize()

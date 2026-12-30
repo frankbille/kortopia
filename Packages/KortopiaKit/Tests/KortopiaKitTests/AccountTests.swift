@@ -15,12 +15,6 @@ import os
     private func exists(_ phone: Phone, _ path: String) -> Bool { FileManager.default.fileExists(atPath: phone.folder.appending(path: path).path) }
     private func restarted(_ phone: Phone) -> AccountStore { AccountStore(folder: phone.folder, keys: phone.keys, transport: server.transport) }
 
-    /// Signing out ends the session in a task of its own.
-    private func until(_ done: () -> Bool) async throws {
-        for _ in 0..<1000 where !done() { try await Task.sleep(for: .milliseconds(2)) }
-        #expect(done())
-    }
-
     /// The changes each request of the portfolio carried, and whose it was.
     private var sent: [(user: String?, copies: [String])] {
         server.change { $0.requests }.filter { $0.path == "/portfolio/sync" }.map { request in

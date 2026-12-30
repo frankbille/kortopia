@@ -11,8 +11,9 @@ struct PortfolioView: View {
     @State private var search = ""
     @State private var open: PortfolioEntry?
     @State private var openSet: SetModel?
-    @State private var showSettings = DebugLaunch.screen == "settings"
+    @State private var showSettings = ["settings", "currency"].contains(DebugLaunch.screen)
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.priceText) private var priceText
     @Environment(\.returns) private var returns
 
     var body: some View {
@@ -111,7 +112,7 @@ struct PortfolioView: View {
                     ForEach(groups) { group in
                         Section {
                             ForEach(group.entries) { entry in
-                                Button { open = entry } label: { CardCell(portfolio: portfolio, entry: entry) }
+                                Button { open = entry } label: { CardCell(portfolio: portfolio, entry: entry, priceText: priceText) }
                                     .buttonStyle(.plain)
                             }
                         } header: {

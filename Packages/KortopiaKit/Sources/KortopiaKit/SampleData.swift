@@ -66,9 +66,18 @@ public enum SampleData {
         return database
     }
 
+    /// Made up, but about right, and of yesterday, as the bank's usually are.
+    public static let rates = ExchangeRates(day: Day(number: Day(Date()).number - 1), rates: [
+        "EUR": 1, "USD": 1.17, "JPY": 184, "CZK": 24.3, "DKK": 7.46, "GBP": 0.87, "HUF": 385, "PLN": 4.23, "RON": 5.08, "SEK": 10.9,
+        "CHF": 0.93, "ISK": 147, "NOK": 11.8, "TRY": 50, "AUD": 1.77, "BRL": 6.3, "CAD": 1.61, "CNY": 8.25, "HKD": 9.1, "IDR": 19500,
+        "ILS": 3.78, "INR": 105, "KRW": 1700, "MXN": 21, "MYR": 4.8, "NZD": 2.02, "PHP": 69, "SGD": 1.51, "THB": 36.9, "ZAR": 19.6,
+    ])
+
     /// The cards of the portfolio with their prices, and `sets` as they are.
-    public static func catalog(_ sets: [CatalogSet] = []) throws -> Catalog {
+    /// - Parameter rates: false as before any exchange rates have come.
+    public static func catalog(_ sets: [CatalogSet] = [], rates: Bool = true) throws -> Catalog {
         let catalog = Catalog.inMemory()
+        if rates { try catalog.store(Self.rates) }
         for set in sets { try catalog.store(set) }
         let today = Day(Date()).text
         for sample in samples { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }

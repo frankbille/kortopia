@@ -7,6 +7,7 @@ struct ScanView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var panelHeight = 220.0
     @Environment(\.returns) private var returns
+    @Environment(\.priceText) private var priceText
 
     var body: some View {
         Group {
@@ -117,7 +118,7 @@ struct ScanView: View {
 
     private func announce() {
         guard case .found(let result) = scanner.model.state else { return }
-        let price = PriceText.text(result.prices, version: result.version)
+        let price = priceText.text(result.prices, version: result.version)
         AccessibilityNotification.Announcement("\(result.card.name), \(result.card.setName), \(result.card.displayNumber), \(price)").post()
     }
 

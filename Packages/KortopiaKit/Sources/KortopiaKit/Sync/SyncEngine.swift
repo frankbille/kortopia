@@ -13,12 +13,14 @@ public actor SyncEngine {
 
     private let server: ServerConnection
     private let portfolio: PortfolioDatabase?
+    private let catalog: Catalog
     private let feeds: [any Feed]
     private let changed: @Sendable (SyncedData) async -> Void
     private var wanted: Scope?
     /// Something was asked for during this run: there may be a change to send.
     private var asked = false
     private var running: Task<Void, any Error>?
+    private var ratesRunning: Task<Void, any Error>?
     private var stopped = false
 
     /// - Parameters:
@@ -27,6 +29,7 @@ public actor SyncEngine {
     public init(server: ServerConnection, portfolio: PortfolioDatabase?, catalog: Catalog, changed: @escaping @Sendable (SyncedData) async -> Void) {
         self.server = server
         self.portfolio = portfolio
+        self.catalog = catalog
         self.changed = changed
         // The server works the days' values out from the prices: asked for before them, the phone seldom has newer prices than days.
         let values: [any Feed] = portfolio.map { [ValueFeed(portfolio: $0)] } ?? []
@@ -39,6 +42,15 @@ public actor SyncEngine {
         guard !stopped else { throw CancellationError() }
         if wanted != .everything { wanted = scope }
         asked = true
+        // Beside the rest and never in its way: neither a change nor the prices wait for a server that is slow with the rates.
+        if scope == .everything, ratesRunning == nil {
+            ratesRunning = Task {
+                defer { ratesRunning = nil }
+                try await fetchRates()
+            }
+        }
+        // Also when they are done before the rest: how it went is still to be told.
+        let rates = scope == .everything ? ratesRunning : nil
         if running == nil {
             running = Task {
                 defer { running = nil }
@@ -49,6 +61,7 @@ public actor SyncEngine {
             }
         }
         try await running?.value
+        try await rates?.value
     }
 
     /// For good, before the user is signed out.
@@ -56,6 +69,7 @@ public actor SyncEngine {
         stopped = true
         wanted = nil
         running?.cancel()
+        ratesRunning?.cancel()
     }
 
     private func run(_ scope: Scope) async throws {
@@ -116,6 +130,20 @@ public actor SyncEngine {
             let behind = try await portfolio.isBehind()
             more = answer.more || behind
         }
+    }
+
+    /// One small answer, so not a `Feed`.
+    private func fetchRates() async throws {
+        let saved = try await catalog.ratesAndTag()
+        var different = false
+        do {
+            if let answer = try await server.answer("/rates", unless: saved.tag) {
+                different = try await catalog.save(ServerClient.decode(answer.data), tag: answer.tag)
+            }
+        } catch ServerError.refused(404, _) {
+            // The server has none, or is from before it had any. What the phone has is kept.
+        }
+        if different { await changed(.rates) }
     }
 
     private func fetch(_ feed: some Feed) async throws {

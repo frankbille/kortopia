@@ -12,6 +12,12 @@ func temporaryDirectory() -> URL {
     return url
 }
 
+/// For what happens in a task of its own, such as ending the session after signing out.
+func until(_ done: () -> Bool) async throws {
+    for _ in 0..<1000 where !done() { try await Task.sleep(for: .milliseconds(2)) }
+    #expect(done())
+}
+
 func fixture(_ name: String) throws -> Data {
     try Data(contentsOf: Bundle.module.url(forResource: "Fixtures/\(name)", withExtension: nil)!)
 }
@@ -57,6 +63,12 @@ final class PretendServer: Sendable {
         var refusedVersions: Set<String> = []
         /// What each condition is worth. Nil: a server from before there was any.
         var shares: [String: Int]?
+        /// The answer with the exchange rates and its tag. Nil: the server has none.
+        var rates: (body: String, tag: String)?
+        /// The tag each time the rates were asked for. They aren't among `requests`, nor is `trouble` theirs: they are asked for beside the rest.
+        var ratesTags: [String?] = []
+        /// What happens to every request for the rates.
+        var ratesTrouble: Trouble?
         var newKeys = 0
         var busy = 0, mostAtOnce = 0
     }
@@ -106,17 +118,26 @@ final class PretendServer: Sendable {
         }
     }
 
+    /// Other rates, or another day's, from now on.
+    func quote(_ rates: [String: Double], day: String = "2030-06-14") {
+        let answer: [String: Any] = ["day": day, "base": "EUR", "source": "ecb", "rates": rates.merging(["EUR": 1]) { a, _ in a }]
+        let body = String(decoding: try! JSONSerialization.data(withJSONObject: answer, options: .sortedKeys), as: UTF8.self)
+        change { $0.rates = (body, "\"\(body.hashValue)\"") }
+    }
+
     var transport: Transport {
         { request in
             let path = String(request.url!.path(percentEncoded: true).dropFirst("/api/v1".count))
             let key = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "")
+            let isRates = path == "/rates"
             let trouble: Trouble? = self.change { state in
+                if isRates { return state.ratesTrouble }
                 state.busy += 1
                 state.mostAtOnce = max(state.mostAtOnce, state.busy)
                 state.requests.append((request.httpMethod!, path, key.flatMap { state.keys[$0] }, request.httpBody))
                 return state.trouble.isEmpty ? nil : state.trouble.removeFirst()
             }
-            defer { self.change { $0.busy -= 1 } }
+            defer { if !isRates { self.change { $0.busy -= 1 } } }
             switch trouble {
             case .answer(let status, let body):
                 return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
@@ -158,6 +179,15 @@ final class PretendServer: Sendable {
                         .merging(value.fromPrices.map { ["fromPrices": $0, "fromCards": 500] } ?? [:]) { $1 }
                 }]
             }
+        case "/rates":
+            let tag = request.value(forHTTPHeaderField: "If-None-Match")
+            guard let rates = change({ state in
+                state.ratesTags.append(tag)
+                return state.rates
+            }) else { return problem(request, 404, "no_rates") }
+            let known = tag == rates.tag
+            return (Data(known ? "".utf8 : rates.body.utf8),
+                    HTTPURLResponse(url: request.url!, statusCode: known ? 304 : 200, httpVersion: nil, headerFields: ["ETag": rates.tag])!)
         case "/changes/cards":
             return feed(request, query, rows: change { $0.cards.map { ($0.rev, $0.id, $0.name.map { $0 as Any }) } }) { page in
                 ["sets": page.isEmpty ? [] : [["id": "en/sv01", "language": "en", "name": "Scarlet & Violet", "releaseDate": "2023-03-31", "official": 198]],

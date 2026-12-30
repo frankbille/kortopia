@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a sync can change on the phone.
-public enum SyncedData: Sendable, CaseIterable { case portfolio, prices, cards, values }
+public enum SyncedData: Sendable, CaseIterable { case portfolio, prices, cards, values, rates }
 
 /// An answer with a part of what is new.
 protocol FeedPage: Decodable, Sendable {
