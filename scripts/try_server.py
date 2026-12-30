@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """A Kortopia server to try the app against, on this Mac: invented cards, a pretend sign-in provider, and https that can misbehave.
 
-    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--pictures 200] [--group]
+    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--pictures 200] [--history DAYS] [--group]
 
 It needs Docker: the server's database is PostgreSQL in a container of its own, and with --image the server runs in one too.
 The app uses https://localhost:<port> (trust the CA that is printed: xcrun simctl keychain <udid> add-root-cert <path>).
 <port>+1 is the server, +2 the provider, +4 the database, and +3 the control (plain http, GET, answers JSON):
 /log /log/clear /person?name=mira|otto|nova|cancel| /mode?offline=1 | lose=N | cut=N | delay=MS | status=503&count=N (all with &path=) /mode/clear
-/next-day /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
-/portfolio/remove?person=&count= /portfolio/fill?person=&copies=
+/next-day?count= /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
+/portfolio/remove?person=&count= /portfolio/fill?person=&copies=&spread=
 /portfolio/condition?person=&card=&condition=&count=
+/portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
+The first prices are dated 7 days ago, and /next-day moves on a day at a time, up to today. With --history they are DAYS ago, and every day up to today is
+delivered before READY, about 2% of the prices moving each day, and all of them on the first day and today. A day is one in Central Europe, as for the server.
+/portfolio/add, remove, condition and fill take ago=DAYS (a fraction will do): the change is dated that long ago. With spread=DAYS, fill spreads the copies
+evenly over that many days, ending there.
 Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
 """
-import argparse, base64, colorsys, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
-import subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
+import argparse, base64, colorsys, datetime, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
+import subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib, zoneinfo
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PEOPLE = ("mira", "otto", "nova")  # nova has no user on the server
@@ -21,9 +26,12 @@ SYLLABLES = "ba be bi bo da de du fa fe go ka ki ko la le li lo ma me mi mo na n
 
 
 def b64(data): return base64.urlsafe_b64encode(data).decode().rstrip("=")
-def today(): return int(time.time()) // 86400
+def today(at=None):
+    """The number of the day in Central Europe, as the server counts them. The zone is loaded here: the provider's container has none, and needs none."""
+    there = datetime.datetime.fromtimestamp(time.time() if at is None else at, zoneinfo.ZoneInfo("Europe/Berlin"))
+    return (there.date() - datetime.date(1970, 1, 1)).days
 def day(number): return time.strftime("%Y-%m-%d", time.gmtime(number * 86400))
-def now(): return int(time.time() * 1000)
+def now(ago=0): return int((time.time() - float(ago) * 86400) * 1000)
 
 
 class Quiet(BaseHTTPRequestHandler):
@@ -223,10 +231,11 @@ def picture(number, total):
 class Kortopia:
     """What the script itself does with the server, past the proxy, so that it isn't in the log."""
 
-    def __init__(self, port, sets, cards, amounts, pick):
+    def __init__(self, port, sets, cards, amounts, pick, history=None):
         self.base, self.pick, self.sets, self.amounts = f"http://127.0.0.1:{port}", pick, sets, amounts
         self.cards = {c["id"]: c for c in cards}
-        self.day, self.keys, self.users = today() - 7, {}, {}
+        self.history = history
+        self.day, self.keys, self.users = today() - (7 if history is None else history), {}, {}
         self.passwords = {name: secrets.token_urlsafe(16) for name in ("keeper", "mira", "otto")}
         self.lock = threading.Lock()
 
@@ -280,8 +289,15 @@ class Kortopia:
         cards = list(self.cards.values())
         self.deliver("/ingest/sets", self.sets)
         self.deliver("/ingest/cards", cards)
+        other = [{"card": c["id"], "version": c["versions"][0], "market": 199, "low": 120} for c in cards[6:40] if c.get("versions")]
         self.send_prices(self.price_lines())
-        self.send_prices([{"card": c["id"], "version": c["versions"][0], "market": 199, "low": 120} for c in cards[6:40] if c.get("versions")], "tcgplayer", "USD")
+        self.send_prices(other, "tcgplayer", "USD")
+        while self.history is not None and self.day < today():  # only prices, and few of them, so that years are quick
+            self.day += 1
+            moved = self.move(self.pick.sample(list(self.amounts), max(1, len(self.amounts) // 50)))
+            last = self.day == today()
+            self.send_prices(self.price_lines(None if last else moved))
+            if last: self.send_prices(other, "tcgplayer", "USD")
         chosen = cards[:pictures]
         for start in range(0, len(chosen), 100):
             boundary, body = secrets.token_hex(16), bytearray()
@@ -292,10 +308,13 @@ class Kortopia:
             answer = self.call("POST", "/ingest/images", bytes(body), self.sync_key, "multipart/form-data; boundary=" + boundary)
             if answer["refusedCount"]: sys.exit(f"Pictures: {answer['refused'][:3]}")
 
+    def move(self, keys):
+        for key in keys: self.amounts[key] = max(2, int(self.amounts[key] * self.pick.uniform(0.9, 1.12)) + 1)
+        return keys
+
     def next_day(self):
         self.day = min(self.day + 1, today())
-        moved = [key for key in self.amounts if self.pick.random() < 0.5]
-        for key in moved: self.amounts[key] = max(2, int(self.amounts[key] * self.pick.uniform(0.9, 1.12)) + 1)
+        moved = self.move([key for key in self.amounts if self.pick.random() < 0.5])
         changed = self.pick.sample(list(self.cards.values()), min(5, len(self.cards)))
         for card in changed: card["name"] = card["name"][:190] + " II"
         self.deliver("/ingest/cards", changed)
@@ -332,23 +351,35 @@ class Kortopia:
         for start in range(0, len(changes), 5000): refused += self.as_user(person, "POST", "/portfolio/sync", {"changes": changes[start:start + 5000]})["refused"]
         return {"sent": len(changes), "refused": refused[:5]}
 
-    def addition(self, card_id, version):
+    def addition(self, card_id, version, ago=0):
         card = self.cards.get(card_id)
         if not card: raise Refused(404, "There is no such card")
         versions = card.get("versions", [])
         saved = {"id": card_id, "name": card["name"], "number": card["printed"], "setID": card["set"][3:],
                  "setName": next(s["name"] for s in self.sets if s["id"] == card["set"]), "versions": versions}
-        return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": version if version is not None else (versions or [""])[0], "card": saved, "at": now()}
+        return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": version if version is not None else (versions or [""])[0], "card": saved, "at": now(ago)}
 
     def newest(self, person, count, card=None):
         return sorted((c for c in self.copies(person) if card in (None, c["card"]["id"])), key=lambda c: c["addedAt"], reverse=True)[:count]
 
-    def condition(self, person, card, condition, count):
-        return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "condition": condition, "at": now()} for c in self.newest(person, count, card)])
+    def condition(self, person, card, condition, count, ago=0):
+        return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "condition": condition, "at": now(ago)} for c in self.newest(person, count, card)])
 
-    def remove(self, person, count, card=None):
+    def remove(self, person, count, card=None, ago=0):
         copies = self.newest(person, count, card)
-        return self.change(person, [{"id": str(uuid.uuid4()), "type": "remove", "copy": c["id"], "at": now()} for c in copies])
+        return self.change(person, [{"id": str(uuid.uuid4()), "type": "remove", "copy": c["id"], "at": now(ago)} for c in copies])
+
+    def fill_portfolio(self, person, copies, ago=0, spread=0):
+        ids = list(self.cards)
+        return self.change(person, [self.addition(random.choice(ids), None, ago + spread * (number + 1) / copies) for number in range(copies)])
+
+    def values(self, person):
+        found, cursor = {}, None
+        while True:
+            page = self.as_user(person, "GET", "/portfolio/values" + ("?" + urllib.parse.urlencode({"cursor": cursor}) if cursor else ""))
+            found.update({d["day"]: d for d in page["days"] if (d["source"], d["currency"]) == ("cardmarket", "EUR")})
+            cursor = page["cursor"]
+            if not page["more"]: return [{key: found[when].get(key) for key in ("day", "value", "fromPrices", "fromCards", "copies", "unpriced")} for when in sorted(found)]
 
 
 class Refused(Exception):
@@ -459,19 +490,19 @@ def proxy_and_control(port, server, kortopia, context):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port + 2}/_person?" + urllib.parse.urlencode({"name": q.get("name", "")}), timeout=10) as answer:
                     return json.load(answer)
             with kortopia.lock:  # one change to the server at a time
-                if path == "/next-day": return kortopia.next_day()
+                ago = float(q.get("ago", 0))
+                if path == "/next-day": return [kortopia.next_day() for _ in range(max(1, int(q.get("count", 1))))][-1]
                 if path == "/prices": return kortopia.price(q["card"], q.get("version", "normal"), q["market"])
                 if path == "/expire-cursors":
                     kortopia.as_user("keeper", "POST", "/admin/expire-cursors")
                     return {"ok": True}
                 if path == "/end-sessions": return kortopia.end_sessions(q["person"])
                 if path == "/portfolio": return kortopia.portfolio(q["person"])
-                if path == "/portfolio/add": return kortopia.change(q["person"], [kortopia.addition(q["card"], q.get("version")) for _ in range(int(q.get("count", 1)))])
-                if path == "/portfolio/remove": return kortopia.remove(q["person"], int(q.get("count", 1)), q.get("card"))
-                if path == "/portfolio/condition": return kortopia.condition(q["person"], q["card"], q.get("condition", ""), int(q.get("count", 1)))
-                if path == "/portfolio/fill":
-                    ids = list(kortopia.cards)
-                    return kortopia.change(q["person"], [kortopia.addition(random.choice(ids), None) for _ in range(int(q.get("copies", 1000)))])
+                if path == "/portfolio/add": return kortopia.change(q["person"], [kortopia.addition(q["card"], q.get("version"), ago) for _ in range(int(q.get("count", 1)))])
+                if path == "/portfolio/remove": return kortopia.remove(q["person"], int(q.get("count", 1)), q.get("card"), ago)
+                if path == "/portfolio/condition": return kortopia.condition(q["person"], q["card"], q.get("condition", ""), int(q.get("count", 1)), ago)
+                if path == "/portfolio/fill": return kortopia.fill_portfolio(q["person"], int(q.get("copies", 1000)), ago, float(q.get("spread", 0)))
+                if path == "/portfolio/values": return kortopia.values(q["person"])
             raise Refused(404, "No such control address")
 
     serve(Proxy, port, context=context)
@@ -486,6 +517,7 @@ def main():
     what.add_argument("--provider-only", help=argparse.SUPPRESS)
     parser.add_argument("--java")
     for name, default in (("port", 18443), ("sets", 250), ("cards", 100), ("pictures", 200)): parser.add_argument("--" + name, type=int, default=default)
+    parser.add_argument("--history", type=int, metavar="DAYS", help="deliver the prices of every day from this long ago to today")
     parser.add_argument("--group", action="store_true", help="a group at the provider decides who may use the server")
     args = parser.parse_args()
     if args.provider_only:  # in the container: the settings are in a file
@@ -493,6 +525,7 @@ def main():
         provider(config, config["port"], "0.0.0.0")
         threading.Event().wait()
     if args.sets < 1 or args.cards < 6: parser.error("at least 1 set and 6 cards")
+    if (args.history or 0) < 0: parser.error("--history can't be negative")
     port = args.port
     for used in range(port, port + 5):
         with socket.socket() as probe:
@@ -507,7 +540,7 @@ def main():
         config = {"client": "kortopia-try", "secret": secrets.token_hex(24), "group": args.group, "port": port + 2, "key": certificates(folder)}
         print(f"CA {folder}/ca.pem", flush=True)
         pick, sets, cards, amounts = catalog(args.sets, args.cards)
-        kortopia = Kortopia(port + 1, sets, cards, amounts, pick)
+        kortopia = Kortopia(port + 1, sets, cards, amounts, pick, args.history)
         settings = {"ADMIN_USERNAME": "keeper", "ADMIN_PASSWORD": kortopia.passwords["keeper"], "PUBLIC_URL": f"https://localhost:{port}",
                     "OIDC_MAIN_ISSUER": f"http://localhost:{port + 2}", "OIDC_MAIN_CLIENTID": config["client"], "OIDC_MAIN_CLIENTSECRET": config["secret"],
                     "OIDC_MAIN_NAME": "Try provider", "DB_URL": f"jdbc:postgresql://localhost:{port + 4}/kortopia", "DB_USER": "kortopia",
