@@ -9,11 +9,11 @@ private let pineco = card(), eevee = card("sv08.5-074", name: "Eevee"), heracros
 /// The server's shares.
 private let usual = ["mint": 100, "near-mint": 100, "excellent": 90, "good": 75, "light-played": 55, "played": 40, "poor": 30]
 
-private final class Clock { var time = Date(timeIntervalSince1970: 1000) }
+final class TradeClock { var time = Date(timeIntervalSince1970: 1000) }
 
 /// Trade mode with a portfolio and a clock of its own. A second passes before each scan, so that nothing waits for the pause.
-private struct Trading {
-    let clock = Clock()
+struct Trading {
+    let clock = TradeClock()
     let database: PortfolioDatabase
     let catalog: Catalog
     let owned: Portfolio
@@ -500,7 +500,7 @@ private let choose = ScanUpdate(event: .choose([pineco, eevee]), present: true, 
 struct TradeScanModel {
     private final class Heard { var answers: [Card?] = []; var restarts = 0 }
 
-    private let clock = Clock()
+    private let clock = TradeClock()
     private let heard = Heard()
     private let owned = portfolio()
     private let model: ScanModel
