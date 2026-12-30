@@ -47,6 +47,11 @@ public final class AccountStore: Sendable {
         try PortfolioDatabase(url: users.appending(path: "\(account.id)/portfolio.sqlite"), owner: account.user.id)
     }
 
+    /// Their own profile picture. It is among what is theirs, so it goes when they sign out.
+    public func picture(of connection: ServerConnection) -> UserPictureStore {
+        UserPictureStore(folder: users.appending(path: "\(connection.account.id)/picture"), server: connection)
+    }
+
     /// Cards, prices and pictures from this server.
     public func catalogFolder(of server: ServerAddress) -> URL {
         var url = servers.appending(path: Self.name(server))
