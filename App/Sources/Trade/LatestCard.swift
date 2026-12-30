@@ -65,10 +65,15 @@ struct LatestCard: View {
         }
         .buttonStyle(.plain)
         let name = Text.name(of: saved).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-        let set = HStack(spacing: 0) {
-            Text(verbatim: "\(saved.setLabel) · ").lineLimit(1).truncationMode(saved.truncation)
-                .minimumScaleFactor(saved.isEnglish ? 1 : 0.75)
-            Text(verbatim: saved.number).lineLimit(1).fixedSize()
+        let set = Group {
+            if saved.isEnglish {
+                HStack(spacing: 0) {
+                    Text(verbatim: "\(saved.setName) · ").lineLimit(1)
+                    Text(verbatim: saved.number).lineLimit(1).fixedSize()
+                }
+            } else {
+                LanguageSetLine(card: saved)
+            }
         }
         .font(.caption).foregroundStyle(.secondary)
         let price = HStack(spacing: 4) {

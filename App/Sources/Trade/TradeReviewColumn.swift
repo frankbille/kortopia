@@ -129,12 +129,17 @@ private struct TradeReviewRow: View {
     }
 
     /// The set gives way before the number does. With large text each has lines of its own.
-    private var setLine: some View {
+    @ViewBuilder private var setLine: some View {
+        if card.isEnglish { englishSetLine } else {
+            LanguageSetLine(card: card, numberOnly: row.card.numberOnly).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var englishSetLine: some View {
         let large = typeSize >= .xxLarge
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
-            Text(verbatim: card.setLabel).lineLimit(large ? 2 : 1).truncationMode(card.truncation)
-                .minimumScaleFactor(card.isEnglish ? 1 : 0.75)
+            Text(verbatim: card.setName).lineLimit(large ? 2 : 1)
             HStack(spacing: 3) {
                 if !large { Text(verbatim: " ·").foregroundStyle(.secondary) }
                 if row.card.numberOnly { Image(systemName: "exclamationmark.triangle.fill") }

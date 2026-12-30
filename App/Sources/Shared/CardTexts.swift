@@ -1,3 +1,4 @@
+import KortopiaKit
 import SwiftUI
 
 extension Text {
@@ -10,7 +11,31 @@ extension Text {
     static func name(of card: some LabelledCard) -> Text { name(card.name, in: card.language) }
 }
 
-extension LabelledCard {
-    /// Where there is too little room for the set's label, the code at its end stays.
-    var truncation: Text.TruncationMode { isEnglish ? .tail : .middle }
+/// The set and number of a card in another language than English where there is little room: on one line, else with the
+/// language above the set's code, so that neither is cut.
+struct LanguageSetLine: View {
+    let card: SavedCard
+    /// Only the number says which card it is.
+    var numberOnly = false
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line("\(card.setLabel) · ")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: LanguageName.name(card.language)).lineLimit(1).minimumScaleFactor(0.6)
+                line("\(card.setID) · ")
+            }
+        }
+    }
+
+    private func line(_ set: String) -> some View {
+        HStack(spacing: 0) {
+            Text(verbatim: set).lineLimit(1)
+            HStack(spacing: 3) {
+                if numberOnly { Image(systemName: "exclamationmark.triangle.fill") }
+                Text(verbatim: card.number).lineLimit(1)
+            }
+            .foregroundStyle(numberOnly ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+        }
+    }
 }

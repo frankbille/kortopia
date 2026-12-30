@@ -66,19 +66,22 @@ struct TradeRow: View {
     private var name: some View { Text.name(of: card).font(.headline) }
 
     /// The set gives way before the number does. With very large text each has lines of its own.
-    private func setLine(lines: Int) -> some View {
-        let layout = lines == 1 ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading))
-        return layout {
-            Text(verbatim: lines == 1 ? "\(card.setLabel) · " : card.setLabel).lineLimit(lines).truncationMode(card.truncation)
-                .minimumScaleFactor(card.isEnglish ? 1 : 0.75)
-            HStack(spacing: 3) {
-                if row.card.numberOnly { Image(systemName: "exclamationmark.triangle.fill") }
-                Text(verbatim: card.number).lineLimit(1)
+    @ViewBuilder private func setLine(lines: Int) -> some View {
+        if card.isEnglish {
+            let layout = lines == 1 ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading))
+            layout {
+                Text(verbatim: lines == 1 ? "\(card.setName) · " : card.setName).lineLimit(lines)
+                HStack(spacing: 3) {
+                    if row.card.numberOnly { Image(systemName: "exclamationmark.triangle.fill") }
+                    Text(verbatim: card.number).lineLimit(1)
+                }
+                .foregroundStyle(row.card.numberOnly ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .fixedSize()
             }
-            .foregroundStyle(row.card.numberOnly ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-            .fixedSize()
+            .font(.caption).foregroundStyle(.secondary)
+        } else {
+            LanguageSetLine(card: card, numberOnly: row.card.numberOnly).font(.caption).foregroundStyle(.secondary)
         }
-        .font(.caption).foregroundStyle(.secondary)
     }
 
     private var worth: some View {

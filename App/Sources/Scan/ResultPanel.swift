@@ -49,7 +49,8 @@ struct ResultPanel: View {
                     ForEach(cards) { card in
                         Button { model.preview(card) } label: {
                             VStack(spacing: 3) {
-                                CardImageView(card).frame(width: 90, height: 126)
+                                // Gives way to the lines under it, of which there are three in other languages.
+                                CardImageView(card).frame(width: 90).frame(maxHeight: 126)
                                 Text(card.displayNumber).font(.caption.bold())
                                 Group {
                                     if mixed || !card.isEnglish {
@@ -58,6 +59,8 @@ struct ResultPanel: View {
                                     Text.name(card.setText, in: card.language)
                                 }
                                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                // All of each line, also where the picture has to shrink for it.
+                                .fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(width: 100)
                         }

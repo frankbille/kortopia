@@ -14,7 +14,7 @@ struct FoundPanel: View {
                     title
                     Text(verbatim: "\(result.card.setLabel) · \(result.card.displayNumber)")
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
-                        .truncationMode(result.card.truncation)
+                        .truncationMode(result.card.isEnglish ? .tail : .middle)
                     note
                     Spacer(minLength: 0)
                     VersionChips(versions: result.card.versions, version: result.version, prices: result.prices,
