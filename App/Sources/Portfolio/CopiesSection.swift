@@ -55,17 +55,21 @@ struct CopiesSection: View {
                         Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                     }
                     .fontWeight(.semibold)
+                    .multilineTextAlignment(.leading)
                     .frame(minHeight: 44)
                     .contentShape(.rect)
                 }
                 .menuOrder(.fixed)
                 .tint(.secondary)
+                // On one line where the amount is next to it, which gives way.
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 // Large enough to hit, without making the header taller.
                 .padding(.vertical, -13)
                 if help { PriceHelpButton(showHelp: priceHelp) }
             }
             let amount = VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                 Text(verbatim: total.worth.map { priceText.worth($0) } ?? "").foregroundStyle(.primary).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityLabel(Text(verbatim: total.worth.map { priceText.spoken($0) } ?? ""))
                 if total.unpriced > 0 { Text("\(total.unpriced) without a price").font(.footnote) }
             }
@@ -125,7 +129,7 @@ private struct CopyLineRow<Choices: View>: View {
         Menu { menu } label: {
             Group {
                 if large {
-                    VStack(alignment: .leading, spacing: 4) { what; amount; explanation; place }
+                    VStack(alignment: .leading, spacing: 4) { what; amount; explanation; place }.multilineTextAlignment(.leading)
                 } else {
                     HStack(alignment: .top, spacing: 12) {
                         what
