@@ -72,7 +72,7 @@ struct CardDetailView: View {
     }
 
     private func list(pictureHeight: CGFloat?) -> some View {
-        let lines = copies.lines, count = lines.reduce(0) { $0 + $1.count }
+        let lines = copies.lines, names = copies.names, count = lines.reduce(0) { $0 + $1.count }
         return List {
             if let pictureHeight {
                 picture
@@ -81,7 +81,7 @@ struct CardDetailView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
-            CopiesSection(copies: copies, lines: lines, remove: ask, conditionHelp: { conditionHelp = true }, priceHelp: { priceHelp = true })
+            CopiesSection(copies: copies, lines: lines, names: names, remove: ask, conditionHelp: { conditionHelp = true }, priceHelp: { priceHelp = true })
             Section {
                 LabeledContent("Language", value: LanguageName.name(card.language))
                 Button(action: showSet) {
@@ -100,7 +100,7 @@ struct CardDetailView: View {
                 .accessibilityHint(Text("Shows the set"))
                 LabeledContent("Number", value: card.number)
             }
-            prices(owned: Set(lines.map(\.version)))
+            prices(owned: Set(lines.map(\.version)), names)
             // One copy is removed on its line.
             if count > 1 {
                 Section {
@@ -133,8 +133,8 @@ struct CardDetailView: View {
         return Text("Remove \(what.isEmpty ? card.name : what.joined(separator: ", "))?")
     }
 
-    private func prices(owned: Set<String>) -> some View {
-        let prices = portfolio.prices[card.id], names = copies.names
+    private func prices(owned: Set<String>, _ names: [String: String]) -> some View {
+        let prices = portfolio.prices[card.id]
         return Section {
             ForEach(prices?.prices ?? [], id: \.version) { price in
                 LabeledContent {

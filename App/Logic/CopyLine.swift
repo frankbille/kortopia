@@ -25,7 +25,7 @@ extension Portfolio {
     /// Every copy of the card: the version `first` first, then in the order of `order`, and within a version best condition first.
     /// - Parameter order: `versions(of:)`, for a caller that has it.
     func lines(of cardID: String, first: String? = nil, order: [String]? = nil) -> [CopyLine] {
-        let ours = entries.filter { $0.card.id == cardID }
+        let ours = entries(of: cardID)
         guard let card = ours.first?.card else { return [] }
         let order = order ?? versions(of: card)
         let held = Dictionary(uniqueKeysWithValues: ours.map { ($0.version, $0.copies) })
@@ -40,7 +40,7 @@ extension Portfolio {
     /// What a copy of the card can be, the card list's versions first. Unknown ("") only when a copy of ours is.
     /// - Parameter listed: those of the card list, for a caller that has them.
     func versions(of card: SavedCard, listed: [String]? = nil) -> [String] {
-        let ours = entries.filter { $0.card.id == card.id }
+        let ours = entries(of: card.id)
         let known = (listed ?? catalog.card(card.id)?.versions ?? []) + card.versions + ours.flatMap(\.card.versions)
         return Self.unique(known.filter { !$0.isEmpty } + ours.map(\.version))
     }

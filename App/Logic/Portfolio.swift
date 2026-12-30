@@ -54,6 +54,8 @@ final class Portfolio {
     }
 
     private(set) var entries: [PortfolioEntry] = []
+    /// `entries` by card, so that a card's page doesn't look through thousands each time it is drawn.
+    @ObservationIgnored private var byCard: [String: [PortfolioEntry]] = [:]
     /// Cards of which we have more than one version.
     private(set) var several: Set<String> = []
     /// What a copy in each condition is worth of the usual price.
@@ -96,7 +98,8 @@ final class Portfolio {
         self.database = database
         self.catalog = catalog
         prices = PriceBook(catalog: catalog)
-        several = Self.several(entries)
+        byCard = Dictionary(grouping: entries, by: \.card.id)
+        several = Self.several(byCard)
     }
 
     var available: Bool { database != nil }
@@ -253,8 +256,9 @@ final class Portfolio {
     }
 
     private func show(_ new: [PortfolioEntry]) {
+        byCard = Dictionary(grouping: new, by: \.card.id)
         entries = new
-        let now = Self.several(new)
+        let now = Self.several(byCard)
         if now != several { several = now }
         defer { shown() }
         guard !additions.isEmpty else { return }
@@ -267,10 +271,8 @@ final class Portfolio {
         }
     }
 
-    private static func several(_ entries: [PortfolioEntry]) -> Set<String> {
-        var seen = Set<String>(), several = Set<String>()
-        for entry in entries where !seen.insert(entry.card.id).inserted { several.insert(entry.card.id) }
-        return several
+    private static func several(_ byCard: [String: [PortfolioEntry]]) -> Set<String> {
+        Set(byCard.lazy.filter { $0.value.count > 1 }.map(\.key))
     }
 
     /// Cards with something that hasn't reached the server. Nil: it can't be told.
@@ -283,11 +285,16 @@ final class Portfolio {
 
     func entry(_ id: PortfolioEntry.ID) -> PortfolioEntry? { entries.first { $0.id == id } }
 
+    /// The card's entries, one for each version, in the order of `entries`.
+    func entries(of cardID: String) -> [PortfolioEntry] {
+        // What draws them is drawn again when they change.
+        _ = entries
+        return byCard[cardID] ?? []
+    }
+
     /// How many of each version of a card are owned.
     func owned(_ cardID: String) -> [String: Int] {
-        entries.reduce(into: [:]) { owned, entry in
-            if entry.card.id == cardID { owned[entry.version, default: 0] += entry.quantity }
-        }
+        entries(of: cardID).reduce(into: [:]) { $0[$1.version, default: 0] += $1.quantity }
     }
 
     /// How many copies of each version were added from a scan and are still there.

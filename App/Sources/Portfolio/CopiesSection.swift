@@ -5,6 +5,8 @@ import SwiftUI
 struct CopiesSection: View {
     let copies: CardCopies
     let lines: [CopyLine]
+    /// Those of `copies`, which the page has worked out already.
+    let names: [String: String]
     /// The page asks before copies are removed, and presents the explanations: a line or a header can go away under them.
     let remove: ([CopyLine]) -> Void
     let conditionHelp: () -> Void
@@ -13,7 +15,7 @@ struct CopiesSection: View {
     @Environment(\.priceText) private var priceText
 
     var body: some View {
-        let versions = copies.versions, names = copies.names
+        let versions = copies.versions
         let prices = copies.portfolio.prices[copies.card.id]
         Section {
             if lines.isEmpty { Text("Not in your portfolio").foregroundStyle(.secondary) }
