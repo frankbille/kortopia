@@ -53,8 +53,11 @@ public final class AccountStore: Sendable {
     }
 
     /// Cards, prices and pictures from this server.
-    public func catalogFolder(of server: ServerAddress) -> URL {
-        var url = servers.appending(path: Self.name(server))
+    public func catalogFolder(of server: ServerAddress) -> URL { Self.withoutBackup(servers.appending(path: Self.name(server))) }
+
+    /// Makes the folder, for what can be fetched again.
+    static func withoutBackup(_ folder: URL) -> URL {
+        var url = folder
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
