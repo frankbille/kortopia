@@ -135,6 +135,14 @@ struct ValueHistoryChanges {
         #expect(rig.values == [800, 1000, 2400] && rig.amounts == [400, 1200])
     }
 
+    @Test func behindOnlyWhenThePricesAreNewerThanTheDays() throws {
+        let history = try Rig().history
+        #expect(!history.isBehind(Day("2020-06-15"))) // no days: there may be none
+        history.load()
+        #expect(history.isBehind(Day("2020-06-15")))
+        #expect(!history.isBehind(Day("2020-06-14")) && !history.isBehind(nil))
+    }
+
     @Test func searchingChangesNothing() throws {
         let rig = try Rig()
         rig.history.load()

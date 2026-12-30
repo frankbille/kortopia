@@ -51,6 +51,7 @@ final class Home {
         settings = Self.settings(images, scans: log.directory)
         sync = SyncModel(portfolio: portfolio, defaults: .standard) { try await engine.sync($0) }
         sync.reachable = { images.retry() }
+        sync.behind = { history.isBehind(portfolio.prices.day) }
         scanner = Scanner(portfolio: portfolio, start: start)
         scanner.begin { [weak self] in self?.scannerIsReady() }
     }

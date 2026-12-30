@@ -174,7 +174,7 @@ database (`portfolioDay`), so they belong to the user and go when they sign out.
 - **It doesn't have today**, as just after midnight or before the day's prices: today is one more point, and nothing of its step is from prices, since the phone has the prices of the last day.
 - **The days have come, but not the prices**: the days that are newer than the phone's prices are left out, or the graph would go up and down again.
 - **The prices have come, but not the days**: the copies added after the last day are cards, and the rest is prices. A copy that was removed meanwhile counts as prices until the days come. It
-  is seldom so, because the days are asked for before the prices.
+  is seldom so and doesn't last: the days are asked for before the prices, and again after 3, 15 and 60 seconds when they are behind (`SyncModel.behind`).
 - **No days until all have come once**, and no graph until all prices have: half of either shows changes that never were.
 - **A day is the server's**, from midnight to midnight in Central Europe, wherever the phone is (`Day`). If the phone's clock is behind, today is the newest day there is.
 - **A missing day is never zero.** The line goes on to the next one, and a period that begins on such a day begins with the last value before it.

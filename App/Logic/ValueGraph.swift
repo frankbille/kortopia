@@ -60,7 +60,8 @@ struct ValueGraph: Equatable {
         var steps = known.filter { $0.day < today }.map { ($0.day, value: $0.value, prices: $0.fromPrices ?? 0) }
         if let last, !steps.isEmpty {
             let prices = if last.day == today { last.fromPrices ?? 0 }
-                // The prices are newer than the days. What the phone can tell is which copies are new.
+                // The prices are newer than the days. What the phone can tell is which copies are new, but not which are gone.
+                // It doesn't last: `SyncModel.behind` asks for the days again.
                 else if let priceDay, priceDay > last.day { now - last.value - newCards(last.day) }
                 else { 0 }
             steps.append((today, now, prices))

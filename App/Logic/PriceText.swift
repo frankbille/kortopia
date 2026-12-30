@@ -45,7 +45,7 @@ enum PriceText {
     /// Cents in euro as an amount in the currency it is shown in, to draw with.
     static func shown(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> Double { Double(cents) / 100 * ShownCurrency.of(locale).perEuro }
 
-    /// How much a value has changed, in cents: "+€312" or "−€0.45". Large amounts are whole.
+    /// How much a value has changed, in cents: "+€312" or "-€0.45". Large amounts are whole.
     static func change(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> String {
         let amount = shown(cents, locale: locale)
         return amount.formatted(.currency(code: ShownCurrency.of(locale).code).sign(strategy: .always(showZero: false))

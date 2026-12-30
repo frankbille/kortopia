@@ -356,6 +356,28 @@ struct SyncModelTests {
         #expect(reached == 1 && rig.calls.count == 0)
     }
 
+    @Test func whatTheServerIsStillWorkingOutIsAskedForAgain() async throws {
+        let rig = try Rig()
+        var behind = true
+        rig.model.behind = { behind }
+        rig.model.opened()
+        for expected in SyncModel.retries {
+            #expect(await rig.answer() == .everything)
+            let nap = await rig.naps.take()
+            #expect(nap.duration == expected && rig.model.trouble == nil)
+            nap.wake()
+        }
+        // It isn't asked for ever.
+        #expect(await rig.answer() == .everything)
+        #expect(rig.naps.count == 0)
+        rig.model.opened()
+        #expect(await rig.answer() == .everything)
+        behind = false
+        await rig.naps.take().wake()
+        #expect(await rig.answer() == .everything)
+        #expect(rig.naps.count == 0 && rig.calls.count == 0)
+    }
+
     @Test func rememberedWhenItWasLastUpToDate() async throws {
         let (saved, remove) = defaults()
         defer { remove() }

@@ -38,6 +38,9 @@ final class ValueHistory {
         show(await Task.detached(priority: .utility) { try? await database.currentDays() }.value)
     }
 
+    /// The phone has newer prices than days: the server works the days out a moment after it got the prices.
+    func isBehind(_ priceDay: Day?) -> Bool { days.last.map { last in priceDay.map { last.day < $0 } ?? false } ?? false }
+
     private func show(_ read: [PortfolioDay]?) {
         guard let read else { return }
         loaded = true
