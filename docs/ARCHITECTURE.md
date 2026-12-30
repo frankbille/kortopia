@@ -207,7 +207,9 @@ makes the `PriceText` that everything shows prices with.
 - **Euro is what is left when there is no rate**, because the prices come in it, so nothing is made up. That is so before the first rates have come, for a region whose currency the bank has no rate for, such as Vietnam, and when
   a currency goes away, as when a country gets the euro. What the user chose is kept, and counts again when there is a rate.
 - **The rates** come from the server's `/rates`, each time everything is synced, and are kept with the prices (`Catalog`), so they are there without a connection and for the next user. The last ones are used however old they are:
-  the list of currencies says which day they are from. When the server has none (404), the phone keeps those it has. Nothing waits for them: when they come, the amounts change where they are, and nothing else on the scanner does.
+  the list of currencies says which day they are from. When the server has none (404), the phone keeps those it has. Nothing waits for them, and the amounts change where they are when they come.
+- **New rates wait for the card on the scanner** (`CurrencyModel.hold`), and are used from the next one, or as soon as the user goes to the portfolio. A longer amount moves the buttons with the versions, and somebody may be about
+  to tap one. All screens have the same currency meanwhile. What the user chooses never waits.
 - **The bank has to be named** as the source where rates are shown or in the settings. Both do it.
 - **All currencies that have a rate can be chosen**, about 30: kroner, euro and dollars first, which are always there, and the rest by name.
 - Amounts are written as the phone's language and region do it ("74,60 kr." with Denmark as the region, "DKK 74.60" on an American phone). Not with the shortest sign: "kr" is also Swedish and Norwegian.

@@ -102,6 +102,26 @@ struct ShownCurrencies {
         #expect(currency.shown(danish).code == "USD")
     }
 
+    @Test func newRatesWaitForTheCardOnTheScanner() async throws {
+        let catalog = try catalog(nil)
+        let currency = CurrencyModel(catalog: catalog, defaults: nil)
+        currency.hold(true)
+        try catalog.store(rates)
+        await currency.reload()
+        #expect(currency.shown(danish) == .euro)
+        currency.hold(true) // the next card
+        #expect(currency.shown(danish).perEuro == 7.5)
+        try catalog.store(ExchangeRates(day: day, rates: ["DKK": 7.4, "USD": 1.2]))
+        await currency.reload()
+        currency.choice = "USD"
+        #expect(currency.shown(danish) == ShownCurrency(code: "USD", perEuro: 1.25)) // what is chosen doesn't wait
+        currency.hold(false)
+        #expect(currency.shown(danish).perEuro == 1.2)
+        try catalog.store(rates)
+        await currency.reload()
+        #expect(currency.shown(danish).perEuro == 1.25)
+    }
+
     @Test func newRatesAndANewChoiceAreSeen() async throws {
         let catalog = try catalog(nil)
         let currency = CurrencyModel(catalog: catalog, defaults: nil)

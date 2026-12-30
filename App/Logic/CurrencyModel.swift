@@ -28,6 +28,9 @@ final class CurrencyModel {
         // Not when it is only read: that would save a launch argument too.
         didSet { if choice != defaults?.string(forKey: Self.key) { defaults?.set(choice, forKey: Self.key) } }
     }
+    /// Came while they were held.
+    @ObservationIgnored private var waiting: ExchangeRates?
+    @ObservationIgnored private var held = false
     @ObservationIgnored private let catalog: Catalog
     @ObservationIgnored private let defaults: UserDefaults?
 
@@ -42,7 +45,16 @@ final class CurrencyModel {
     func reload() async {
         let catalog = catalog
         let rates = await Task.detached(priority: .utility) { await catalog.currentRates() }.value
-        if rates != self.rates { self.rates = rates }
+        guard let rates, rates != self.rates else { return waiting = nil }
+        if held { waiting = rates } else { self.rates = rates }
+    }
+
+    /// Called with true for each card on the scanner, and false when there is none. New rates wait until it is gone: a longer price moves the
+    /// buttons with the versions, just as somebody may be about to tap one. What the user chooses is seen at once all the same.
+    func hold(_ hold: Bool) {
+        held = hold
+        if let waiting { rates = waiting }
+        waiting = nil
     }
 
     func wanted(_ locale: Locale) -> String { choice ?? Self.regional(locale) }

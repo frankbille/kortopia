@@ -20,7 +20,7 @@ public actor SyncEngine {
     /// Something was asked for during this run: there may be a change to send.
     private var asked = false
     private var running: Task<Void, any Error>?
-    private var rates: Task<Void, any Error>?
+    private var ratesRunning: Task<Void, any Error>?
     private var stopped = false
 
     /// - Parameters:
@@ -43,14 +43,14 @@ public actor SyncEngine {
         if wanted != .everything { wanted = scope }
         asked = true
         // Beside the rest and never in its way: neither a change nor the prices wait for a server that is slow with the rates.
-        if scope == .everything, rates == nil {
-            rates = Task {
-                defer { rates = nil }
+        if scope == .everything, ratesRunning == nil {
+            ratesRunning = Task {
+                defer { ratesRunning = nil }
                 try await fetchRates()
             }
         }
         // Also when they are done before the rest: how it went is still to be told.
-        let rates = scope == .everything ? rates : nil
+        let rates = scope == .everything ? ratesRunning : nil
         if running == nil {
             running = Task {
                 defer { running = nil }
@@ -69,7 +69,7 @@ public actor SyncEngine {
         stopped = true
         wanted = nil
         running?.cancel()
-        rates?.cancel()
+        ratesRunning?.cancel()
     }
 
     private func run(_ scope: Scope) async throws {

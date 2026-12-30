@@ -128,6 +128,18 @@ final class ScanModel {
         }
     }
 
+    /// What the user may be about to tap something of.
+    enum Offer: Equatable { case card(UUID), choices }
+
+    /// Nil: nothing is offered. Another one for each scan.
+    var offer: Offer? {
+        switch phase {
+        case .found: current.map { .card($0.scan) }
+        case .choose: .choices
+        default: nil
+        }
+    }
+
     /// False if something was found that can't be shown now. It has to be reported again later.
     @discardableResult
     func receive(_ update: ScanUpdate) -> Bool {
