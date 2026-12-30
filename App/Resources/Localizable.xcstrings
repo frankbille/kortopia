@@ -957,6 +957,16 @@
         }
       }
     },
+    "No cards match “%@”" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen kort passer til ”%@”"
+          }
+        }
+      }
+    },
     "No cards yet" : {
       "localizations" : {
         "da" : {

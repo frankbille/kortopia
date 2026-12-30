@@ -20,6 +20,8 @@ private struct ValueContent: View {
     let graph: ValueGraph
     @Binding var period: ValuePeriod
     @State private var finger = Finger()
+    /// The first graph after a start takes longer to draw than everything else here, so the value and the cards don't wait for it.
+    @State private var drawsGraph = false
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -27,6 +29,11 @@ private struct ValueContent: View {
         let shown = finger.day.map(graph.point(closestTo:)), change = graph.change(to: shown ?? graph.points.last!)
         // Nothing to compare with yet.
         let first = graph.points.count == 1
+        Group { layout(shown, change, first: first) }
+            .task { drawsGraph = true }
+    }
+
+    @ViewBuilder private func layout(_ shown: ValueGraph.Point?, _ change: ValueGraph.Change, first: Bool) -> some View {
         if width == .regular && !typeSize.isAccessibilitySize {
             HStack(alignment: .top, spacing: 32) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -36,14 +43,14 @@ private struct ValueContent: View {
                     choice
                 }
                 .frame(width: 300, alignment: .leading)
-                ValueChart(graph: graph, scale: true, finger: finger).equatable()
+                chart(scale: true)
             }
             .frame(height: first ? 110 : 210)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 value(shown)
                 if !first { ValueChange(change: change, stacked: false) }
-                ValueChart(graph: graph, scale: false, finger: finger).equatable().frame(height: first ? 48 : typeSize.isAccessibilitySize ? 76 : 104)
+                chart(scale: false).frame(height: first ? 48 : typeSize.isAccessibilitySize ? 76 : 104)
                 choice
             }
         }
@@ -63,6 +70,11 @@ private struct ValueContent: View {
         } else {
             ValueSummary(totals: totals, font: .largeTitle.bold(), counted: Text("\(totals.cards) cards"))
         }
+    }
+
+    /// In its place from the start, so that nothing moves when it comes.
+    private func chart(scale: Bool) -> some View {
+        Color.clear.overlay { if drawsGraph { ValueChart(graph: graph, scale: scale, finger: finger).equatable() } }
     }
 
     @ViewBuilder private var choice: some View {

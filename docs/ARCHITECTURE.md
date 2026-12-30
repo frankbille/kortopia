@@ -430,6 +430,8 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
   sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards
   without a price are last, in both directions.
+- **The graph is drawn after the value and the cards**, in a place kept for it (`ValueContent`), and when a finger moves only the dot is drawn again (`Finger`). In a simulator the
+  first graph after a start takes half a second, and so does anything else with a curve: that is the simulator's graphics, on a Mac it is 0.05 seconds.
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
   "2 of your 6 cards" while a search hides some of them. It opens the set screen.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
