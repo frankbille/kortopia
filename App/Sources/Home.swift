@@ -15,6 +15,7 @@ final class Home {
     let sync: SyncModel
     let settings: SettingsModel
     let currency: CurrencyModel
+    let picture: UserPicture
     /// Set while the user signs in again after the session has ended.
     var again: SignInModel?
     /// Nil with the sample data, which has no server.
@@ -59,19 +60,25 @@ final class Home {
         (self.account, self.accounts, self.connection, self.catalog, self.store, self.engine) = (account, accounts, connection, catalog, store, engine)
         (self.portfolio, self.history, self.cardList, self.images) = (portfolio, history, cardList, images)
         self.currency = currency
+        picture = UserPicture(store: accounts.picture(of: connection))
         settings = Self.settings(images, catalog, scans: log.directory)
         sync = SyncModel(portfolio: portfolio, defaults: .standard) { try await engine.sync($0) }
-        sync.reachable = { images.retry() }
         known.trouble = { [sync] in
             sync.signedOut ? String(localized: "You have been signed out. The cards come when you have signed in again.") : sync.trouble?.text
         }
         sync.behind = { history.isBehind(portfolio.prices.day) }
         scanner = Scanner(portfolio: portfolio, known: known, start: start)
+        sync.reachable = { [weak self] in
+            images.retry()
+            self?.lookAtPicture()
+        }
         scanner.begin { [weak self] in self?.scannerIsReady() }
     }
 
     /// The sample data.
-    init(account: Account, portfolio: Portfolio, catalog: Catalog, images: CardImages, sync: SyncModel, known: KnownCards, scans: URL?) {
+    init(account: Account, portfolio: Portfolio, catalog: Catalog, images: CardImages, sync: SyncModel, known: KnownCards, scans: URL?,
+         picture: UserPicture) {
+        self.picture = picture
         settings = Self.settings(images, catalog, scans: scans)
         (self.account, self.portfolio, self.catalog, self.images, self.sync) = (account, portfolio, catalog, images, sync)
         (accounts, connection, engine, store) = (nil, nil, nil, nil)
@@ -89,7 +96,7 @@ final class Home {
     private func scannerIsReady() {
         ready = true
         guard !closed else { return }
-        if active { sync.opened() }
+        if active { opened() }
         // Ready for when the portfolio is opened.
         Task {
             scanner.model.trade.load()
@@ -103,7 +110,17 @@ final class Home {
     func becameActive() {
         active = true
         history.look()
-        if ready { sync.opened() }
+        if ready { opened() }
+    }
+
+    /// Only once the scanner is ready.
+    private func opened() {
+        sync.opened()
+        lookAtPicture()
+    }
+
+    private func lookAtPicture() {
+        if ready, !closed { picture.look(.opened) }
     }
 
     /// Changes that wait are sent before the phone puts the app to sleep.
@@ -131,6 +148,7 @@ final class Home {
             guard let self, let accounts, let connection else { return }
             account = try await accounts.signInAgain(session, as: connection)
             sync.signedInAgain()
+            lookAtPicture()
         }
     }
 
@@ -140,6 +158,7 @@ final class Home {
         sync.stop()
         scanner.end()
         await engine?.stop()
+        await picture.close()
         portfolio.database?.close()
         catalog.close()
         store?.close()

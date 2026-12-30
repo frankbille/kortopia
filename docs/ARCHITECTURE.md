@@ -69,7 +69,7 @@ nothing without the verifier that only this attempt has.
 - **Signing out** removes the user's portfolio, queue and key. The cards, prices and pictures stay for the next one, and so does the address. The app says
   that the cards are still on the server only when the server has just said so (`SyncModel.loss`).
 
-**The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite`, and in `servers/<hash of the address>/` the cards and prices
+**The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite` and beside it the user's picture, and in `servers/<hash of the address>/` the cards and prices
 (`catalog-<version>.sqlite`), the scanner's fingerprints and the pictures. The first two are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
 second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again. A new
 table, as the one for the exchange rates, is a migration instead, and what is there stays.
@@ -106,6 +106,20 @@ answer, asked for with its ETag, and take the place of the ones before. They are
 requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 5 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
+
+### The user's own picture
+
+The user's profile picture is on our side of a trade and in the settings, and the first letter of the username where there is none (`UserPicture`, `UserPictureStore`). The rules for when to load it are the server's, in
+["The user's own picture"](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md#the-users-own-picture).
+
+- **The app loads it straight from the provider**, whose address the server gives in `/me`. That is another server, which must never see the session's key: the request is made from the address alone, by a `URLSession` of its own, and
+  redirects are only followed to https. A test looks at every header that is sent, also after a redirect.
+- **Anybody who has the address can load the picture.** So it is never logged or put in an error, and is only saved beside the copy, in a folder that isn't in backups.
+- **The copy is a small square** (192 pixels), saved with the address and the time in one file in the user's own folder, so it goes when they sign out. The session has no cache, so there is nothing else to clean. `ETag` and `Last-Modified` are saved and sent back by us.
+- **It is there at once**, read when it is first shown, so no letter is seen before it, and the start doesn't wait for it.
+- `/me` is asked when the app is opened, after the scanner is ready, and when the settings are opened. The picture is loaded again when it is a day old, or 15 minutes in the settings: at Pocket ID the address stays the same when the picture changes.
+- Without an answer the copy stays. When the provider says that there is no picture, or gives something that isn't one, is more than 10 MB or more than 64 million pixels, the letter comes back, and it is tried again after a day.
+- Pocket ID gives everybody an address, and draws initials for those without a picture. The app can't tell the difference.
 
 ### The cards for the scanner
 
@@ -261,6 +275,10 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **Both sides have the same prices and rate.** Sums are in whole cents of euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
   A card that is read in the middle of a sync, and has prices of a newer day, takes the others along (`PriceBook.load(_:with:)`).
 - **Nothing moves under a finger.** Amounts have fixed places, new prices and rates change only the text, and for half a second after the cards have changed places, taps on them do nothing (`ScanModel.pause`).
+- **Whose side is whose is said, not only coloured**: each side has its name, also while it is empty, ours has the user's picture or first letter (`UserBadge`) and theirs a person (`SideBadge`), and the latest card has the same mark.
+- **A removal can be undone for 5 seconds** (`Trade.undoTime`), and never past the next scan or closing the mode. It stays longer while VoiceOver or Switch Control is on (`Trade.undoStays`). When it goes, taps pause as above:
+  the latest card's buttons take its place.
+- **Done and the trash button** are there only with cards in the trade, and keep their places without them. The trash button cancels the trade, after asking: the cards go, the mode closes, and there is no undo. Closing the mode keeps the cards.
 - **Never say whether a trade is fair**, not with a colour either. Without words, the seesaw shows which side is worth more, and the weight on it by how much. Our side is always left and in the app's colour, theirs right and violet.
 - **Kept on this phone only**, in the table `tradeCard` of the user's own database: it goes when they sign out, nothing of it is sent, and a trade that is done changes it and the portfolio in one transaction. If it
   can't be saved, the comparison goes on in memory.
@@ -277,7 +295,7 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **Which copy goes out**: the one the card means, else one like it, else one of the same version in another condition, first one without any. The overview says which condition the portfolio has. All cards get their first choice before any gets a second
   one, and no copy is taken twice. **Never another version**: such a card, and one we don't have, is first in the overview, stays as it is, and the rest is done.
 - **All or nothing**: the portfolio, the queue and the emptied comparison are one transaction (`finishTrade`, `undoTrade`).
-- **The undo** lasts until the next card is scanned in trade mode or the app is closed, as for a card that was removed. So it can never meet a new trade, and the database refuses it if it does. It is offered in the sheet that says what was done, where nothing is scanned: with cards
+- **The undo** lasts until the next card is scanned in trade mode or the app is closed, much longer than for a removed card: it puts the portfolio back. So it can never meet a new trade, and the database refuses it if it does. It is offered in the sheet that says what was done, where nothing is scanned: with cards
   on the table the next one could otherwise be scanned at once and end it. After that it is on the panel.
 - **A copy that comes back is the same one**: whole rows are put back, with their id, condition, date and place in the order, also with columns that are added to the table later. The server gets a `restore`.
 - An undo also brings back a copy that another device removed in the meantime: the user asked for it back.
@@ -466,7 +484,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   real photos shrunk to that size gave the same result: none wrong.
 - When recognising fails ten frames in a row the panel says so, and scanning goes on by itself as soon as a frame works again.
 - **The settings** (`SettingsView`) open from the gear in the portfolio, and nowhere else: the scan screen has only what is needed while scanning. The account
-  is their first section, so that signing out and signing in again are one tap from there. The gear has a mark when the session has ended. When the line at the
+  is their first section, with the user's picture or letter and name at the top, so that signing out and signing in again are one tap from there. The gear has a mark when the session has ended. When the line at the
   top of the portfolio is used, the sheet opens on signing in at once.
   - The language is changed in iOS. `UIPrefersShowingLanguageSettings` makes iOS show the choice also on a phone with only one language.
   - The sizes are counted each time the screen opens, behind everything else, and the counting stops when it closes.
@@ -519,7 +537,7 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
   server's database, a PostgreSQL of its own that is removed afterwards:
   `scripts/try_server.py --image ghcr.io/frankbille/kortopia-server:latest`. When it says READY, trust the CA it printed in the simulator, give the app
   the address and sign in as mira: everything up to scanning then works on invented data. Its fingerprints are invented too; with `--scan` they are made
-  from the pictures, so that those can be scanned (not in a simulator, see "Pitfalls"). With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Never use the owner's own server, or write its address anywhere.
+  from the pictures, so that those can be scanned (not in a simulator, see "Pitfalls"). With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Mira has a profile picture, which `/picture` changes, and `/picture/log` shows every header that was sent for it. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -536,7 +554,8 @@ GitHub starts the app.
   `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|`
   `condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
-  `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set.
+  `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set. A trade then has invented cards on both sides.
+- DEBUG: `-avatar YES` gives the sample user a picture, drawn in code; without it they have their letter.
 - DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.

@@ -11,6 +11,32 @@ private let usual = ["mint": 100, "near-mint": 100, "excellent": 90, "good": 75,
 
 final class TradeClock { var time = Date(timeIntervalSince1970: 1000) }
 
+/// Time that passes only when a test says so.
+final class Naps {
+    private var sleeping: [AsyncStream<Void>.Continuation] = []
+    private(set) var asked: [Duration] = []
+
+    func sleep(_ time: Duration) async throws {
+        let (wake, continuation) = AsyncStream<Void>.makeStream()
+        sleeping.append(continuation)
+        asked.append(time)
+        for await _ in wake { return }
+        throw CancellationError()
+    }
+
+    /// The time is up, for all who wait.
+    func wake() {
+        sleeping.forEach { $0.yield() }
+        sleeping = []
+    }
+
+    /// Until what runs beside the test has come this far.
+    func until(_ done: () -> Bool) async {
+        for _ in 0..<2000 where !done() { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(done())
+    }
+}
+
 /// Trade mode with a portfolio and a clock of its own. A second passes before each scan, so that nothing waits for the pause.
 struct Trading {
     let clock = TradeClock()
@@ -19,13 +45,16 @@ struct Trading {
     let owned: Portfolio
     let trade: Trade
 
-    init(prices: [String: [VersionPrice]] = [:], database: PortfolioDatabase? = nil) throws {
+    /// - Parameter naps: ends the time of the undo. Without it the time is never up.
+    init(prices: [String: [VersionPrice]] = [:], database: PortfolioDatabase? = nil, naps: Naps? = nil) throws {
         let database = try database ?? .inMemory()
         try database.db.write { _ = try PortfolioDatabase.save($0, ConditionShares(usual)) }
         self.database = database
         catalog = try AppLogicTests.catalog(prices: prices)
         owned = portfolio(database, catalog: catalog)
-        trade = Trade(portfolio: owned, now: { [clock] in clock.time })
+        trade = Trade(portfolio: owned, now: { [clock] in clock.time }) { time in
+            if let naps { try await naps.sleep(time) } else { try await Task.sleep(for: .seconds(3600)) }
+        }
         trade.turnOn()
     }
 
@@ -158,6 +187,141 @@ struct TradeScanning {
         #expect(trading.trade.covered)
         trading.trade.turnOff()
         #expect(!trading.trade.isOn && !trading.trade.covered && trading.trade.cards.count == 1)
+    }
+}
+
+struct TradeUndoTime {
+    /// Two cards, the latest removed, and its time has begun.
+    private func removed() async throws -> (Trading, Naps) {
+        let naps = Naps(), trading = try Trading(naps: naps)
+        trading.scan(pineco)
+        trading.scan(eevee)
+        trading.trade.remove(trading.top.id)
+        await naps.until { naps.asked.count == 1 }
+        return (trading, naps)
+    }
+
+    @Test func goesByItselfAndATapThatWasOnItsWayDoesNothing() async throws {
+        let (trading, naps) = try await removed()
+        trading.wait()
+        #expect(naps.asked == [Trade.undoTime] && trading.trade.lastRemoval != nil)
+        naps.wake()
+        await naps.until { trading.trade.lastRemoval == nil }
+        let id = trading.top.id
+        #expect(!trading.trade.undoRemoval() && !trading.trade.move(id) && !trading.trade.remove(id) && !trading.trade.open(id))
+        #expect(!trading.trade.review())
+        #expect(trading.trade.cards.map(\.card.id) == [pineco.id])
+        trading.wait(ScanModel.pause)
+        #expect(trading.trade.move(id))
+    }
+
+    @Test func beginsAnewWithAnotherRemovalAndAfterAnUndo() async throws {
+        let (trading, naps) = try await removed()
+        trading.wait()
+        trading.trade.remove(trading.top.id)
+        await naps.until { naps.asked.count == 2 }
+        trading.wait()
+        #expect(trading.trade.undoRemoval())
+        await naps.until { naps.asked.count == 3 }
+        #expect(trading.trade.lastRemoval?.map(\.card.id) == [eevee.id])
+        naps.wake()
+        await naps.until { trading.trade.lastRemoval == nil }
+        #expect(!trading.trade.undoRemoval() && naps.asked.count == 3)
+    }
+
+    @Test func staysAsLongAsItIsAskedTo() async throws {
+        let (trading, naps) = try await removed()
+        var stays = true
+        trading.trade.undoStays = { stays }
+        naps.wake()
+        await naps.until { naps.asked.count == 2 }
+        #expect(trading.trade.lastRemoval != nil)
+        stays = false
+        naps.wake()
+        await naps.until { trading.trade.lastRemoval == nil }
+    }
+
+    @Test func isGoneAfterTradeModeWasClosed() async throws {
+        let (trading, _) = try await removed()
+        trading.trade.turnOff()
+        trading.trade.turnOn()
+        trading.wait()
+        #expect(trading.trade.lastRemoval == nil && !trading.trade.undoRemoval() && trading.trade.cards.count == 1)
+    }
+
+    @Test func isGoneAfterAScan() async throws {
+        let (trading, _) = try await removed()
+        trading.scan(heracross)
+        #expect(trading.trade.lastRemoval == nil && !trading.trade.undoRemoval())
+    }
+
+    @Test func comesAlsoAfterAllAreRemovedAtOnce() async throws {
+        let naps = Naps(), trading = try Trading(naps: naps)
+        trading.scan(pineco)
+        trading.trade.clear()
+        await naps.until { naps.asked.count == 1 }
+        naps.wake()
+        await naps.until { trading.trade.lastRemoval == nil }
+    }
+
+    @Test func leavesTheUndoOfAFinishedTrade() async throws {
+        let naps = Naps(), trading = try Trading(naps: naps)
+        try trading.database.pretendSent()
+        await trading.owned.reload()
+        trading.scan(pineco)
+        trading.scan(eevee)
+        trading.trade.remove(trading.top.id)
+        await naps.until { naps.asked.count == 1 }
+        trading.wait()
+        #expect(trading.trade.review())
+        trading.wait()
+        #expect(trading.trade.finish(try #require(trading.trade.plan)))
+        naps.wake()
+        trading.trade.turnOff()
+        trading.trade.turnOn()
+        trading.wait()
+        #expect(trading.trade.finished != nil && trading.trade.undoFinished() && trading.trade.cards.count == 1)
+    }
+}
+
+struct TradeCancelling {
+    @Test func leavesNoCardsNoUndoAndTheModeOff() async throws {
+        let trading = try Trading()
+        trading.own(pineco)
+        trading.scan(pineco)
+        trading.scan(eevee)
+        trading.scan(heracross)
+        trading.trade.remove(trading.top.id)
+        trading.trade.list = .theirs
+        trading.trade.opened = trading.top.id
+        trading.trade.cancel()
+        #expect(!trading.trade.isOn && !trading.trade.covered && trading.trade.cards.isEmpty)
+        #expect(trading.trade.lastRemoval == nil && trading.trade.latest == nil && trading.trade.finished == nil)
+        #expect(try trading.database.tradeCards().isEmpty)
+        let again = Trade(portfolio: portfolio(trading.database))
+        again.load()
+        #expect(again.cards.isEmpty)
+        // The portfolio isn't changed.
+        #expect(trading.owned.owned(pineco.id) == ["normal": 1])
+        trading.trade.turnOn()
+        trading.wait()
+        #expect(!trading.trade.undoRemoval())
+        // The card that was held last.
+        #expect(trading.scan(heracross))
+    }
+
+    @Test func theCardInViewThenCountsAsWhenNotTrading() throws {
+        let trading = try Trading()
+        var restarts = 0
+        let model = ScanModel(portfolio: trading.owned, trade: trading.trade, restart: { restarts += 1 })
+        trading.scan(pineco)
+        model.cancelTrade()
+        #expect(!trading.trade.isOn && trading.trade.cards.isEmpty && restarts == 1 && model.state == .idle)
+        model.receive(ScanUpdate(event: .accept(pineco, how: .number), present: true))
+        guard case .found = model.state else { Issue.record("not found"); return }
+        // Only in trade mode.
+        model.cancelTrade()
+        guard case .found = model.state else { Issue.record("gone"); return }
     }
 }
 

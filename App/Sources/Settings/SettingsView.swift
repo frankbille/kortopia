@@ -21,7 +21,7 @@ struct SettingsView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    LabeledContent("User", value: home.account.user.username)
+                    user
                     LabeledContent("Server", value: home.account.server.name)
                     LabeledContent("Last updated") {
                         if sync.running {
@@ -89,6 +89,7 @@ struct SettingsView: View {
                 Text("They are downloaded again when they are needed. Until then, cards show their name and number.")
             }
         }
+        .task { home.picture.look(.settings) }
         // Whether everything is on the server, before somebody signs out.
         .task { if home.again == nil { await sync.sync() } }
         .task { await settings.load() }
@@ -97,6 +98,17 @@ struct SettingsView: View {
         .onChange(of: home.again?.finished) { if home.again?.finished == true { dismiss() } }
         // Not in the middle of signing in, which can take the user to another app for a code.
         .onChange(of: returns) { if home.again == nil { dismiss() } }
+    }
+
+    private var user: some View {
+        let name = home.account.user.username
+        return HStack(spacing: 12) {
+            UserBadge(size: 52)
+            Text(verbatim: name).font(.title3.weight(.semibold))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("User"))
+        .accessibilityValue(Text(verbatim: name))
     }
 
     /// iOS has the setting, on the app's own page in Settings.

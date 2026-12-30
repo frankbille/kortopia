@@ -1,4 +1,5 @@
 import CardScanner
+import CoreGraphics
 import Foundation
 import KortopiaKit
 
@@ -68,9 +69,26 @@ enum DebugScreens {
         }
         if screen == "fetching-no-answer" { known.trouble = { SyncModel.Trouble.noAnswer.text } }
         let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync, known: known,
-                        scans: screen == "settings" ? sampleScans() : nil)
+                        scans: screen == "settings" ? sampleScans() : nil, picture: UserPicture(image: DebugLaunch.avatar ? sampleAvatar() : nil))
         prepare(portfolio: portfolio, scanner: home.scanner)
         return home
+    }
+
+    /// A hill under a sun, drawn here: a picture that nobody owns, and that can be told apart when small.
+    private static func sampleAvatar() -> CGImage? {
+        let side = 240
+        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // From the bottom up.
+        context.setFillColor(red: 0.55, green: 0.8, blue: 0.98, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        context.setFillColor(red: 1, green: 0.8, blue: 0.2, alpha: 1)
+        context.fillEllipse(in: CGRect(x: 132, y: 132, width: 68, height: 68))
+        context.setFillColor(red: 0.2, green: 0.55, blue: 0.3, alpha: 1)
+        context.fillEllipse(in: CGRect(x: -70, y: -130, width: 300, height: 260))
+        context.setFillColor(red: 0.12, green: 0.42, blue: 0.24, alpha: 1)
+        context.fillEllipse(in: CGRect(x: 90, y: -150, width: 260, height: 240))
+        return context.makeImage()
     }
 
     /// As many scans as are kept, in a folder of their own that is made for the screen that shows them: never the real ones.
@@ -197,7 +215,7 @@ enum DebugScreens {
         for card in wanted.reversed() {
             if let index = ours.firstIndex(where: { $0.id == card }) { ours.insert(ours.remove(at: index), at: 0) }
         }
-        let theirs = SampleData.otherCards.map(card)
+        let theirs = SampleData.otherCards(invented: DebugLaunch.invented).map(card)
         let count = DebugLaunch.trade
         var scanned: [String: Int] = [:]
         for index in 0..<count {
@@ -270,7 +288,7 @@ enum DebugScreens {
 
     /// The cards of the sample portfolio.
     static func sampleCards() -> [Card] {
-        let entries = (try? SampleData.database(asian: true).entries()) ?? []
+        let entries = (try? SampleData.database(asian: true, invented: DebugLaunch.invented).entries()) ?? []
         return entries.map { entry in
             card(entry.card)
         }

@@ -5,7 +5,6 @@ import SwiftUI
 struct TradeBoard: View {
     let model: ScanModel
     let layout: TradeLayout
-    let username: String
     @ScaledMetric(relativeTo: .body) private var questionHeight = 220.0
 
     var body: some View {
@@ -38,7 +37,7 @@ struct TradeBoard: View {
 
     private func column(_ side: TradeCard.Side, _ half: Trade.Comparison.Half) -> some View {
         VStack(spacing: 0) {
-            SideTotal(side: side, half: half, username: username, font: .title.bold())
+            SideTotal(side: side, half: half, font: .title.bold())
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)

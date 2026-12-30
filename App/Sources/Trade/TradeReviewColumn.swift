@@ -5,20 +5,20 @@ import SwiftUI
 struct TradeReviewHeader: View {
     let side: TradeCard.Side
     let count: Int
-    let username: String
 
     var body: some View {
         let ours = side == .ours
         let cards = String(localized: "\(count) cards")
         let way = ours ? String(localized: "out of your portfolio") : String(localized: "into your portfolio")
         HStack(spacing: 6) {
-            if ours { SideBadge(side: side, username: username).dynamicTypeSize(.large) }
+            if ours { SideBadge(side: side) }
             VStack(alignment: ours ? .leading : .trailing, spacing: 0) {
+                Text(verbatim: side.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(ours ? .leading : .trailing)
                 Text(verbatim: cards).font(.title3.bold()).monospacedDigit()
                 Text(verbatim: way).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(ours ? .leading : .trailing)
             }
             .frame(maxWidth: .infinity, alignment: ours ? .leading : .trailing)
-            if !ours { SideBadge(side: side, username: username).dynamicTypeSize(.large) }
+            if !ours { SideBadge(side: side) }
         }
         .padding(.horizontal, 8)
         .padding(.top, 8)
@@ -30,7 +30,7 @@ struct TradeReviewHeader: View {
         // With the largest text it would leave no room for the cards.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(cards) \(way)"))
+        .accessibilityLabel(Text(verbatim: "\(side.name), \(cards) \(way)"))
         .accessibilityAddTraits(.isHeader)
     }
 }

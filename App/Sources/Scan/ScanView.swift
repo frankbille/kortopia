@@ -3,9 +3,8 @@ import SwiftUI
 
 struct ScanView: View {
     let scanner: Scanner
-    /// Its first letter marks our side in trade mode.
-    let username: String
     @State private var showRecent = DebugLaunch.screen == "recent"
+    @State private var askCancel = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var panelHeight = 220.0
     /// For what is above and below the camera in trade mode on an iPad.
@@ -26,6 +25,7 @@ struct ScanView: View {
         .sheet(isPresented: $showRecent) { RecentView(model: scanner.model) }
         .onChange(of: returns) {
             showRecent = false
+            askCancel = false
             scanner.model.closePreview()
         }
         .sheet(item: previewed) { ScanPreview(model: scanner.model, card: $0) }
@@ -36,13 +36,21 @@ struct ScanView: View {
         .sensoryFeedback(trigger: scanner.model.chosenCount) { _, _ in trade.isOn ? nil : .success }
         .onChange(of: scanner.model.chosenCount) { announceAdded() }
         .sheet(item: opened) { TradeCardView(trade: trade, portfolio: scanner.model.portfolio, id: $0.id) }
-        .sheet(isPresented: reviewing) { TradeReview(trade: trade, portfolio: scanner.model.portfolio, username: username) }
+        .sheet(isPresented: reviewing) { TradeReview(trade: trade, portfolio: scanner.model.portfolio) }
         .onChange(of: returns) {
             trade.opened = nil
             trade.closeReview()
         }
         .onChange(of: trade.list != nil, initial: true) { scanner.reading = trade.list != nil }
         .modifier(TradeFeedback(trade: trade))
+        .alert("Cancel the trade?", isPresented: $askCancel) {
+            Button("Cancel the trade", role: .destructive) { scanner.model.cancelTrade() }
+            Button("Keep trading", role: .cancel) {}
+        } message: {
+            Text("The cards are removed from both sides. Your portfolio isn't changed.")
+        }
+        // Somebody who listens or uses switches needs longer to get to Undo than it stays.
+        .onAppear { trade.undoStays = { UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning } }
     }
 
     private var trade: Trade { scanner.model.trade }
@@ -109,9 +117,9 @@ struct ScanView: View {
                         .padding(.trailing, board == nil ? insets.trailing + 16 : 10)
                         .placed(board?.camera ?? whole)
                     if let board {
-                        TradeBoard(model: scanner.model, layout: board, username: username)
+                        TradeBoard(model: scanner.model, layout: board)
                     } else if let layout {
-                        TradePanel(model: scanner.model, layout: layout, username: username)
+                        TradePanel(model: scanner.model, layout: layout)
                     } else {
                         ResultPanel(model: scanner.model)
                             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -213,14 +221,14 @@ struct ScanView: View {
     private var controls: some View {
         GlassEffectContainer {
             HStack(spacing: 12) {
-                if trade.isOn { doneButton }
+                if trade.isOn { doneButton.kept(!trade.cards.isEmpty, reduceMotion: reduceMotion) }
                 Button { scanner.toggleTorch() } label: {
                     Image(systemName: scanner.torch ? "flashlight.on.fill" : "flashlight.off.fill").frame(width: 30, height: 34)
                 }
                 .accessibilityLabel(Text("Torch"))
                 .accessibilityValue(scanner.torch ? Text("On") : Text("Off"))
                 if trade.isOn {
-                    clearMenu
+                    cancelButton.kept(!trade.cards.isEmpty, reduceMotion: reduceMotion)
                 } else {
                     Button { showRecent = true } label: {
                         Image(systemName: "clock.arrow.circlepath").frame(width: 30, height: 34)
@@ -238,7 +246,6 @@ struct ScanView: View {
     /// Finishes the trade: opens what changes in the portfolio. Only the checkmark where the word doesn't fit.
     private var doneButton: some View {
         let choosing = if case .choose = scanner.model.state { true } else { false }
-        let disabled = trade.cards.isEmpty || choosing
         return ViewThatFits(in: .horizontal) {
             Button { _ = trade.review() } label: {
                 HStack(spacing: 6) {
@@ -254,27 +261,22 @@ struct ScanView: View {
             .accessibilityLabel(Text("Done"))
             .accessibilityRemoveTraits(.isSelected)
             .accessibilityHint(Text("Shows what changes in your portfolio"))
-            .disabled(disabled)
+            .disabled(choosing)
             Button { _ = trade.review() } label: {
                 Image(systemName: "checkmark").accessibilityHidden(true).frame(width: 30, height: 34)
             }
             .accessibilityLabel(Text("Done"))
             .accessibilityRemoveTraits(.isSelected)
             .accessibilityHint(Text("Shows what changes in your portfolio"))
-            .disabled(disabled)
+            .disabled(choosing)
         }
     }
 
-    private var clearMenu: some View {
-        Menu {
-            Section("Remove from list") {
-                Button("All cards (\(trade.cards.count))", systemImage: "trash", role: .destructive) { trade.clear() }
-            }
-        } label: {
+    private var cancelButton: some View {
+        Button { askCancel = true } label: {
             Image(systemName: "trash").frame(width: 30, height: 34)
         }
-        .disabled(trade.cards.isEmpty)
-        .accessibilityLabel(Text("Remove from list"))
+        .accessibilityLabel(Text("Cancel the trade"))
     }
 
     /// The colour of the outline: the latest card's side while it is the last thing that happened.
@@ -300,5 +302,16 @@ struct ScanView: View {
     private func announceAdded() {
         guard case .found(let result) = scanner.model.state else { return }
         AccessibilityNotification.Announcement(CardLabel.list([AttributedString(localized: "Added (\(result.addedCount))"), result.card.spokenName])).post()
+    }
+}
+
+private extension View {
+    /// Out of sight without what it works on, but in its place, so that no other button moves. A clear one would still have its glass.
+    func kept(_ visible: Bool, reduceMotion: Bool) -> some View {
+        ZStack {
+            hidden()
+            if visible { transition(.opacity) }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
     }
 }

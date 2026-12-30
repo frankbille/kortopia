@@ -53,6 +53,7 @@ look() {
 
 look scan -preview
 look trade -preview -screen trade -trade 4
+look trade-avatar -preview -screen trade -avatar YES
 look trade-empty -preview -screen trade -trade 0
 look trade-many -preview -screen trade -trade 15
 look trade-list -preview -screen trade-list
@@ -89,6 +90,7 @@ look address -preview -screen address
 look providers -preview -screen providers
 look no-user -preview -screen no-user
 look settings -preview -screen settings
+look settings-avatar -preview -screen settings -avatar YES
 look currency -preview -screen currency
 look sign-in-again -preview -screen sign-in-again
 look first-sync -preview -screen first-sync
