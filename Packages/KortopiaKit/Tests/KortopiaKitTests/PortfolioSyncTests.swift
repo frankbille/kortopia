@@ -213,6 +213,105 @@ import Testing
         try agree(phone)
     }
 
+    /// The server saves each request by itself, so what was done in one go isn't split over two.
+    @Test func whatWasDoneInOneGoIsSentInOneRequest() async throws {
+        let phone = try Phone(server)
+        let ids = try phone.portfolio.add(card(), version: "normal", count: 40)
+        try await phone.engine.sync(.portfolio)
+        let before = server.change { $0.requests.count }
+        for index in 0..<990 { try phone.portfolio.add(card("sv01-002"), version: "normal", at: Date(timeIntervalSince1970: Double(index))) }
+        try phone.portfolio.change(ids.map { shown($0) }, .version("reverse"), at: Date(timeIntervalSince1970: 5000))
+        try await phone.engine.sync(.portfolio)
+        #expect(sizes(after: before).filter { $0 > 0 } == [990, 40])
+        try agree(phone)
+    }
+
+    @Test func moreInOneGoThanARequestTakesIsStillSent() async throws {
+        let phone = try Phone(server)
+        try await phone.engine.sync(.portfolio)
+        let before = server.change { $0.requests.count }
+        try phone.portfolio.add(card(), version: "normal", count: 10, at: Date(timeIntervalSince1970: 1))
+        try phone.portfolio.add(card("sv01-002"), version: "normal", count: 1500, at: Date(timeIntervalSince1970: 2))
+        try await phone.engine.sync(.portfolio)
+        #expect(sizes(after: before).filter { $0 > 0 } == [10, 1000, 500])
+        try agree(phone)
+    }
+
+    // MARK: Copies as they were shown, on two devices
+
+    /// Two devices that both have these copies.
+    private func two(_ count: Int = 2) async throws -> (phone: Phone, tablet: Phone, ids: [String]) {
+        let phone = try Phone(server), tablet = try Phone(server)
+        let ids = try phone.portfolio.add(card(), version: "normal", count: count)
+        for device in [phone, tablet] { try await device.engine.sync(.portfolio) }
+        return (phone, tablet, ids)
+    }
+
+    private func sync(_ devices: Phone...) async throws {
+        for device in devices + devices { try await device.engine.sync(.portfolio) }
+    }
+
+    @Test func changingAllOfflineReachesTheServer() async throws {
+        let phone = try Phone(server)
+        let ids = try phone.portfolio.add(card(), version: "normal", count: 40)
+        try await phone.engine.sync(.portfolio)
+        server.change { $0.trouble = [.noAnswer] }
+        try phone.portfolio.change(ids.map { shown($0) }, .condition("played"))
+        await #expect(throws: ServerError.noAnswer) { try await phone.engine.sync(.portfolio) }
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira").values.map(\.condition) == Array(repeating: "played", count: 40))
+        try agree(phone)
+    }
+
+    @Test func aVersionHereAndAConditionThereOfOneCopyAreBothKept() async throws {
+        let (phone, tablet, ids) = try await two()
+        try phone.portfolio.change([shown(ids[0])], .version("reverse"))
+        try tablet.portfolio.change([shown(ids[0])], .condition("good"))
+        try await sync(phone, tablet)
+        #expect(server.copies("mira")[ids[0]]?.version == "reverse" && server.copies("mira")[ids[0]]?.condition == "good")
+        try agree(phone, tablet)
+        try agreeOnConditions(phone, tablet)
+    }
+
+    @Test func changesOfTwoCopiesThatWereAlikeAreNeverMixed() async throws {
+        let (phone, tablet, ids) = try await two()
+        try phone.portfolio.change([shown(ids[0])], .version("reverse"))
+        try tablet.portfolio.change([shown(ids[1])], .condition("poor"))
+        try await sync(phone, tablet)
+        let there = server.copies("mira")
+        #expect(there[ids[0]]?.version == "reverse" && there[ids[0]]?.condition == "")
+        #expect(there[ids[1]]?.version == "normal" && there[ids[1]]?.condition == "poor")
+        try agree(phone, tablet)
+        try agreeOnConditions(phone, tablet)
+    }
+
+    @Test func aCopyRemovedHereAndChangedOfflineThereIsGoneOnBoth() async throws {
+        let (phone, tablet, ids) = try await two(1)
+        try phone.portfolio.change([shown(ids[0])], .remove)
+        try tablet.portfolio.change([shown(ids[0])], .version("reverse"))
+        try await sync(phone, tablet)
+        #expect(try phone.copies.isEmpty)
+        try agree(phone, tablet)
+    }
+
+    @Test func changingAllWhileOneIsRemovedElsewhereChangesTheRest() async throws {
+        let (phone, tablet, ids) = try await two(3)
+        try tablet.portfolio.change([shown(ids[1])], .remove)
+        try await tablet.engine.sync(.portfolio)
+        try phone.portfolio.change(ids.map { shown($0) }, .version("reverse"))
+        try await sync(phone, tablet)
+        #expect(server.copies("mira").mapValues(\.version) == [ids[0]: "reverse", ids[2]: "reverse"])
+        try agree(phone, tablet)
+    }
+
+    private func shown(_ id: String) -> ShownCopy { ShownCopy(id: id, cardID: "en/sv01-001", version: "normal", condition: "") }
+
+    private func sizes(after: Int) -> [Int] {
+        server.change { Array($0.requests.dropFirst(after)) }.filter { $0.path == "/portfolio/sync" }.map {
+            ((try! JSONSerialization.jsonObject(with: $0.body!) as! [String: Any])["changes"] as! [Any]).count
+        }
+    }
+
     // MARK: Conditions
 
     private func conditions(_ phone: Phone) throws -> [String: String] {

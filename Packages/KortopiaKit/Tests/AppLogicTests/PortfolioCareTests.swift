@@ -31,28 +31,6 @@ struct PortfolioCareTests {
 
     private nonisolated static func wait(_ semaphore: DispatchSemaphore) { semaphore.wait() }
 
-    /// A version was changed once. Much later another card of the old version is open on the screen, and goes.
-    @Test func anOpenCardDoesNotTurnIntoAnotherOneWhenItGoes() throws {
-        let database = try PortfolioDatabase.inMemory(), owned = portfolio(database)
-        owned.add(card(), version: "normal")
-        _ = owned.changeVersion(of: owned.entries[0], to: "reverse")
-        owned.add(card(), version: "normal")
-        let open = owned.entries.first { $0.version == "normal" }!
-        #expect(owned.current(open.id) == open)
-        owned.remove(open) // or by another device, and then a sync
-        #expect(owned.current(open.id) == nil)
-    }
-
-    /// Two taps on minus before the screen has been drawn again.
-    @Test func twoQuickTapsOnMinusTakeTwo() throws {
-        let owned = portfolio()
-        for _ in 0..<3 { owned.add(card(), version: "normal") }
-        let shown = owned.entries[0]
-        owned.setQuantity(shown.quantity - 1, of: shown)
-        owned.setQuantity(shown.quantity - 1, of: shown)
-        #expect(owned.entries[0].quantity == 1)
-    }
-
     /// The larger view of a found card is open while a sync brings an answer about the card, a price, and another name for it.
     @Test func whatTheServerSendsDoesNotTouchTheOpenLargerView() async throws {
         let database = try PortfolioDatabase.inMemory(), catalog = Catalog.inMemory(), owned = portfolio(database, catalog: catalog)

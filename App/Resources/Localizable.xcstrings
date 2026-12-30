@@ -324,16 +324,6 @@
         }
       }
     },
-    "%lld versions" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld versioner"
-          }
-        }
-      }
-    },
     "%lld without a price" : {
       "localizations" : {
         "da" : {
@@ -530,16 +520,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annuller"
-          }
-        }
-      }
-    },
-    "Card %lld" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kort %lld"
           }
         }
       }
@@ -790,16 +770,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sletter"
-          }
-        }
-      }
-    },
-    "Different" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forskellig"
           }
         }
       }
@@ -1490,16 +1460,6 @@
         }
       }
     },
-    "Quantity" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antal"
-          }
-        }
-      }
-    },
     "Released %@" : {
       "localizations" : {
         "da" : {
@@ -2140,16 +2100,6 @@
         }
       }
     },
-    "Which card do you want to remove?" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hvilket kort vil du fjerne?"
-          }
-        }
-      }
-    },
     "Which one is it?" : {
       "localizations" : {
         "da" : {
@@ -2466,6 +2416,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De to sider er lige meget værd"
+          }
+        }
+      }
+    },
+    "Condition not set" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand ikke angivet"
+          }
+        }
+      }
+    },
+    "Add another version" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj en anden version"
+          }
+        }
+      }
+    },
+    "Only one of them" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun et af dem"
+          }
+        }
+      }
+    },
+    "Version of all %lld cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version for alle %lld kort"
+          }
+        }
+      }
+    },
+    "Condition of all %lld cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand for alle %lld kort"
+          }
+        }
+      }
+    },
+    "Remove all %lld" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern alle %lld"
           }
         }
       }

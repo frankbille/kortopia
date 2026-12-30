@@ -6,8 +6,9 @@ public enum SampleData {
     /// - Parameters:
     ///   - history: of so many days, the last one today, it also has what the portfolio was worth.
     ///   - asian: with cards in Japanese and Chinese too, as the oldest.
-    public static func database(history: Int = 0, asian: Bool = false) throws -> PortfolioDatabase {
-        let samples = samples + (asian ? Self.asian : [])
+    ///   - invented: only cards that don't exist, for pictures that anybody may see.
+    public static func database(history: Int = 0, asian: Bool = false, invented: Bool = false) throws -> PortfolioDatabase {
+        let samples = invented ? Self.invented : samples + (asian ? Self.asian : [])
         let database = try PortfolioDatabase.inMemory()
         let now = Date()
         for (index, sample) in samples.enumerated() {
@@ -83,7 +84,7 @@ public enum SampleData {
         if rates { try catalog.store(Self.rates) }
         for set in sets { try catalog.store(set) }
         let today = Day(Date()).text
-        for sample in samples + asian + others { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
+        for sample in samples + asian + others + invented { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
         for (ref, prices) in missing { try catalog.store(CardPrices(cardID: "en/\(ref)", prices: prices)) }
         try catalog.markComplete()
         return catalog
@@ -131,7 +132,7 @@ public enum SampleData {
     /// The sets of the sample cards. All other cards in them have made-up names.
     public static var sets: [CatalogSet] {
         var known: [String: [SavedCard]] = [:]
-        for card in (samples + asian + others).map(\.card) { known["\(card.id.prefix { $0 != "/" })/\(card.setID)", default: []].append(card) }
+        for card in (samples + asian + others + invented).map(\.card) { known["\(card.id.prefix { $0 != "/" })/\(card.setID)", default: []].append(card) }
         return released.sorted { $0.key < $1.key }.compactMap { id, set in
             guard let one = known[id]?.first else { return nil }
             let cards = Dictionary(known[id]!.map { (Int($0.id.split(separator: "-").last!) ?? 0, $0) }, uniquingKeysWith: { a, _ in a })
@@ -171,6 +172,7 @@ public enum SampleData {
         "en/swsh6": ("2021-06-18", 233),
         "en/swsh7": ("2021-08-27", 237),
         "ja/SV2a": ("2023-06-16", 210), "zh-tw/SV2a": ("2023-06-30", 210),
+        "en/moss1": ("2025-03-14", 98), "ja/moss1": ("2025-01-24", 98),
     ]
 
     /// Cards of somebody else, to compare with in trade mode. They have prices, and aren't in the portfolio.
@@ -204,6 +206,30 @@ public enum SampleData {
             sample("SV2a-025", "ピカチュウ", "025/165", "ポケモンカード151", "normal", 2, [price("normal", 0.9, 0.2), price("reverse-masterball", 61.4, 38)], language: "ja"),
             // In Chinese nothing has a price.
             sample("SV2a-006", "噴火龍ex", "006/165", "寶可夢卡牌151", "holo", 1, [], language: "zh-tw", versions: ["holo"]),
+        ]
+    }
+
+    /// Cards that don't exist: one copy, five in three versions and several conditions, 40, a version that is neither in the card list nor has a
+    /// price, a calculated price, and the same id in another language.
+    static var invented: [Sample] {
+        func moss(_ number: String, _ name: String, _ version: String, _ quantity: Int, _ prices: [VersionPrice], versions: [String]? = nil,
+                  conditions: [String] = []) -> Sample {
+            sample("moss1-\(number)", name, "\(number)/098", "Moss Hollow", version, quantity, prices, versions: versions, conditions: conditions)
+        }
+        let fernox = [price("normal", 4.2, 1.5), price("reverse", 11.35, 4), price("reverse-cosmos", 26.8, 12)]
+        let tidepup = [price("normal", 0.35, 0.05), price("reverse", 1.1, 0.2)]
+        let lantern = [price("holo", 18.9, 9)]
+        return [
+            moss("012", "Pebblit", "normal", 1, [price("normal", 2.4, 0.8), price("reverse", 6.15, 2.5)]),
+            moss("034", "Fernox", "normal", 3, fernox, conditions: ["near-mint", "near-mint", "played"]),
+            moss("034", "Fernox", "reverse", 1, fernox, conditions: ["excellent"]),
+            moss("034", "Fernox", "reverse-cosmos", 1, fernox),
+            moss("051", "Tidepup", "normal", 36, tidepup, conditions: Array(repeating: "near-mint", count: 6)),
+            moss("051", "Tidepup", "reverse", 4, tidepup, conditions: Array(repeating: "near-mint", count: 4)),
+            moss("077", "Lanternip", "holo", 1, lantern),
+            moss("077", "Lanternip", "holo-moonlight-stamp", 1, lantern, versions: ["holo"]),
+            moss("090", "Cindermaw", "holo", 1, [price("holo", 48.5, 22)], conditions: ["excellent"]),
+            sample("moss1-012", "コイシ", "012/098", "コケの谷", "normal", 2, [price("normal", 1.3, 0.4)], language: "ja"),
         ]
     }
 

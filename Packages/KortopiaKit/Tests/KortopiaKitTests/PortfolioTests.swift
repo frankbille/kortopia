@@ -219,3 +219,83 @@ import Testing
         try PortfolioDatabase(url: url, owner: "mira").close()
     }
 }
+
+/// Changes to copies as they were shown.
+struct ShownCopies {
+    private func shown(_ id: String, version: String = "normal", condition: String = "") -> ShownCopy {
+        ShownCopy(id: id, cardID: "en/sv01-001", version: version, condition: condition)
+    }
+
+    /// Three copies, sent: the queue is empty.
+    private func three(_ database: PortfolioDatabase) throws -> [String] {
+        let ids = try database.add(card(), version: "normal", count: 3)
+        try database.pretendSent()
+        return ids
+    }
+
+    private func copies(_ database: PortfolioDatabase) throws -> [String: String] {
+        Dictionary(uniqueKeysWithValues: try database.entries().flatMap { entry in entry.copies.map { ($0.id, "\(entry.version) \($0.condition)") } })
+    }
+
+    private func queue(_ database: PortfolioDatabase) throws -> [String] {
+        try database.db.read { try String.fetchAll($0, sql: "SELECT type || ' ' || copy FROM change ORDER BY place") }
+    }
+
+    @Test func aCopyIsAddedWithItsCondition() throws {
+        let database = try PortfolioDatabase.inMemory()
+        try database.add(card(), version: "normal", condition: "good")
+        try database.add(card(), version: "normal")
+        #expect(try database.entries()[0].copies.map(\.condition) == ["", "good"])
+        let queued = try database.db.read { try Optional<String>.fetchAll($0, sql: "SELECT condition FROM change ORDER BY place") }
+        #expect(queued == ["good", nil])
+    }
+
+    @Test func allAreChangedAndQueued() throws {
+        let database = try PortfolioDatabase.inMemory(), ids = try three(database)
+        try database.change(ids.map { shown($0) }, .condition("mint"))
+        #expect(try Set(copies(database).values) == ["normal mint"])
+        #expect(try queue(database) == ids.map { "change \($0)" })
+        try database.change(ids.map { shown($0, condition: "mint") }, .remove)
+        #expect(try copies(database).isEmpty)
+    }
+
+    @Test func whatChangesNothingQueuesNothing() throws {
+        let database = try PortfolioDatabase.inMemory(), ids = try three(database)
+        try database.change(ids.map { shown($0) }, .version("normal"))
+        try database.change([shown(ids[0])], .condition(""))
+        #expect(try queue(database).isEmpty)
+    }
+
+    @Test(arguments: [ShownCopy(id: "gone", cardID: "en/sv01-001", version: "normal", condition: ""),
+                      ShownCopy(id: "", cardID: "en/sv01-002", version: "normal", condition: ""),
+                      ShownCopy(id: "", cardID: "en/sv01-001", version: "reverse", condition: ""),
+                      ShownCopy(id: "", cardID: "en/sv01-001", version: "normal", condition: "good"),
+                      ShownCopy(id: "twice", cardID: "en/sv01-001", version: "normal", condition: "")])
+    func oneThatIsNotAsShownStopsAll(other: ShownCopy) throws {
+        let database = try PortfolioDatabase.inMemory(), ids = try three(database), before = try copies(database)
+        // "" stands for the third copy, "twice" for the first once more.
+        let last = other.id == "gone" ? other
+            : ShownCopy(id: other.id == "" ? ids[2] : ids[0], cardID: other.cardID, version: other.version, condition: other.condition)
+        #expect(throws: PortfolioError.changed) { try database.change([shown(ids[0]), shown(ids[1]), last], .remove) }
+        #expect(try copies(database) == before && queue(database).isEmpty)
+    }
+
+    @Test func aWriteThatFailsChangesNoCopyAndQueuesNothing() throws {
+        let database = try PortfolioDatabase.inMemory(), ids = try three(database), before = try copies(database)
+        try database.db.write {
+            try $0.execute(sql: "CREATE TRIGGER no BEFORE INSERT ON change WHEN (SELECT COUNT(*) FROM change) = 2 BEGIN SELECT RAISE(ABORT, 'no'); END")
+        }
+        #expect(throws: (any Error).self) { try database.change(ids.map { shown($0) }, .version("reverse")) }
+        #expect(try copies(database) == before && queue(database).isEmpty)
+    }
+
+    @Test func allCopiesAndTheirChangesAreThereWhenItIsOpenedAgain() throws {
+        let url = temporaryDirectory().appending(path: "p.sqlite")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let database = try PortfolioDatabase(url: url, owner: "me"), ids = try three(database)
+        try database.change(ids.map { shown($0) }, .version("reverse"))
+        database.close()
+        let again = try PortfolioDatabase(url: url, owner: "me")
+        #expect(try Set(copies(again).values) == ["reverse "] && queue(again) == ids.map { "change \($0)" })
+    }
+}

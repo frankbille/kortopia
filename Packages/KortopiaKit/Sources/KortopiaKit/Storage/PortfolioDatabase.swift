@@ -8,6 +8,23 @@ public enum PortfolioError: Error, Equatable {
     case damaged
     /// It belongs to somebody else than the one who is signed in. It has not been touched.
     case anotherUser
+    /// A copy is gone, or isn't as it was shown. Nothing was changed.
+    case changed
+}
+
+/// A copy as the user saw it when they said what to do with it.
+public struct ShownCopy: Hashable, Sendable {
+    public let id, cardID, version, condition: String
+
+    public init(id: String, cardID: String, version: String, condition: String) {
+        (self.id, self.cardID, self.version, self.condition) = (id, cardID, version, condition)
+    }
+}
+
+/// What can be done to copies.
+public enum CopyChange: Hashable, Sendable {
+    /// "" removes the condition.
+    case version(String), condition(String), remove
 }
 
 /// One user's portfolio: a row for each physical copy, and a queue of what was done here and hasn't reached the server. Also what it was worth
@@ -245,13 +262,15 @@ public final class PortfolioDatabase: Sendable {
 
     /// The new copies, in the order they were added.
     @discardableResult
-    public func add(_ card: SavedCard, version: String, count: Int = 1, at time: Date = Date()) throws -> [String] {
+    public func add(_ card: SavedCard, version: String, condition: String = "", count: Int = 1, at time: Date = Date()) throws -> [String] {
         let ids = (0..<count).map { _ in Self.newID() }
         try db.write { db in
             let round = try FeedPosition.read(db, Self.feed).round
             for id in ids {
-                try Self.save(db, PortfolioAnswer.Copy(id: id, card: card, version: version, condition: "", addedAt: time.milliseconds), onServer: false, round: round)
-                try Self.queue(db, PortfolioChange(id: Self.newID(), type: .add, copy: id, card: card, version: version, at: time.milliseconds))
+                try Self.save(db, PortfolioAnswer.Copy(id: id, card: card, version: version, condition: condition, addedAt: time.milliseconds),
+                              onServer: false, round: round)
+                try Self.queue(db, PortfolioChange(id: Self.newID(), type: .add, copy: id, card: card, version: version,
+                                                   condition: condition.isEmpty ? nil : condition, at: time.milliseconds))
             }
         }
         return ids
@@ -260,34 +279,56 @@ public final class PortfolioDatabase: Sendable {
     /// Those that are already gone are left out.
     public func remove(_ copies: [String], at time: Date = Date()) throws {
         try db.write { db in
-            for id in copies {
-                try db.execute(sql: "DELETE FROM copy WHERE id = ?", arguments: [id])
-                if db.changesCount > 0 { try Self.queue(db, PortfolioChange(id: Self.newID(), type: .remove, copy: id, at: time.milliseconds)) }
-            }
+            for id in copies { try Self.apply(db, .remove, to: id, at: time.milliseconds) }
         }
     }
 
     public func change(_ copies: [String], to version: String, at time: Date = Date()) throws {
         try db.write { db in
-            for id in copies {
-                try db.execute(sql: "UPDATE copy SET version = ? WHERE id = ? AND version <> ?", arguments: [version, id, version])
-                if db.changesCount > 0 {
-                    try Self.queue(db, PortfolioChange(id: Self.newID(), type: .change, copy: id, version: version, at: time.milliseconds))
-                }
-            }
+            for id in copies { try Self.apply(db, .version(version), to: id, at: time.milliseconds) }
         }
     }
 
     /// "" removes the condition.
     public func change(_ copies: [String], condition: String, at time: Date = Date()) throws {
         try db.write { db in
-            for id in copies {
-                try db.execute(sql: "UPDATE copy SET condition = ? WHERE id = ? AND condition <> ?", arguments: [condition, id, condition])
-                if db.changesCount > 0 {
-                    try Self.queue(db, PortfolioChange(id: Self.newID(), type: .change, copy: id, condition: condition, at: time.milliseconds))
-                }
-            }
+            for id in copies { try Self.apply(db, .condition(condition), to: id, at: time.milliseconds) }
         }
+    }
+
+    /// All of it or nothing, also in the queue. Throws `PortfolioError.changed`, and does nothing, if a copy is gone or isn't as it was shown.
+    public func change(_ copies: [ShownCopy], _ change: CopyChange, at time: Date = Date()) throws {
+        try db.write { db in
+            guard Set(copies.map(\.id)).count == copies.count else { throw PortfolioError.changed }
+            // All are looked at before anything is written.
+            for copy in copies where try Self.row(db, of: copy) == nil { throw PortfolioError.changed }
+            for copy in copies { try Self.apply(db, change, to: copy.id, at: time.milliseconds) }
+        }
+    }
+
+    /// Every column of a copy and the rowid. Nil if it is gone or isn't as it was shown.
+    static func row(_ db: Database, of copy: ShownCopy) throws -> Row? {
+        guard let row = try Row.fetchOne(db, sql: "SELECT rowid, * FROM copy WHERE id = ?", arguments: [copy.id]),
+              row["cardID"] as String == copy.cardID, row["version"] as String == copy.version, row["condition"] as String == copy.condition
+        else { return nil }
+        return row
+    }
+
+    /// Nothing is queued when the copy is gone, or already is like that.
+    private static func apply(_ db: Database, _ change: CopyChange, to id: String, at: Int64) throws {
+        let queued: PortfolioChange
+        switch change {
+        case .version(let version):
+            try db.execute(sql: "UPDATE copy SET version = ? WHERE id = ? AND version <> ?", arguments: [version, id, version])
+            queued = PortfolioChange(id: newID(), type: .change, copy: id, version: version, at: at)
+        case .condition(let condition):
+            try db.execute(sql: "UPDATE copy SET condition = ? WHERE id = ? AND condition <> ?", arguments: [condition, id, condition])
+            queued = PortfolioChange(id: newID(), type: .change, copy: id, condition: condition, at: at)
+        case .remove:
+            try db.execute(sql: "DELETE FROM copy WHERE id = ?", arguments: [id])
+            queued = PortfolioChange(id: newID(), type: .remove, copy: id, at: at)
+        }
+        if db.changesCount > 0 { try queue(db, queued) }
     }
 
     /// For previews: as if the server had it all.
@@ -335,7 +376,13 @@ public final class PortfolioDatabase: Sendable {
                     try db.execute(sql: "UPDATE change SET id = ? WHERE place = ?", arguments: [Self.newID(), place])
                 }
             }
-            var changes = position.fetchingAll ? [] : try Self.changes(db, where: "ORDER BY place LIMIT \(Self.mostChanges)")
+            var changes = position.fetchingAll ? [] : try Self.changes(db, where: "ORDER BY place LIMIT \(Self.mostChanges + 1)")
+            // What was done in one go has one time and goes in one request, as the server saves each request by itself. Unless it fills one.
+            if changes.count > Self.mostChanges {
+                let next = changes[Self.mostChanges].at
+                let start = changes[..<Self.mostChanges].lastIndex { $0.at != next }.map { $0 + 1 } ?? 0
+                changes.removeSubrange((start > 0 ? start : Self.mostChanges)...)
+            }
             // A "restore" is never in the same request as the removal it undoes. The server sends a copy that ends as it began to nobody, and
             // what it has to say about this one may have come while the copy was gone here, and been passed over.
             var removals: Set<String> = []

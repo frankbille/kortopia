@@ -34,7 +34,7 @@ final class Portfolio {
         var euro: Double { Double(cents) / 100 }
     }
 
-    /// The copies of an entry that are in one condition.
+    /// The copies of a line, which are in one condition.
     struct WorthPart: Equatable {
         let code: String
         let count: Int
@@ -54,6 +54,10 @@ final class Portfolio {
     }
 
     private(set) var entries: [PortfolioEntry] = []
+    /// `entries` by card, so that a card's page doesn't look through thousands each time it is drawn.
+    @ObservationIgnored private var byCard: [String: [PortfolioEntry]] = [:]
+    /// Cards of which we have more than one version.
+    private(set) var several: Set<String> = []
     /// What a copy in each condition is worth of the usual price.
     private(set) var shares = ConditionShares()
     /// The copies added by scanning since the app was opened that are still in the portfolio, oldest first. Only in memory.
@@ -71,8 +75,6 @@ final class Portfolio {
     @ObservationIgnored var shown: () -> Void = {}
     @ObservationIgnored let database: PortfolioDatabase?
     @ObservationIgnored let catalog: Catalog
-    /// What entries became when their version was changed.
-    @ObservationIgnored private var moved: [PortfolioEntry.ID: PortfolioEntry.ID] = [:]
     /// Rises with every change made here.
     @ObservationIgnored private var changes = 0
     /// The additions as they were before the last trade, for when it is undone.
@@ -96,6 +98,8 @@ final class Portfolio {
         self.database = database
         self.catalog = catalog
         prices = PriceBook(catalog: catalog)
+        byCard = Dictionary(grouping: entries, by: \.card.id)
+        several = Self.several(byCard)
     }
 
     var available: Bool { database != nil }
@@ -118,57 +122,74 @@ final class Portfolio {
         return save([addition.cardID]) { try $0.remove([addition.copy]) } != nil
     }
 
-    // What an entry had when the user looked at it is what they changed: one more or less, or these copies. So nothing is undone that another
-    // device did meanwhile.
+    // What the user looked at is what they changed: these copies, as they were. So nothing is undone that another device did meanwhile.
 
-    /// 0 removes the entry. Fewer copies take the newest: those from before are the ones that stay.
-    @discardableResult
-    func setQuantity(_ quantity: Int, of entry: PortfolioEntry) -> Bool {
-        let more = max(quantity, 0) - entry.quantity
-        if more == 0 { return true }
-        // One less is the newest there is now: with two quick taps the second one is still about the first one's quantity.
-        let copies = quantity > 0 ? self.entry(entry.id)?.copies ?? [] : entry.copies
-        return save([entry.card.id]) { database in
-            if more > 0 { try database.add(entry.card, version: entry.version, count: more) } else { try database.remove(copies.prefix(-more).map(\.id)) }
-        } != nil
+    /// What came of a change to copies on the screen.
+    enum CopyResult {
+        case done
+        /// A copy isn't as it was shown. Nothing was changed, and what is saved is shown now.
+        case changed
+        /// It was not saved.
+        case failed
     }
 
-    /// The entry that now holds the cards: another one, if there already was one of that version.
-    func changeVersion(of entry: PortfolioEntry, to version: String) -> PortfolioEntry? {
-        guard version != entry.version else { return self.entry(entry.id) }
-        guard save([entry.card.id], { try $0.change(entry.copies.map(\.id), to: version) }) != nil else { return nil }
-        let id = PortfolioEntry.ID(cardID: entry.card.id, version: version)
-        moved[entry.id] = id
-        moved[id] = nil
-        return self.entry(id)
+    enum Which { case one, all }
+
+    /// Every copy of these lines, or none.
+    func change(_ lines: [CopyLine], _ change: CopyChange) -> CopyResult {
+        apply(Set(lines.map(\.cardID))) { try $0.change(lines.flatMap(\.shown), change) }
     }
 
-    @discardableResult
-    func remove(_ entry: PortfolioEntry) -> Bool { setQuantity(0, of: entry) }
-
-    /// "" removes it.
-    @discardableResult
-    func setCondition(_ condition: String, of copies: [PortfolioCopy], in entry: PortfolioEntry) -> Bool {
-        save([entry.card.id]) { try $0.change(copies.map(\.id), condition: condition) } != nil
+    /// One of the line's copies, the newest, or all of them. When that one is gone, no other one is taken instead.
+    func change(_ line: CopyLine, _ which: Which, _ change: CopyChange) -> CopyResult {
+        which == .all ? self.change([line], change) : apply([line.cardID]) { try $0.change([line.shown[0]], change) }
     }
 
-    /// Takes away the newest of the copies in this condition. False, and nothing changed, if there is none or it was not saved.
+    /// One more in the line's version and condition. False if it was not saved.
+    func addOne(like line: CopyLine, _ card: SavedCard) -> Bool {
+        add(card, version: line.version, condition: line.condition)
+    }
+
+    /// False if it was not saved.
+    func add(_ card: SavedCard, version: String) -> Bool { add(card, version: version, condition: "") }
+
+    private func add(_ card: SavedCard, version: String, condition: String) -> Bool {
+        guard save([card.id], { _ = try $0.add(card, version: version, condition: condition) }) != nil else { return false }
+        prices.load([card.id])
+        return true
+    }
+
+    /// Every copy of the entry that is still there, whatever was done to it.
     @discardableResult
-    func removeOne(of entry: PortfolioEntry, condition: String) -> Bool {
-        guard let copy = self.entry(entry.id)?.copies.first(where: { $0.condition == condition }) else { return false }
-        return save([entry.card.id]) { try $0.remove([copy.id]) } != nil
+    func remove(_ entry: PortfolioEntry) -> Bool {
+        save([entry.card.id]) { try $0.remove(entry.copies.map(\.id)) } != nil
+    }
+
+    private func apply(_ cardIDs: Set<String>, _ change: (PortfolioDatabase) throws -> Void) -> CopyResult {
+        do {
+            try commit(cardIDs, change)
+            return .done
+        } catch PortfolioError.changed {
+            // A sync may have saved something that hasn't been read yet.
+            changes += 1
+            read(cardIDs)
+            return .changed
+        } catch {
+            saveFailed = true
+            return .failed
+        }
     }
 
     // MARK: Trades
 
     /// Takes our copies out and puts the cards we get in, and empties the comparison, all of it or nothing.
-    func finishTrade(_ cards: [TradeCard], taking: [TradedCopy]) -> TradeResult {
+    func finishTrade(_ cards: [TradeCard], taking: [ShownCopy]) -> TradeResult {
         let ids = Set(cards.map(\.card.id) + taking.map(\.cardID)), before = additions
         do {
             let trade = try commit(ids) { try $0.finishTrade(cards, taking: taking) }
             additionsBeforeTrade = before
             return .done(trade)
-        } catch TradeError.changed {
+        } catch PortfolioError.changed {
             // A sync may have saved something that hasn't been read yet.
             changes += 1
             read(ids)
@@ -235,10 +256,11 @@ final class Portfolio {
     }
 
     private func show(_ new: [PortfolioEntry]) {
+        byCard = Dictionary(grouping: new, by: \.card.id)
         entries = new
+        let now = Self.several(byCard)
+        if now != several { several = now }
         defer { shown() }
-        // An entry that is there again stands for itself.
-        if !moved.isEmpty { for entry in new { moved[entry.id] = nil } }
         guard !additions.isEmpty else { return }
         // Those that are gone are forgotten, wherever they were removed, and the others have the version they have now.
         let added = Set(additions.map(\.copy))
@@ -247,6 +269,10 @@ final class Portfolio {
         additions = additions.compactMap { addition in
             versions[addition.copy].map { Addition(scan: addition.scan, copy: addition.copy, cardID: addition.cardID, version: $0) }
         }
+    }
+
+    private static func several(_ byCard: [String: [PortfolioEntry]]) -> Set<String> {
+        Set(byCard.lazy.filter { $0.value.count > 1 }.map(\.key))
     }
 
     /// Cards with something that hasn't reached the server. Nil: it can't be told.
@@ -259,21 +285,16 @@ final class Portfolio {
 
     func entry(_ id: PortfolioEntry.ID) -> PortfolioEntry? { entries.first { $0.id == id } }
 
-    /// The entry that holds the cards of this one now, for a screen that stays open while its version is changed elsewhere.
-    func current(_ id: PortfolioEntry.ID) -> PortfolioEntry? {
-        var id = id
-        while true {
-            if let entry = entry(id) { return entry }
-            guard let next = moved[id] else { return nil }
-            id = next
-        }
+    /// The card's entries, one for each version, in the order of `entries`.
+    func entries(of cardID: String) -> [PortfolioEntry] {
+        // What draws them is drawn again when they change.
+        _ = entries
+        return byCard[cardID] ?? []
     }
 
     /// How many of each version of a card are owned.
     func owned(_ cardID: String) -> [String: Int] {
-        entries.reduce(into: [:]) { owned, entry in
-            if entry.card.id == cardID { owned[entry.version, default: 0] += entry.quantity }
-        }
+        entries(of: cardID).reduce(into: [:]) { $0[$1.version, default: 0] += $1.quantity }
     }
 
     /// How many copies of each version were added from a scan and are still there.
@@ -306,18 +327,6 @@ final class Portfolio {
     private static func cents(of price: VersionPrice, full: Int, condition: String, _ shares: ConditionShares) -> Int {
         // Most have no condition, and nothing is looked up for them.
         condition.isEmpty ? full : shares.cents(of: price, condition: condition) ?? full
-    }
-
-    /// What `worth(of:)` is made of, one part for each condition. Empty when it is the price as it is: there is nothing to show then.
-    func parts(of entry: PortfolioEntry) -> [WorthPart] {
-        guard worth(of: entry)?.calculated == true, let price = prices[entry.card.id]?.price(for: entry.version), let full = price.cents
-        else { return [] }
-        let shares = shares
-        return CardCondition.counts(entry.copies).map {
-            let each = shares.cents(of: price, condition: $0.code) ?? full
-            return WorthPart(code: $0.code, count: $0.count, price: full, each: each,
-                             share: each == full ? nil : shares.share(of: price, condition: $0.code))
-        }
     }
 
     /// `worth(of:)` in euro, to sort by.
