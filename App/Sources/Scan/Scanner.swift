@@ -1,10 +1,11 @@
 import CardScanner
 import CoreImage
+import KortopiaKit
 import Observation
 import SwiftUI
 
-/// The camera and the cards, which take the longest to get ready. Both are begun side by side when this is made: before anything else is
-/// opened, so that nothing that is added to the app makes scanning wait.
+/// The camera and the cards, which take the longest to get ready. Both are begun side by side, before anything else is opened, so that nothing
+/// that is added to the app makes scanning wait.
 final class ScannerStart {
     /// No camera and no recogniser: a launch argument says what to show.
     static let still = DebugLaunch.preview || DebugLaunch.screen != nil
@@ -19,7 +20,7 @@ final class ScannerStart {
         self.log = log
         let pipeline = ScanPipeline(log: log)
         self.pipeline = pipeline
-        guard !Self.still, let cardData = Bundle.main.resourceURL?.appending(path: "CardData") else {
+        guard !Self.still else {
             camera = .running
             return
         }
@@ -31,7 +32,12 @@ final class ScannerStart {
         } else {
             camera = .running
         }
-        pipeline.load(cardData: cardData)
+    }
+
+    /// With the cards that are on the phone.
+    func load(_ catalog: Catalog, _ store: FingerprintStore?) {
+        guard !Self.still else { return }
+        pipeline.load { try store.flatMap { try KnownCards.index($0, catalog) } }
     }
 }
 
@@ -72,10 +78,10 @@ final class Scanner {
     var pipeline: ScanPipeline { start.pipeline }
     var device: Camera? { start.device }
 
-    init(portfolio: Portfolio, start: ScannerStart) {
+    init(portfolio: Portfolio, known: KnownCards, start: ScannerStart) {
         self.start = start
         let pipeline = start.pipeline
-        model = ScanModel(portfolio: portfolio, log: start.log, answered: { pipeline.answered($0) }, restart: { pipeline.restart() })
+        model = ScanModel(portfolio: portfolio, known: known, log: start.log, answered: { pipeline.answered($0) }, restart: { pipeline.restart() })
         camera = start.camera
         start.changed = { [weak self] in self?.camera = $0 }
     }

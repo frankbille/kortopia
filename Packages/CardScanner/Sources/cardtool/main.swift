@@ -49,8 +49,6 @@ do {
     case "scan":
         try scan(values.count > 1 ? Int(values[1]) ?? 100 : 100, prefix: values.count > 2 ? values[2] : "", flags: flags,
                  languages: options["--language"].map { $0.split(separator: ",").map(String.init) } ?? [], out: options["--out"])
-    case "numbers": try numberTrial(Int(values[1])!)
-    case "trial": try trial(Int(values[1])!, verbose: flags.contains("-v"))
     case "bench": try bench()
     default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] | scan [n] [prefix] [--no-art] [--each] [--unknown] | bench")
     }

@@ -322,7 +322,7 @@ struct SeveralLanguages {
         #expect(run.events(r) == [.accept(other, how: .number)])
     }
 
-    @Test(arguments: [(CardScript.latin, "en"), (.japanese, "ja"), (.chinese, "zh-tw")])
+    @Test(arguments: [(CardScript.latin, "en"), (.japanese, "ja"), (.traditional, "zh-tw")])
     func withTheSameNumberTheTextDecides(script: CardScript, language: String) {
         var run = Run()
         let events = run.events(shown([(ja, 0.95), (tw, 0.94), (en, 0.93)], read: ["7/165"], script: script))
@@ -344,10 +344,39 @@ struct SeveralLanguages {
         #expect(run.events(shown([(ja, 0.95), (another, 0.6), (tw, 0.90)], script: .japanese), times: 30) == [.accept(ja, how: .artwork)])
     }
 
-    /// Both are written in Chinese characters.
+    /// Too few characters were read to say which of the two it is.
     @Test func theTwoKindsOfChineseAreAskedAbout() {
         var run = Run()
         #expect(run.events(shown([(tw, 0.95), (cn, 0.94)], read: ["7/165"], script: .chinese), times: 30).first == .choose([tw, cn]))
+    }
+
+    /// Most cards in simplified Chinese aren't known, and have the artwork of one that is.
+    @Test(arguments: [(CardScript?.none, true), (.chinese, true), (.traditional, false)])
+    func outsideEnglishTheArtworkNeedsTheText(script: CardScript?, asks: Bool) {
+        var run = Run()
+        let other = card("y", printed: "8/165", language: "zh-tw")
+        #expect(run.events(shown([(tw, 0.95), (other, 0.6)], script: script), times: 30) == [asks ? .choose([tw]) : .accept(tw, how: .artwork)])
+    }
+
+    /// A set is numbered alike in Japanese and Chinese, and this card may be from the one that isn't there.
+    @Test(arguments: [(CardScript?.none, true), (.chinese, false), (.traditional, false)])
+    func soDoesTheNumber(script: CardScript?, asks: Bool) {
+        var run = Run()
+        #expect(run.events(shown([(tw, 0.95)], read: ["7/165"], script: script), times: 30) == [asks ? .choose([tw]) : .accept(tw, how: .number)])
+        run = Run()
+        #expect(run.events(shown([(tw, 0.95)], read: ["7/165"], script: .japanese), times: 30) == [])
+    }
+
+    @Test func aNumberOutsideEnglishNeedsAMuchAlikeCard() {
+        let alike = ["p", "q", "r"].map { card($0, printed: "9/70", language: "ja") }
+        let far = frame(alike.map { ($0, 0.8) } + [(ja, 0.79)], read: ["7/165"], script: .japanese)
+        #expect(far.confirmed == nil)
+        #expect(frame(alike.prefix(2).map { ($0, 0.8) } + [(ja, 0.79)], read: ["7/165"], script: .japanese).confirmed == ja)
+    }
+
+    @Test func simplifiedChineseIsNotTakenForTraditional() {
+        var run = Run()
+        #expect(run.events(shown([(tw, 0.95)], script: .simplified), times: 30) == [])
     }
 
     @Test func aCardInALanguageThatIsNotThereIsNoCard() {
@@ -378,9 +407,13 @@ struct SeveralLanguages {
     }
 
     @Test func textSaysWhatItIsWrittenWith() {
-        #expect(CardScript(of: ["Flip a coin. If heads, draw a card."]) == .latin)
+        #expect(CardScript(of: ["Flip a coin. If heads, draw a card.", "This attack does 20 more damage."]) == .latin)
         #expect(CardScript(of: ["コインを1回投げオモテなら", "HP 120"]) == .japanese)
-        #expect(CardScript(of: ["擲1次硬幣若為正面則抽出", "HP 120"]) == .chinese)
+        // Too little of it, as when Chinese is misread.
+        #expect(CardScript(of: ["000 た下幸自己お日店 180"]) == nil && CardScript(of: ["6×2 MA、KERCHRO ITO 20"]) == nil)
+        #expect(CardScript(of: ["擲1次硬幣若為正面則從牌庫抽出", "HP 120"]) == .traditional)
+        #expect(CardScript(of: ["掷1次硬币若为正面则从牌库抽出", "HP 120"]) == .simplified)
+        #expect(CardScript(of: ["受到正面攻方受到正面攻方"]) == .chinese)
         #expect(CardScript(of: ["HP 120"]) == nil)
         #expect(CardScript(of: []) == nil)
     }

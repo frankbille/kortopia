@@ -12,6 +12,8 @@ nonisolated struct ScanUpdate: Sendable, Equatable {
     var other = false
     /// A number read from a set that isn't there.
     var unknownNumber: String?
+    /// What the card is written with, when none like it is there in such a language.
+    var foreign: CardScript?
     /// Names the saved frame, for `accept` and `choose`.
     var stamp: String?
     /// The scanner doesn't work, and why.
@@ -36,8 +38,8 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
 
     // Only touched on `queue`.
     private var deliver: (@MainActor @Sendable (ScanUpdate) -> Void)?
-    private var recognizer: CardRecognizer?
-    /// Why there is no recogniser.
+    private var recognizer = CardRecognizer()
+    /// Why there are no cards.
     private var failure: String?
     private var tracker = ScanTracker()
     private var lastSeen: CIImage?
@@ -62,18 +64,20 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     }
 
     /// The slow part, begun before there is anybody to deliver to.
-    func load(cardData: URL) {
+    /// - Parameter index: makes the index, or nil when there are no cards yet. They come with `use` then.
+    func load(_ index: @escaping @Sendable () throws -> CardIndex?) {
         queue.async { [self] in
             do {
-                let index = try CardIndex(directory: cardData)
-                let recognizer = CardRecognizer(index: index)
-                recognizer.warmUp()
-                self.recognizer = recognizer
+                if let index = try index() { recognizer = recognizer.with(index) }
             } catch {
                 failure = error.localizedDescription
             }
+            recognizer.warmUp()
         }
     }
+
+    /// Goes on with other cards, between two frames. What has been seen of the card in view still counts.
+    func use(_ index: CardIndex) { queue.async { [self] in recognizer = recognizer.with(index) } }
 
     /// After `load`.
     /// - Parameters:
@@ -87,15 +91,15 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         }
     }
 
-    /// Call on `queue`. Without a guide, the one of `area` is used. Frames that come before the cards are loaded are dropped.
+    /// Call on `queue`. Without a guide, the one of `area` is used. Frames that come before there are any cards are dropped.
     func process(_ frame: CIImage, guide: CGRect? = nil) {
         dispatchPrecondition(condition: .onQueue(queue))
         let (active, area) = settings.withLock { $0 }
-        guard active, !asking, deliver != nil, let recognizer, let index = recognizer.index,
+        guard active, !asking, deliver != nil, let index = recognizer.index,
               let guide = guide ?? area?.guide(in: frame.extent.size) else { return }
         let result: FrameResult
         do {
-            result = try recognizer.recognize(frame: frame, guide: guide)
+            result = try recognizer.recognize(frame: frame, guide: guide, script: tracker.script)
             errors = 0
         } catch {
             errors += 1
@@ -112,7 +116,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         let before = tracker
         let event = tracker.feed(result, numberOnly: numberOnly, now: CardRecognizer.now())
         let unknown = tracker.unknownNumber(setSizes: setSizes)
-        var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown)
+        var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign)
         update.other = tracker.present && (tracker.undecided || tracker.showsOther || tracker.numbersSeen.values.contains { $0 >= 2 })
         if tracker.present { lastSeen = frame }
 

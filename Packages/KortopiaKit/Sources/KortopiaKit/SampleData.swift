@@ -3,8 +3,11 @@ import Foundation
 /// A portfolio and prices in memory, for previews and the app's `-preview` mode. Needs no server.
 /// Cards and prices are real ones from December 2026.
 public enum SampleData {
-    /// - Parameter history: of so many days, the last one today, it also has what the portfolio was worth.
-    public static func database(history: Int = 0) throws -> PortfolioDatabase {
+    /// - Parameters:
+    ///   - history: of so many days, the last one today, it also has what the portfolio was worth.
+    ///   - asian: with cards in Japanese and Chinese too, as the oldest.
+    public static func database(history: Int = 0, asian: Bool = false) throws -> PortfolioDatabase {
+        let samples = samples + (asian ? Self.asian : [])
         let database = try PortfolioDatabase.inMemory()
         let now = Date()
         for (index, sample) in samples.enumerated() {
@@ -14,12 +17,12 @@ public enum SampleData {
         }
         try database.db.write { _ = try PortfolioDatabase.save($0, shares) }
         try database.pretendSent()
-        if history > 0 { try database.store(days(history)) }
+        if history > 0 { try database.store(days(history, worth: worth(samples))) }
         return database
     }
 
     /// What the sample's copies are worth today, in cents.
-    static var worth: Int {
+    static func worth(_ samples: [Sample] = samples) -> Int {
         samples.reduce(0) { sum, sample in
             guard let price = sample.prices.first(where: { $0.version == sample.version }) else { return sum }
             return (0..<sample.quantity).reduce(sum) { sum, copy in
@@ -29,7 +32,7 @@ public enum SampleData {
     }
 
     /// Made up, but the same each time: backwards from what the portfolio is worth today, so that the last day agrees with it to the cent.
-    static func days(_ count: Int) -> [PortfolioDay] {
+    static func days(_ count: Int, worth: Int = worth()) -> [PortfolioDay] {
         var dice = Dice(state: 1)
         var day = Day(Date()), value = worth
         var days: [PortfolioDay] = []
@@ -80,7 +83,7 @@ public enum SampleData {
         if rates { try catalog.store(Self.rates) }
         for set in sets { try catalog.store(set) }
         let today = Day(Date()).text
-        for sample in samples + others { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
+        for sample in samples + asian + others { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
         for (ref, prices) in missing { try catalog.store(CardPrices(cardID: "en/\(ref)", prices: prices)) }
         try catalog.markComplete()
         return catalog
@@ -113,10 +116,10 @@ public enum SampleData {
     }
 
     private static func sample(_ ref: String, _ name: String, _ number: String, _ setName: String,
-                               _ version: String, _ quantity: Int, _ prices: [VersionPrice],
+                               _ version: String, _ quantity: Int, _ prices: [VersionPrice], language: String = "en",
                                versions: [String]? = nil, conditions: [String] = []) -> Sample {
         let setID = String(ref.prefix { $0 != "-" })
-        return Sample(card: SavedCard(id: "en/\(ref)", name: name, number: number, setID: setID, setName: setName,
+        return Sample(card: SavedCard(id: "\(language)/\(ref)", name: name, number: number, setID: setID, setName: setName,
                                       versions: versions ?? prices.map(\.version)),
                       version: version, quantity: quantity, prices: prices, conditions: conditions)
     }
@@ -124,6 +127,51 @@ public enum SampleData {
     private static func price(_ version: String, _ eur: Double, _ low: Double) -> VersionPrice {
         VersionPrice(version: version, eur: eur, eurLow: low)
     }
+
+    /// The sets of the sample cards. All other cards in them have made-up names.
+    public static var sets: [CatalogSet] {
+        var known: [String: [SavedCard]] = [:]
+        for card in (samples + asian + others).map(\.card) { known["\(card.id.prefix { $0 != "/" })/\(card.setID)", default: []].append(card) }
+        return released.sorted { $0.key < $1.key }.compactMap { id, set in
+            guard let one = known[id]?.first else { return nil }
+            let cards = Dictionary(known[id]!.map { (Int($0.id.split(separator: "-").last!) ?? 0, $0) }, uniquingKeysWith: { a, _ in a })
+            let sizes = one.number.split(separator: "/"), official = sizes.count > 1 ? Int(sizes[1]) ?? 0 : 0
+            var dice = Dice(state: UInt64(set.cards))
+            return CatalogSet(id: id, name: one.setName, releaseDate: set.day, official: official, cards: (1...set.cards).map { number in
+                let name = (0..<Int.random(in: 2...4, using: &dice)).map { _ in syllables.randomElement(using: &dice)! }.joined().capitalized
+                let digits = one.id.split(separator: "-").last!.count, text = String(format: "%0\(digits)d", number)
+                return cards[number] ?? SavedCard(id: "\(id)-\(text)", name: name, number: official > 0 ? "\(text)/\(sizes[1])" : text, setID: one.setID,
+                                                  setName: one.setName, versions: number > official ? ["holo"] : ["normal", "reverse"])
+            })
+        }
+    }
+
+    private static let syllables = "ba be bi bo da de du fa fe go ka ki ko la le li lo ma me mi mo na ne no pa pe pi ra re ri ro sa se so ta te ti to va ve".split(separator: " ")
+
+    /// When they came out, and how many cards they have.
+    private static let released: [String: (day: String, cards: Int)] = [
+        "en/base1": ("1999-01-09", 102),
+        "en/me01": ("2025-09-26", 188),
+        "en/me02": ("2025-11-14", 130),
+        "en/me03": ("2026-03-27", 124),
+        "en/sm10": ("2019-05-03", 235),
+        "en/sm11": ("2019-08-02", 258),
+        "en/sm12": ("2019-11-01", 271),
+        "en/sm9": ("2019-01-31", 196),
+        "en/sv03.5": ("2023-09-22", 207),
+        "en/sv06": ("2024-05-24", 226),
+        "en/sv07": ("2024-09-13", 175),
+        "en/sv08": ("2024-11-08", 252),
+        "en/sv08.5": ("2025-01-17", 180),
+        "en/sv10": ("2025-05-30", 244),
+        "en/sv10.5w": ("2025-07-17", 173),
+        "en/svp": ("2023-03-31", 226),
+        "en/swsh10": ("2022-05-27", 216),
+        "en/swsh12.5gg": ("2023-01-20", 70),
+        "en/swsh6": ("2021-06-18", 233),
+        "en/swsh7": ("2021-08-27", 237),
+        "ja/SV2a": ("2023-06-16", 210), "zh-tw/SV2a": ("2023-06-30", 210),
+    ]
 
     /// Cards of somebody else, to compare with in trade mode. They have prices, and aren't in the portfolio.
     public static var otherCards: [SavedCard] { others.map(\.card) }
@@ -146,6 +194,16 @@ public enum SampleData {
             sample("swsh6-33", "Castform Rainy Form", "33/198", "Chilling Reign", "normal", 1,
                    [price("normal", 0.05, 0.02), price("reverse", 0.19, 0.04)]),
             sample("sv10-231", "Team Rocket's Mewtwo ex", "231/182", "Destined Rivals", "holo", 1, [price("holo", 435.23, 300)]),
+        ]
+    }
+
+    /// Cards in other languages than English.
+    static var asian: [Sample] {
+        [
+            // The same Pokémon with the same number as one in English.
+            sample("SV2a-025", "ピカチュウ", "025/165", "ポケモンカード151", "normal", 2, [price("normal", 0.9, 0.2), price("reverse-masterball", 61.4, 38)], language: "ja"),
+            // In Chinese nothing has a price.
+            sample("SV2a-006", "噴火龍ex", "006/165", "寶可夢卡牌151", "holo", 1, [], language: "zh-tw", versions: ["holo"]),
         ]
     }
 

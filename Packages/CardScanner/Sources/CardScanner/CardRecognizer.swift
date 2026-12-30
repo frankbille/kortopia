@@ -20,7 +20,7 @@ public struct FrameResult: Sendable {
     public var severalLanguages = false
     /// Cards in other languages that look the same. They are ruled out, or are among the candidates.
     public var otherLanguages: [Card] = []
-    /// The card is written with something that no card in the data is.
+    /// It is written with something that no card like it is: `script` says what.
     public var foreign = false
     public var usedEdges = false
     public var edgesMs = 0.0, artMs = 0.0, numberMs = 0.0, scriptMs = 0.0
@@ -37,16 +37,27 @@ public struct FrameResult: Sendable {
 
 /// Recognises the card in a frame. Calls block for tens of milliseconds: use from one background queue.
 public final class CardRecognizer: Sendable {
+    /// The name of how `fingerprints` makes them, which the server knows them by. Another way needs another name.
+    public static let method = "vision2-crop1"
     public let index: CardIndex?
-    private let context = CIContext(options: [.cacheIntermediates: false])
+    private let context: CIContext
 
-    public init(index: CardIndex) { self.index = index }
-    /// Without an index: fingerprints only.
-    package init() { index = nil }
+    /// Without an index it recognises nothing yet, but can be warmed up.
+    public convenience init(index: CardIndex? = nil) { self.init(index, CIContext(options: [.cacheIntermediates: false])) }
+
+    private init(_ index: CardIndex?, _ context: CIContext) { (self.index, self.context) = (index, context) }
+
+    /// The same with other cards, ready at once.
+    public func with(_ index: CardIndex) -> CardRecognizer { CardRecognizer(index, context) }
 
     /// The first use of each Vision model is slow: call this while the camera starts.
     public func warmUp() {
-        _ = try? recognize(frame: CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 1080, height: 1920)))
+        let frame = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 1080, height: 1920)), guide = CardGeometry.guide(in: frame.extent.size)
+        let card = render(frame.cropped(to: guide))
+        _ = try? findCard(in: frame, near: guide)
+        _ = try? fingerprints(card)
+        _ = try? readNumbers(card, in: CardGeometry.numberLeft)
+        _ = try? readScript(card)
     }
 
     // MARK: Frame -> card
@@ -148,10 +159,6 @@ public final class CardRecognizer: Sendable {
         return CardNumberParser.numbers(in: (r.results ?? []).map {
             CardNumberParser.Line(strings: $0.topCandidates(3).map(\.string), box: $0.boundingBox)
         })
-    }
-
-    package func numbers(_ card: CGImage) throws -> ([String], [String]) {
-        (try readNumbers(card, in: CardGeometry.numberLeft), try readNumbers(card, in: CardGeometry.numberRight))
     }
 
     private func readScript(_ card: CGImage) throws -> CardScript? {

@@ -236,9 +236,9 @@ struct SyncModelTests {
         await rig.sync(.everything, ServerError.unreadable)
         #expect(rig.model.trouble == .failed)
         await rig.sync(.everything, CocoaError(.fileWriteOutOfSpace))
-        #expect(rig.model.trouble == .failed)
+        #expect(rig.model.trouble == .noRoom)
         await rig.sync(.everything, CancellationError())
-        #expect(rig.model.trouble == .failed && rig.model.updated == nil) // says nothing either way
+        #expect(rig.model.trouble == .noRoom && rig.model.updated == nil) // says nothing either way
         await rig.sync(.everything, ServerError.signedOut)
         #expect(rig.model.signedOut && rig.model.trouble == nil && !rig.model.running)
         await rig.sync()

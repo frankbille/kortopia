@@ -70,7 +70,7 @@ final class Portfolio {
     /// Called when `entries` have changed, here or by a sync.
     @ObservationIgnored var shown: () -> Void = {}
     @ObservationIgnored let database: PortfolioDatabase?
-    @ObservationIgnored private let catalog: Catalog
+    @ObservationIgnored let catalog: Catalog
     /// What entries became when their version was changed.
     @ObservationIgnored private var moved: [PortfolioEntry.ID: PortfolioEntry.ID] = [:]
     /// Rises with every change made here.
@@ -350,7 +350,7 @@ final class Portfolio {
         // "001/198" or "#044"
         let parts = saved.number.split(separator: "/", maxSplits: 1), plain = saved.number.hasPrefix("#")
         return Card(id: card.id, name: saved.name, number: plain ? String(saved.number.dropFirst()) : String(parts.first ?? ""), setID: card.setID,
-                    setName: saved.setName, official: plain || parts.count < 2 ? 0 : Int(parts[1]) ?? 0, refs: card.refs, printed: card.printed,
+                    setName: saved.setName, official: plain || parts.count < 2 ? 0 : Int(parts[1]) ?? 0, pictured: card.pictured, printed: card.printed,
                     versions: saved.versions.isEmpty ? card.versions : saved.versions, reprinted: card.reprinted, stamped: card.stamped,
                     illustrator: card.illustrator, numberOnRight: card.numberOnRight)
     }

@@ -54,12 +54,32 @@
         }
       }
     },
+    "%@: that card isn't in Kortopia yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: det kort er ikke i Kortopia endnu"
+          }
+        }
+      }
+    },
     "%@: that set isn't in Kortopia yet" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: det sæt er ikke i Kortopia endnu"
+          }
+        }
+      }
+    },
+    "%@: the cards are still being fetched" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: kortene hentes stadig"
           }
         }
       }
@@ -624,6 +644,16 @@
         }
       }
     },
+    "Chinese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kinesisk"
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "da" : {
@@ -784,6 +814,16 @@
         }
       }
     },
+    "English" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelsk"
+          }
+        }
+      }
+    },
     "European Central Bank" : {
       "localizations" : {
         "da" : {
@@ -800,6 +840,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valutakurser"
+          }
+        }
+      }
+    },
+    "Fetching the cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henter kortene"
           }
         }
       }
@@ -886,6 +936,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Den er gemt af en nyere version af Kortopia. Opdater appen."
+          }
+        }
+      }
+    },
+    "Japanese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japansk"
           }
         }
       }
@@ -1660,6 +1720,16 @@
         }
       }
     },
+    "Simplified Chinese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forenklet kinesisk"
+          }
+        }
+      }
+    },
     "Something went wrong. The app tries again by itself." : {
       "localizations" : {
         "da" : {
@@ -1696,6 +1766,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det kan ikke være adressen på en server. Se efter, om der er tastefejl."
+          }
+        }
+      }
+    },
+    "That card isn't in Kortopia yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kort er ikke i Kortopia endnu"
           }
         }
       }
@@ -1810,6 +1890,16 @@
         }
       }
     },
+    "The server has no cards for the scanner yet." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren har ingen kort til scanneren endnu."
+          }
+        }
+      }
+    },
     "The server has no way to sign in yet. It has to be set up first." : {
       "localizations" : {
         "da" : {
@@ -1860,6 +1950,16 @@
         }
       }
     },
+    "There is no more room on this device. It goes on by itself when there is." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der er ikke mere plads på enheden. Det fortsætter af sig selv, når der er."
+          }
+        }
+      }
+    },
     "These are the steps Cardmarket uses." : {
       "localizations" : {
         "da" : {
@@ -1906,6 +2006,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lommelygte"
+          }
+        }
+      }
+    },
+    "Traditional Chinese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traditionelt kinesisk"
           }
         }
       }
@@ -2136,6 +2246,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du har %lld i alt"
+          }
+        }
+      }
+    },
+    "You have been signed out. The cards come when you have signed in again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du er blevet logget ud. Kortene kommer, når du har logget ind igen."
           }
         }
       }

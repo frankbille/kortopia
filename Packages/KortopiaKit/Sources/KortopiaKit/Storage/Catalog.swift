@@ -175,6 +175,18 @@ public final class Catalog: Sendable {
         (try? db.read { db in try names.allSatisfy { try FeedPosition.read(db, $0).complete } }) ?? false
     }
 
+    /// How many cards there are, and the English set that came out last: of several from one day the largest.
+    public func summary() async -> (cards: Int, newestSet: String?)? {
+        let ids = CardLanguage.ids(of: CardLanguage.all[0])
+        return try? await db.read { db in
+            let newest = try String.fetchOne(db, sql: """
+                SELECT name FROM cardSet WHERE id >= ? AND id < ? AND releaseDate IS NOT NULL
+                ORDER BY releaseDate DESC, (SELECT COUNT(*) FROM card WHERE setID = cardSet.id) DESC LIMIT 1
+                """, arguments: [ids.from, ids.below])
+            return (try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM card") ?? 0, newest)
+        }
+    }
+
     /// Nil: none have come.
     public func rates() -> ExchangeRates? { try? db.read { try Self.savedRates($0).rates } }
 

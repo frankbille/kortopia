@@ -34,8 +34,15 @@ public struct ScanTracker: Sendable {
     public private(set) var showsOther = false
 
     /// What the text on the card in view is written with, once it was read the same way often enough. It takes time to read.
-    public var script: CardScript? { scripts.first { $0.value >= Self.scriptFrames && scripts.count == 1 }?.key }
+    public var script: CardScript? {
+        let clear = scripts.filter { $0.key != .chinese }
+        return clear.count == 1 ? clear.first { $0.value >= Self.scriptFrames }?.key : nil
+    }
     private var scripts: [CardScript: Int] = [:]
+
+    /// What the card in view is written with, when none like it is there in a language that is written so.
+    public private(set) var foreign: CardScript?
+    private var foreignFrames = 0
 
     private var streak = 0, tieStreak = 0
     private var streakCard: String?
@@ -66,8 +73,11 @@ public struct ScanTracker: Sendable {
             absent = 0
             attemptFrames += 1
             (streak, tieStreak) = (0, 0)
+            foreignFrames += 1
+            if foreignFrames >= Self.scriptFrames { foreign = r.script }
             return .none
         }
+        if r.script != nil || r.confirmed != nil { (foreign, foreignFrames) = (nil, 0) }
         guard let top = r.candidates.first else { return .none }
         present = top.similarity >= Self.presentSimilarity || r.confirmed != nil
         guard present else {
@@ -117,7 +127,7 @@ public struct ScanTracker: Sendable {
             return accept(card, .number, alike, now)
         }
         // The same card in another language, held up right after: the text says so, although the artwork and perhaps the number are the same.
-        let otherLanguage = accepted.flatMap { a in r.script.map { $0 != CardScript(language: a.language) } } ?? false
+        let otherLanguage = accepted.flatMap { a in r.script.map { !$0.fits(a.language) } } ?? false
         if !otherLanguage, settled.contains(top.card.id) || (accepted?.printed).map(r.printed.contains) == true {
             restart()  // still the card we already reported
             return .none
@@ -198,5 +208,6 @@ public struct ScanTracker: Sendable {
 
     private mutating func restart() {
         attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; scripts = [:]; stamps = 0; stampedIDs = []
+        foreign = nil; foreignFrames = 0
     }
 }

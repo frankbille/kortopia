@@ -12,6 +12,10 @@ struct ResultPanel: View {
             message("sparkle.magnifyingglass", Text("Looking…"))
         case .unknownSet(let number):
             message("questionmark.square.dashed", Text("\(Self.padded(number)): that set isn't in Kortopia yet"))
+        case .otherLanguage(let script, let coming):
+            message("character.book.closed", Self.otherLanguage(script, coming: coming))
+        case .fetching(let fetching):
+            FetchingCards(fetching: fetching, trouble: model.known.trouble())
         case .failed(let reason):
             message("exclamationmark.triangle", Text("The scanner couldn't start"), detail: reason)
         case .choose(let cards):
@@ -61,6 +65,11 @@ struct ResultPanel: View {
         }
         .padding(.top, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    static func otherLanguage(_ script: CardScript, coming: Bool) -> Text {
+        guard let language = LanguageName.name(script) else { return Text("That card isn't in Kortopia yet") }
+        return coming ? Text("\(language): the cards are still being fetched") : Text("\(language): that card isn't in Kortopia yet")
     }
 
     /// The number as printed on cards: "12/86" is "012/086".

@@ -43,7 +43,7 @@ enum DebugScreens {
             case "portfolio-empty": try SampleData.empty()
             case "first-sync", "no-answer": try .inMemory()
             case "database-error": throw PortfolioError.damaged
-            default: try SampleData.database(history: DebugLaunch.history)
+            default: try SampleData.database(history: DebugLaunch.history, asian: true)
             }
         }
         let folder = DebugLaunch.pictures
@@ -60,7 +60,14 @@ enum DebugScreens {
             default: break
             }
         }
-        let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync,
+        let known = switch screen {
+        case "fetching": KnownCards(fetching: .init(share: DebugLaunch.share))
+        case "fetching-no-answer": KnownCards(fetching: .init(share: DebugLaunch.share))
+        case "other-language-coming": KnownCards(coming: ["ja"])
+        default: KnownCards()
+        }
+        if screen == "fetching-no-answer" { known.trouble = { SyncModel.Trouble.noAnswer.text } }
+        let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync, known: known,
                         scans: screen == "settings" ? sampleScans() : nil)
         prepare(portfolio: portfolio, scanner: home.scanner)
         return home
@@ -81,23 +88,13 @@ enum DebugScreens {
         return scans
     }
 
-    /// Whole sets for the sample cards, from the scanner's own files, as the server isn't there to ask.
+    /// Whole sets for the sample cards.
     private static func sampleSets() -> [CatalogSet] {
-        let ids = Set(sampleCards().map(\.setID) + SampleData.otherCards.map(\.setID) + [DebugLaunch.set].compactMap(\.self)).subtracting(DebugLaunch.screen == "set-unknown" ? [DebugLaunch.set ?? "sv03.5"] : [])
-        return ids.sorted().compactMap(sampleSet)
+        SampleData.sets.filter { DebugLaunch.screen != "set-unknown" || $0.id != id(DebugLaunch.set ?? "sv03.5") }
     }
 
-    private static func sampleSet(_ id: String) -> CatalogSet? {
-        struct File: Decodable {
-            struct Entry: Decodable { var id, name, number: String, versions: [String] }
-            var id, name, releaseDate: String, official: Int, cards: [Entry]
-        }
-        guard let url = Bundle.main.resourceURL?.appending(path: "CardData/en/\(id).json"), let data = try? Data(contentsOf: url),
-              let set = try? JSONDecoder().decode(File.self, from: data) else { return nil }
-        return CatalogSet(id: "en/\(set.id)", name: set.name, releaseDate: set.releaseDate, official: set.official, cards: set.cards.map {
-            SavedCard(Card(id: "en/\($0.id)", name: $0.name, number: $0.number, setID: set.id, setName: set.name, official: set.official, refs: [], printed: nil, versions: $0.versions))
-        })
-    }
+    /// The language can be left out when it is English.
+    static func id(_ text: String) -> String { text.contains("/") ? text : "en/\(text)" }
 
     /// Also for a user who is signed in, whose portfolio is then the real one.
     static func prepare(portfolio: Portfolio, scanner: Scanner) {
@@ -105,7 +102,7 @@ enum DebugScreens {
         let cards = sampleCards()
         let model = scanner.model
         /// By name, or by the id after the language.
-        func sample(_ name: String) -> Card? { cards.first { $0.name == name || $0.id == "en/\(name)" } }
+        func sample(_ name: String) -> Card? { cards.first { $0.name == name || $0.id == id(name) } }
         func found(_ name: String) {
             guard let card = sample(name) else { return }
             model.receive(ScanUpdate(event: .accept(card, how: .number), present: true))
@@ -117,7 +114,7 @@ enum DebugScreens {
         }
         // A card that isn't in the portfolio.
         let mew = Card(id: "en/sv03.5-151", name: "Mew ex", number: "151", setID: "sv03.5", setName: "151", official: 165,
-                       refs: ["sv03.5-151"], printed: nil, versions: ["holo"])
+                       printed: nil, versions: ["holo"])
         func recent() {
             guard DebugLaunch.add else {
                 found("Charizard ex")
@@ -161,6 +158,7 @@ enum DebugScreens {
             model.receive(ScanUpdate(event: .choose(Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))), present: true))
         case "looking": model.receive(ScanUpdate(present: true))
         case "unknown-set": model.receive(ScanUpdate(present: true, unknownNumber: "12/86"))
+        case "other-language", "other-language-coming": model.receive(ScanUpdate(present: true, foreign: .japanese))
         case "denied": scanner.camera = .denied
         case "recent":
             recent()
@@ -181,7 +179,7 @@ enum DebugScreens {
         func scan(_ card: Card) { model.receive(ScanUpdate(event: .accept(card, how: .number), present: true)) }
         guard DebugLaunch.preview else {
             for id in DebugLaunch.card?.split(separator: ",") ?? [] {
-                if let card = bundled(String(id)) { scan(card) }
+                if let saved = portfolio.catalog.card(self.id(String(id))) { scan(card(saved)) }
             }
             return
         }
@@ -207,7 +205,7 @@ enum DebugScreens {
         case "trade-list": trade.list = .theirs
         case "trade-card":
             let comparison = trade.comparison
-            let wanted = comparison.ours.rows.first { $0.card.card.id == "en/\(DebugLaunch.card ?? "")" }
+            let wanted = comparison.ours.rows.first { $0.card.card.id == id(DebugLaunch.card ?? "") }
             trade.opened = (wanted ?? comparison.ours.rows.first)?.id
         case "trade-choose": model.receive(ScanUpdate(event: .choose(choices), present: true))
         case "trade-removed":
@@ -254,20 +252,13 @@ enum DebugScreens {
     private static func card(_ saved: SavedCard) -> Card {
         let number = saved.number.drop { $0 == "#" }.split(separator: "/")
         return Card(id: saved.id, name: saved.name, number: String(number[0]), setID: saved.setID, setName: saved.setName,
-                    official: number.count > 1 ? Int(number[1]) ?? 0 : 0, refs: [String(saved.id.dropFirst(3))], printed: nil,
+                    official: number.count > 1 ? Int(number[1]) ?? 0 : 0, printed: nil,
                     versions: saved.versions)
-    }
-
-    /// A card by the id after the language, as the scanner's own files have it.
-    private static func bundled(_ id: String) -> Card? {
-        let setID = String(id.prefix { $0 != "-" })
-        guard let set = sampleSet(setID), let saved = set.cards.first(where: { $0.id == "en/\(id)" }) else { return nil }
-        return card(saved)
     }
 
     /// The cards of the sample portfolio.
     static func sampleCards() -> [Card] {
-        let entries = (try? SampleData.database().entries()) ?? []
+        let entries = (try? SampleData.database(asian: true).entries()) ?? []
         return entries.map { entry in
             card(entry.card)
         }

@@ -61,6 +61,7 @@ enum Outcome: String { case right, wrong, asked, askedWithout = "asked without",
 struct Scanned {
     let card: Card
     var outcome = Outcome.undecided, note = "", frames = 20
+    var rank = -1, behind: Float = 0, sim: Float = 0
     var ms: [(edges: Double, art: Double, number: Double, script: Double)] = []
 }
 
@@ -102,6 +103,7 @@ func scan(_ n: Int, prefix: String, flags: Set<String>, languages: [String], out
             case .accept(let c, let match):
                 scanned.outcome = c.id == card.id && !unknown ? .right : .wrong
                 scanned.note = scanned.outcome == .right ? match.rawValue : "-> \(c.id) \(c.name) (\(match)) \(seen())"
+                if let i = r.candidates.firstIndex(where: { $0.card == c }) { scanned.rank = i; scanned.behind = r.candidates[0].similarity - r.candidates[i].similarity; scanned.sim = r.candidates[i].similarity }
             case .choose(let c):
                 scanned.outcome = unknown || c.contains { $0.id == card.id } ? .asked : .askedWithout
                 scanned.note = "\(c.map(\.id)) \(seen())"
@@ -142,7 +144,7 @@ func scan(_ n: Int, prefix: String, flags: Set<String>, languages: [String], out
           + "language \(median(ms.map(\.script).filter { $0 > 0 })) in \(ms.count { $0.script > 0 }) of \(ms.count) frames, total \(median(ms.map { $0.edges + $0.art + $0.number + $0.script }))"
           + (alone ? "" : " (several at a time)"))
     if let out {
-        try all.map { "\($0.card.id)\t\($0.outcome.rawValue)\t\($0.frames)\t\($0.note)" }.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
+        try all.map { "\($0.card.id)\t\($0.outcome.rawValue)\t\($0.frames)\t\($0.rank)\t\($0.behind)\t\($0.sim)\t\($0.note)" }.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
     }
 }
 
