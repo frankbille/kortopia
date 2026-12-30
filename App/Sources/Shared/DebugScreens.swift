@@ -215,7 +215,7 @@ enum DebugScreens {
         for card in wanted.reversed() {
             if let index = ours.firstIndex(where: { $0.id == card }) { ours.insert(ours.remove(at: index), at: 0) }
         }
-        let theirs = SampleData.otherCards.map(card)
+        let theirs = SampleData.otherCards(invented: DebugLaunch.invented).map(card)
         let count = DebugLaunch.trade
         var scanned: [String: Int] = [:]
         for index in 0..<count {
@@ -288,7 +288,7 @@ enum DebugScreens {
 
     /// The cards of the sample portfolio.
     static func sampleCards() -> [Card] {
-        let entries = (try? SampleData.database(asian: true).entries()) ?? []
+        let entries = (try? SampleData.database(asian: true, invented: DebugLaunch.invented).entries()) ?? []
         return entries.map { entry in
             card(entry.card)
         }

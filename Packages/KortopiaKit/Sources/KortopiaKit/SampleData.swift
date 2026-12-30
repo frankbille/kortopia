@@ -84,7 +84,7 @@ public enum SampleData {
         if rates { try catalog.store(Self.rates) }
         for set in sets { try catalog.store(set) }
         let today = Day(Date()).text
-        for sample in samples + asian + others + invented { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
+        for sample in samples + asian + others + invented + inventedOthers { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
         for (ref, prices) in missing { try catalog.store(CardPrices(cardID: "en/\(ref)", prices: prices)) }
         try catalog.markComplete()
         return catalog
@@ -132,7 +132,7 @@ public enum SampleData {
     /// The sets of the sample cards. All other cards in them have made-up names.
     public static var sets: [CatalogSet] {
         var known: [String: [SavedCard]] = [:]
-        for card in (samples + asian + others + invented).map(\.card) { known["\(card.id.prefix { $0 != "/" })/\(card.setID)", default: []].append(card) }
+        for card in (samples + asian + others + invented + inventedOthers).map(\.card) { known["\(card.id.prefix { $0 != "/" })/\(card.setID)", default: []].append(card) }
         return released.sorted { $0.key < $1.key }.compactMap { id, set in
             guard let one = known[id]?.first else { return nil }
             let cards = Dictionary(known[id]!.map { (Int($0.id.split(separator: "-").last!) ?? 0, $0) }, uniquingKeysWith: { a, _ in a })
@@ -172,11 +172,12 @@ public enum SampleData {
         "en/swsh6": ("2021-06-18", 233),
         "en/swsh7": ("2021-08-27", 237),
         "ja/SV2a": ("2023-06-16", 210), "zh-tw/SV2a": ("2023-06-30", 210),
-        "en/moss1": ("2025-03-14", 98), "ja/moss1": ("2025-01-24", 98),
+        "en/moss1": ("2025-03-14", 98), "ja/moss1": ("2025-01-24", 98), "en/cove1": ("2024-02-09", 74),
     ]
 
     /// Cards of somebody else, to compare with in trade mode. They have prices, and aren't in the portfolio.
-    public static var otherCards: [SavedCard] { others.map(\.card) }
+    /// - Parameter invented: only cards that don't exist, as in `database`.
+    public static func otherCards(invented: Bool = false) -> [SavedCard] { (invented ? inventedOthers : others).map(\.card) }
 
     private static var others: [Sample] {
         [
@@ -230,6 +231,19 @@ public enum SampleData {
             moss("077", "Lanternip", "holo-moonlight-stamp", 1, lantern, versions: ["holo"]),
             moss("090", "Cindermaw", "holo", 1, [price("holo", 48.5, 22)], conditions: ["excellent"]),
             sample("moss1-012", "コイシ", "012/098", "コケの谷", "normal", 2, [price("normal", 1.3, 0.4)], language: "ja"),
+        ]
+    }
+
+    private static var inventedOthers: [Sample] {
+        func cove(_ number: String, _ name: String, _ version: String, _ prices: [VersionPrice]) -> Sample {
+            sample("cove1-\(number)", name, "\(number)/074", "Ember Cove", version, 1, prices)
+        }
+        return [
+            cove("071", "Thornyx", "holo", [price("holo", 31.75, 14)]),
+            cove("044", "Glimmoth", "holo", [price("holo", 12.4, 5.5)]),
+            cove("063", "Boulderoo", "normal", [price("normal", 3.6, 1.2), price("reverse", 7.9, 3)]),
+            cove("027", "Skiffin", "normal", [price("normal", 0.8, 0.2)]),
+            cove("008", "Emberling", "normal", [price("normal", 1.95, 0.6), price("reverse", 4.3, 1.5)]),
         ]
     }
 
