@@ -5,13 +5,16 @@ import SwiftUI
 struct TradePanel: View {
     let model: ScanModel
     let layout: TradeLayout
-    let username: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var trade: Trade { model.trade }
 
+    @ScaledMetric(relativeTo: .body) private var textScale = 1.0
+
+    /// Larger text needs more, out of what the panel has grown by.
+    private var totalHeight: CGFloat { (60 * min(max(textScale, 1), 1.15)).rounded() }
     /// Of the seesaw and the totals, with the room under them.
-    private let bottomHeight: CGFloat = 116
+    private var bottomHeight: CGFloat { totalHeight + 56 }
 
     var body: some View {
         let comparison = trade.comparison
@@ -57,6 +60,8 @@ struct TradePanel: View {
                         // With larger text not even one row and its price would show on a small phone.
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
+                        // The undo also goes by itself.
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: trade.lastRemoval == nil)
                         .frame(maxHeight: .infinity)
                         .transition(.identity)
                     // The seesaw's weight must not seem to lie on the last row.
@@ -80,7 +85,7 @@ struct TradePanel: View {
                 total(.ours, comparison.ours)
                 total(.theirs, comparison.theirs)
             }
-            .frame(height: 60)
+            .frame(height: totalHeight)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 10)
@@ -92,14 +97,9 @@ struct TradePanel: View {
     private func total(_ side: TradeCard.Side, _ half: Trade.Comparison.Half) -> some View {
         let open = trade.list == side
         return Button { trade.list = open ? nil : side } label: {
-            SideTotal(side: side, half: half, username: username, font: .title3.bold())
+            SideTotal(side: side, half: half, font: .title3.bold(), nameFont: .caption.weight(.semibold), open: open)
                 .padding(.horizontal, 10)
                 .frame(maxHeight: .infinity)
-                // Above the texts, which need the whole width.
-                .overlay(alignment: .top) {
-                    Image(systemName: open ? "chevron.down" : "chevron.up").font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.secondary).padding(.top, 3).accessibilityHidden(true)
-                }
                 .background(open ? side.color.opacity(0.3) : .white.opacity(0.08), in: .rect(cornerRadius: 18))
                 .contentShape(.rect)
         }

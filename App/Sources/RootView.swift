@@ -3,6 +3,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// Rises every time the app goes back to the scanner after being away: sheets close then, so that none covers it.
     @Entry var returns = 0
+    /// Of the signed-in user, for where they are shown.
+    @Entry var username = ""
 }
 
 enum AppTab: String {
@@ -17,6 +19,8 @@ struct RootView: View {
             HomeView(home: home) { await app.signOut() }
                 .environment(home.images)
                 .environment(home.sync)
+                .environment(home.picture)
+                .environment(\.username, home.account.user.username)
                 // Nothing on the screen is kept from one user to the next.
                 .id(ObjectIdentifier(home))
         } else if let signIn = app.signIn {
@@ -36,7 +40,7 @@ private struct HomeView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Scan", systemImage: "viewfinder", value: .scan) {
-                ScanView(scanner: home.scanner, username: home.account.user.username)
+                ScanView(scanner: home.scanner)
             }
             Tab("Portfolio", systemImage: "square.stack", value: .portfolio) {
                 PortfolioView(home: home, signOut: signOut) { tab = .scan }

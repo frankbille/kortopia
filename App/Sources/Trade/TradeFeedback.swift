@@ -44,7 +44,9 @@ struct TradeFeedback: ViewModifier {
                 let (removed, moved) = changes(old, new)
                 if removed > 0 {
                     guard trade.finished == nil else { return }
-                    announce(AttributedString(localized: "\(removed) cards removed from the list"))
+                    // Only cancelling removes cards and leaves the mode.
+                    announce(trade.isOn ? AttributedString(localized: "\(removed) cards removed from the list")
+                             : AttributedString(localized: "Trade cancelled"))
                 } else if let moved, let row = trade.row(moved) {
                     announce(CardLabel.list([AttributedString(row.card.side.name), row.card.card.spokenName]))
                 }

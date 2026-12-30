@@ -75,6 +75,8 @@ final class PretendServer: Sendable {
         var ratesTags: [String?] = []
         /// What happens to every request for the rates.
         var ratesTrouble: Trouble?
+        /// Where each user's profile picture is, by user. None: left out, as also a server from before there were any does.
+        var pictures: [String: String] = [:]
         var newKeys = 0
         var busy = 0, mostAtOnce = 0
     }
@@ -232,6 +234,11 @@ final class PretendServer: Sendable {
                 state.keys[new] = user // the old one works until this one is used; the tests end it themselves
                 return reply(request, 200, ["key": new, "expiresAt": 1, "user": ["id": user, "username": user, "administrator": false]])
             }
+        case "/me":
+            var me: [String: Any] = ["id": user, "username": user, "administrator": false, "hasPassword": false,
+                                     "identities": [["id": "1", "provider": "main"]]]
+            me["picture"] = change { $0.pictures[user] }
+            return reply(request, 200, me)
         case "/auth/sign-out":
             change { state in state.keys[key!] = nil }
             return (Data(), HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!)

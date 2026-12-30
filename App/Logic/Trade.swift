@@ -38,6 +38,8 @@ final class Trade {
     /// A card that has been out of view this long is another one when it is seen again. The recogniser reports a card again after 0.4 s,
     /// which also happens to one that is held still, by a hand or a reflection.
     static let away: TimeInterval = 0.8
+    /// How long a removal can be undone, after which the screen is as it was.
+    static let undoTime: Duration = .seconds(5)
 
     private(set) var isOn = false
     /// The highest place first.
@@ -58,8 +60,11 @@ final class Trade {
     /// The sheet with the overview, or after confirming what was done.
     private(set) var reviewing = false
 
-    /// What was removed, the latest last, until the next card is scanned.
+    /// What was removed, the latest last, for `undoTime` and never past the next scan.
     private var removals: [[TradeCard]] = []
+    /// Asked when the time is up: true, and the undo waits once more. For those who need longer to reach it.
+    @ObservationIgnored var undoStays: () -> Bool = { false }
+    @ObservationIgnored private var undoTimer: Task<Void, Never>?
     /// The card that was scanned last and hasn't been away since.
     @ObservationIgnored private(set) var inView: String?
     @ObservationIgnored private var gone: Date?
@@ -70,10 +75,13 @@ final class Trade {
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private let portfolio: Portfolio
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
 
-    init(portfolio: Portfolio, now: @escaping () -> Date = Date.init) {
+    init(portfolio: Portfolio, now: @escaping () -> Date = Date.init,
+         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.portfolio = portfolio
         self.now = now
+        self.sleep = sleep
         portfolio.shown = { [weak self] in self?.follow() }
     }
 
@@ -99,7 +107,17 @@ final class Trade {
         isOn = false
         opened = nil
         list = nil
+        forgetRemovals()
         closeReview()
+    }
+
+    /// Ends the trade: no cards, nothing to undo, and out of the mode. The portfolio isn't touched.
+    func cancel() {
+        change { cards = [] }
+        latestID = nil
+        // The card that is held can begin the next trade.
+        (inView, gone) = (nil, nil)
+        turnOff()
     }
 
     /// Called for every update of the scanner, to tell if the last card has been away.
@@ -124,7 +142,7 @@ final class Trade {
         var new = TradeCard(card: SavedCard(card), side: ours ? .ours : .theirs, version: version ?? "", versionChosen: version != nil,
                             numberOnly: numberOnly, place: top)
         settle(&new)
-        removals = []
+        forgetRemovals()
         finished = nil
         // What was shown as done is over.
         if plan == nil { reviewing = false }
@@ -198,6 +216,7 @@ final class Trade {
             }
         }
         changed = now()
+        startUndoTime()
         return true
     }
 
@@ -235,7 +254,7 @@ final class Trade {
         case .done(let trade):
             // The database has emptied the comparison already.
             cards = []
-            removals = []
+            forgetRemovals()
             opened = nil
             list = nil
             finished = Finished(plan: plan, trade: trade)
@@ -286,6 +305,29 @@ final class Trade {
         change { cards.removeAll { ids.contains($0.id) } }
         if let opened, ids.contains(opened) { self.opened = nil }
         changed = now()
+        startUndoTime()
+    }
+
+    private func forgetRemovals() {
+        removals = []
+        startUndoTime()
+    }
+
+    /// Begins the time anew, or ends it when there is nothing to undo.
+    private func startUndoTime() {
+        undoTimer?.cancel()
+        undoTimer = nil
+        guard !removals.isEmpty else { return }
+        undoTimer = Task { [weak self, sleep] in
+            while (try? await sleep(Self.undoTime)) != nil, !Task.isCancelled {
+                guard let self else { return }
+                if undoStays() { continue }
+                removals = []
+                // The latest card's buttons take its place, maybe under a finger that was on its way to Undo.
+                changed = now()
+                return
+            }
+        }
     }
 
     /// Changes a card as it is shown, and guesses again what wasn't chosen.

@@ -10,6 +10,7 @@ import Foundation
 /// `trade-attention` the same with cards of ours that aren't in the portfolio, in another version and in another condition, `trade-finished`
 /// after confirming, `trade-undo` that closed again, and `trade-changed` the overview after the portfolio changed behind it. Without `-preview` it turns the mode on with the user's own
 /// comparison, and `-card <id,id>` scans those cards.
+/// `-avatar YES` gives the sample user a picture, drawn in code; without it they have their letter.
 /// `set` opens a set of the portfolio, `-set <id after the language>` (without it sv03.5); `set-card` also the preview of a card
 /// that is missing from it, `-card <id>` (without it sv03.5-151); `set-unknown` the set as if the card list didn't have it.
 /// `currency` is the settings with the list of currencies. `-rates none` is as before any exchange rates have come, and `-currency <code>`
@@ -37,6 +38,7 @@ enum DebugLaunch {
     static let history = value("history").flatMap { Int($0) } ?? 500
     static let add = value("add") != nil
     static let invented = value("invented") != nil
+    static let avatar = value("avatar") != nil
     static let share = value("share").flatMap(Double.init)
     static let rates = value("rates")
     static let trade = value("trade").flatMap { Int($0) } ?? 4

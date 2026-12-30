@@ -5,7 +5,6 @@ import SwiftUI
 struct TradeReview: View {
     let trade: Trade
     let portfolio: Portfolio
-    let username: String
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,7 +21,7 @@ struct TradeReview: View {
             Group {
                 switch shown {
                 case .overview(let plan): overview(plan)
-                case .done(let plan): TradeDone(trade: trade, plan: plan, username: username)
+                case .done(let plan): TradeDone(trade: trade, plan: plan)
                 case nil: Color.clear
                 }
             }
@@ -81,7 +80,7 @@ struct TradeReview: View {
     }
 
     private func header(_ side: TradeCard.Side, _ plan: TradePlan) -> some View {
-        TradeReviewHeader(side: side, count: side == .ours ? plan.taking.count : plan.theirs.count, username: username)
+        TradeReviewHeader(side: side, count: side == .ours ? plan.taking.count : plan.theirs.count)
     }
 
     private func column(_ side: TradeCard.Side, _ plan: TradePlan) -> some View {

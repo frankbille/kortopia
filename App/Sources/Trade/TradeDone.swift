@@ -5,7 +5,6 @@ import SwiftUI
 struct TradeDone: View {
     let trade: Trade
     let plan: TradePlan
-    let username: String
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -26,8 +25,8 @@ struct TradeDone: View {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(.green).accessibilityHidden(true)
             Text("Portfolio updated").font(.title2.bold()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
             layout {
-                TradeReviewHeader(side: .ours, count: plan.taking.count, username: username)
-                TradeReviewHeader(side: .theirs, count: plan.theirs.count, username: username)
+                TradeReviewHeader(side: .ours, count: plan.taking.count)
+                TradeReviewHeader(side: .theirs, count: plan.theirs.count)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 560)
