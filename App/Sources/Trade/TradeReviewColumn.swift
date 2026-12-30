@@ -88,7 +88,7 @@ private struct TradeReviewRow: View {
             HStack(alignment: .top, spacing: 6) {
                 picture
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(typeSize >= .xxLarge ? 3 : 2)
                     setLine
                     VersionAndCondition(card: row.shown, lines: 2)
                 }
@@ -128,13 +128,14 @@ private struct TradeReviewRow: View {
             }
     }
 
-    /// The set gives way before the number does. With very large text each has lines of its own.
+    /// The set gives way before the number does. With large text each has lines of its own.
     private var setLine: some View {
-        let large = typeSize.isAccessibilitySize
+        let large = typeSize >= .xxLarge
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
-            Text(verbatim: large ? card.setName : "\(card.setName) · ").lineLimit(large ? 2 : 1)
+            Text(verbatim: card.setName).lineLimit(large ? 2 : 1)
             HStack(spacing: 3) {
+                if !large { Text(verbatim: " ·").foregroundStyle(.secondary) }
                 if row.card.numberOnly { Image(systemName: "exclamationmark.triangle.fill") }
                 Text(verbatim: card.number).lineLimit(1)
             }

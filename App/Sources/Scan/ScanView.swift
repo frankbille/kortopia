@@ -168,14 +168,24 @@ struct ScanView: View {
             Spacer(minLength: 8)
             controls
         }
+        // Clear of the buttons of a window on an iPad, within what is left of the width.
+        .containerCornerOffset(.leading, sizeToFit: true)
     }
 
+    /// Without the word in a narrow window on an iPad, where the window's own buttons take some of the width.
     private var tradeButton: some View {
+        ViewThatFits(in: .horizontal) {
+            tradeButton(word: true)
+            tradeButton(word: false)
+        }
+    }
+
+    private func tradeButton(word: Bool) -> some View {
         let on = trade.isOn
         return Button { scanner.model.setTrading(!on) } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.left.arrow.right")
-                Text("Trade").lineLimit(1)
+                if word { Text("Trade").lineLimit(1) }
                 if on {
                     Image(systemName: "xmark").font(.footnote.bold())
                 } else if !trade.cards.isEmpty {
@@ -191,8 +201,6 @@ struct ScanView: View {
         .accessibilityLabel(Text("Trade"))
         .accessibilityValue(tradeState)
         .accessibilityAddTraits(.isToggle)
-        // Clear of the buttons of a window on an iPad.
-        .containerCornerOffset(.leading)
     }
 
     /// For VoiceOver: also the number, when it is shown.
@@ -234,7 +242,8 @@ struct ScanView: View {
         return ViewThatFits(in: .horizontal) {
             Button { _ = trade.review() } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "checkmark")
+                    // Else VoiceOver takes it for a selected button.
+                    Image(systemName: "checkmark").accessibilityHidden(true)
                     Text("Done").lineLimit(1)
                 }
                 .font(.headline)
@@ -242,12 +251,15 @@ struct ScanView: View {
                 .frame(height: 34)
             }
             .buttonBorderShape(.capsule)
+            .accessibilityLabel(Text("Done"))
+            .accessibilityRemoveTraits(.isSelected)
             .accessibilityHint(Text("Shows what changes in your portfolio"))
             .disabled(disabled)
             Button { _ = trade.review() } label: {
-                Image(systemName: "checkmark").frame(width: 30, height: 34)
+                Image(systemName: "checkmark").accessibilityHidden(true).frame(width: 30, height: 34)
             }
             .accessibilityLabel(Text("Done"))
+            .accessibilityRemoveTraits(.isSelected)
             .accessibilityHint(Text("Shows what changes in your portfolio"))
             .disabled(disabled)
         }
