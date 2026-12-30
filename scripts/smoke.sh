@@ -67,6 +67,8 @@ look found-preview -preview -screen found-preview
 look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
 look choose-language -preview -screen choose-language
+look fetching -preview -screen fetching -share 0.4
+look other-language -preview -screen other-language
 look scan-japanese -preview -screen scan -card ja/SV2a-025
 look recent -preview -screen recent
 look portfolio -preview -screen portfolio

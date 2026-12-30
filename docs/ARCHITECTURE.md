@@ -390,7 +390,8 @@ only good for catching regressions, and there are no real photos of cards from b
 A misread digit can still give a wrong card in a simulated scan, when another card with the same name has that number: COL 62 Magmar is taken for HGSS 2-52 in 5
 of 200 scans. The same energy in one trainer kit has several numbers, so there it can be the wrong one of them.
 
-On a Mac: the 42,600 cards load in about 70 ms, and a search takes about 2 ms.
+On a Mac: the 42,600 cards load in about 60 ms, and a search takes about 2 ms. A frame takes about 62 ms for an English card, and 130 ms for a Japanese or Chinese one, whose text is
+read (`scan 200 --alone`, which looks at one frame at a time). The cards take 12 MB of memory, and what Vision loads to read the text 50 MB.
 
 The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
 To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier
@@ -462,6 +463,10 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   moves, only the dot is drawn again (`Finger`).
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
   "2 of your 6 cards" while a search hides some of them. It opens the set screen.
+- **The language is said in words** on every card that isn't in English, with the set's code, which is printed on those cards and which anybody can read: "Japanese · SV2a" (`CardLabel`, `LanguageSetLine`).
+  English cards look as before, except where the user chooses between languages. The names are the server's, in the card's language: it has no English ones for them. VoiceOver reads each in its language.
+  - Searching the portfolio finds them by language and code too, and by half and full width letters alike.
+  - **An id is never used without its language**: the same id after it is another card in another language, with another price, or none.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
   never pile up. The card can be removed or change version meanwhile: `Portfolio.current` finds the entry that has its copies now, and
   when there is none, the set has a close button instead of a way back.
@@ -513,14 +518,14 @@ GitHub starts the app.
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
 - DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
-  `fetching|fetching-no-answer|other-language|other-language-coming|`
+  `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|`
   `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
 - DEBUG: `-rates none` is the sample data before any exchange rates have come. The ones it has otherwise are invented.
 - DEBUG: `-screen trade` is trade mode with `-trade <n>` cards on each side, 4 without it and 0 for none. `trade-list` is the list on an iPhone, `trade-card` a card on our side opened. Without `-preview`
-  it is the user's own comparison, and `-card <id,id>` scans those cards.
+  it is the user's own comparison, and `-card <id,id>` scans those cards. With `-preview` those are first on our side, and the first is also the latest one scanned.
 - DEBUG: `-screen trade-done` is the overview of what finishing does, `trade-attention` with cards of ours that aren't in the portfolio, in another version and
   in another condition, `trade-finished` after confirming, `trade-undo` that closed again, and `trade-changed` after the portfolio changed behind the overview.
 - An id without a language in front is an English one, here and for `-card`: `ja/SV2a`.
