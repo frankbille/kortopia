@@ -82,7 +82,8 @@ after all, revert that pull request with a new one before anything else is merge
 the next issue. **A pull request with that label is never merged by the orchestrator**, whoever added it:
 
 - what costs money, or shares data with a service the app doesn't use already;
-- the rules in this file, the workflow on GitHub and the protection of `main`.
+- the rules in this file, the workflow on GitHub and the protection of `main`;
+- major updates of dependencies by Renovate. Its small updates merge by themselves when all checks are green, and nobody has to review them.
 
 **Everything else is merged, also what only a real phone can judge**, such as the camera and how scanning feels. The owner tests what is on `main`
 and writes an issue about what is wrong. So say in the pull request what to try on the phone. The checks of the scanner in `docs/ARCHITECTURE.md`

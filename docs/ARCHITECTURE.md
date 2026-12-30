@@ -578,6 +578,8 @@ GitHub starts the app.
 - Run one build at a time in a checkout. After one build, `smoke.sh` can run on two simulators at the same time.
 - Xcode may rewrite the `.xcstrings` files when building. If only their formatting changed, that is harmless; commit it.
 - After merging branches that both added files, run `xcodegen generate` rather than merging `project.pbxproj` by hand.
+- Renovate updates GRDB and the actions, as `renovate.json` says, but not XcodeGen or Xcode, whose versions are in the workflow. GRDB's version in `Package.swift` is
+  exact, so that the tests and the app get the same one. `Package.resolved` follows, except its `originHash`, which Swift and Xcode don't mind.
 
 ## Not covered by tests
 
