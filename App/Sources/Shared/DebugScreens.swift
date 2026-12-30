@@ -167,7 +167,8 @@ enum DebugScreens {
         case nil, "scan":
             found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
-        case "trade", "trade-list", "trade-card", "trade-choose", "trade-removed":
+        case "trade", "trade-list", "trade-card", "trade-choose", "trade-removed", "trade-done", "trade-attention", "trade-finished", "trade-undo",
+             "trade-changed":
             trade(portfolio: portfolio, model: model, choices: choices)
         default: break
         }
@@ -215,8 +216,39 @@ enum DebugScreens {
                 try? await Task.sleep(for: .seconds(ScanModel.pause + 0.2))
                 if let id = trade.latestID { trade.remove(id) }
             }
+        case "trade-done", "trade-attention", "trade-finished", "trade-undo", "trade-changed":
+            if DebugLaunch.screen == "trade-attention" { needAttention(portfolio: portfolio, trade: trade) }
+            Task {
+                // Past the pauses after a change, as above.
+                func pause() async { try? await Task.sleep(for: .seconds(ScanModel.pause + 0.2)) }
+                await pause()
+                guard trade.review() else { return }
+                await pause()
+                if DebugLaunch.screen == "trade-changed", let id = trade.plan?.ours.first?.card.card.id {
+                    for entry in portfolio.entries where entry.card.id == id { portfolio.remove(entry) }
+                }
+                guard DebugLaunch.screen == "trade-finished" || DebugLaunch.screen == "trade-undo", let plan = trade.plan, trade.finish(plan) else { return }
+                if DebugLaunch.screen == "trade-undo" { trade.closeReview() }
+            }
         default: break
         }
+    }
+
+    /// One of our cards that isn't in the portfolio, one that is only there in another version and one in another condition.
+    private static func needAttention(portfolio: Portfolio, trade: Trade) {
+        var seen = Set<String>()
+        var rows = trade.comparison.ours.rows.map(\.card).filter { seen.insert($0.card.id).inserted }
+        // In another version: chosen for the trade, one that there is no copy of.
+        if let index = rows.firstIndex(where: { card in card.card.versions.contains { portfolio.owned(card.card.id)[$0] == nil } }) {
+            let card = rows.remove(at: index)
+            if let version = card.card.versions.first(where: { portfolio.owned(card.card.id)[$0] == nil }) { trade.setVersion(version, of: card.id) }
+        }
+        // Gone from the portfolio since it was scanned.
+        if let card = rows.popLast() {
+            for entry in portfolio.entries where entry.card.id == card.card.id { portfolio.remove(entry) }
+        }
+        // Said to be in another condition than the copy.
+        if let card = rows.first { trade.setCondition(card.condition == "poor" ? "played" : "poor", of: card.id) }
     }
 
     private static func card(_ saved: SavedCard) -> Card {

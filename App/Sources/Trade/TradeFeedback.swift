@@ -1,7 +1,7 @@
 import KortopiaKit
 import SwiftUI
 
-/// Haptics and what VoiceOver is told: a card is added, moved or removed, wherever that was done.
+/// Haptics and what VoiceOver is told: a card is added, moved or removed, or the trade finished or undone, wherever that was done.
 struct TradeFeedback: ViewModifier {
     let trade: Trade
     @Environment(\.priceText) private var priceText
@@ -11,18 +11,39 @@ struct TradeFeedback: ViewModifier {
         let side: TradeCard.Side
     }
 
+    private struct Ending: Equatable {
+        let finished: Bool
+        let scans: Int
+        /// Gone without a scan, and the cards are back.
+        func undone(by new: Ending, cards: [TradeCard]) -> Bool { finished && !new.finished && scans == new.scans && !cards.isEmpty }
+    }
+
     func body(content: Content) -> some View {
+        let ending = Ending(finished: trade.finished != nil, scans: trade.scans)
         let places = trade.cards.map { Place(id: $0.id, side: $0.side) }
         content
             .sensoryFeedback(.success, trigger: trade.scans)
             .sensoryFeedback(trigger: places) { old, new in
                 let (removed, moved) = changes(old, new)
-                return removed > 0 || moved != nil ? .impact : nil
+                // All cards go when the trade is finished, which has its own.
+                return (removed > 0 && trade.finished == nil) || moved != nil ? .impact : nil
+            }
+            .sensoryFeedback(trigger: ending) { old, new in
+                if !old.finished, new.finished { return .success }
+                return old.undone(by: new, cards: trade.cards) ? .impact : nil
+            }
+            .onChange(of: ending) { old, new in
+                if !old.finished, new.finished, let plan = trade.finished?.plan {
+                    announceFinished(plan)
+                } else if old.undone(by: new, cards: trade.cards) {
+                    announce(String(localized: "Undone"))
+                }
             }
             .onChange(of: trade.scans) { announceScan() }
             .onChange(of: places) { old, new in
                 let (removed, moved) = changes(old, new)
                 if removed > 0 {
+                    guard trade.finished == nil else { return }
                     announce(String(localized: "\(removed) cards removed from the list"))
                 } else if let moved, let row = trade.row(moved) {
                     announce("\(row.card.side.name), \(row.card.card.name)")
@@ -39,6 +60,12 @@ struct TradeFeedback: ViewModifier {
         guard let id = trade.latestID, let row = trade.row(id) else { return }
         let card = row.card.card
         announce("\(row.card.side.name), \(card.name), \(card.setName), \(card.number), \(CardCell.spoken(row.worth, known: row.known, priceText))")
+    }
+
+    private func announceFinished(_ plan: TradePlan) {
+        let out = "\(String(localized: "\(plan.taking.count) cards")) \(String(localized: "out of your portfolio"))"
+        let into = "\(String(localized: "\(plan.theirs.count) cards")) \(String(localized: "into your portfolio"))"
+        announce("\(String(localized: "Portfolio updated")), \(out), \(into)")
     }
 
     private func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }

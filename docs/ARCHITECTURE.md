@@ -95,6 +95,8 @@ answer, asked for with its ETag, and take the place of the ones before. They are
   server does the same when it gets there, so both end with the same. What was removed anywhere is gone.
 - **An "add" has a new change id each time it is sent.** The answer to it says if another device has removed the copy, and the server says so only for
   a change it hasn't seen.
+- **A `restore` undoes a removal**, for the trade that is undone. While it waits, an answer that says the copy is removed doesn't take it away here. It is never sent in the same request as the removal: the server sends a copy that ends as it began to
+  nobody, and what another device did to it may have been passed over while it was gone here.
 - **When the server says "start over"** (410, after it was put back to an earlier time) everything is fetched once more on top of what is there. Nothing
   is sent until all has come. Copies that the server lacks are sent again. For the ones it has, its word counts: a version changed, or a copy removed,
   after the backup was made is as it was before. After a restore the server's cursors have to be expired, as its own documentation says: the app can't
@@ -219,7 +221,7 @@ makes the `PriceText` that everything shows prices with.
 Two people with their cards between them compare what each side is worth (`Trade`, `App/Sources/Trade`). It is a mode of the scan screen: the same camera and
 recogniser, but a scanned card goes into the comparison instead of becoming a result. The app always opens on the normal scanner, also in the middle of a trade.
 
-- **One item is one physical card** (`TradeCard`), as in the portfolio. Nothing here ever changes the portfolio.
+- **One item is one physical card** (`TradeCard`), as in the portfolio. Only finishing the trade changes the portfolio, and undoing that. See below.
 - **The side is guessed once**, when the card is scanned: ours if we own more copies of it, in any version, than there are on our side already. A guess never moves a card that is there.
 - **Our card means a certain copy**, so that it is worth the same as in the portfolio: of the copies that no other card means, the version we have most of, then the condition we have most of, and else the newest. It has
   the version and condition that its copy has now, and keeps them if the copy goes. A version or condition that the user chooses finds another copy, or none. When a card is moved, what was chosen stays, and what was guessed is guessed anew.
@@ -229,11 +231,26 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
   A card that is read in the middle of a sync, and has prices of a newer day, takes the others along (`PriceBook.load(_:with:)`).
 - **Nothing moves under a finger.** Amounts have fixed places, new prices and rates change only the text, and for half a second after the cards have changed places, taps on them do nothing (`ScanModel.pause`).
 - **Never say whether a trade is fair**, not with a colour either. Without words, the seesaw shows which side is worth more, and the weight on it by how much. Our side is always left and in the app's colour, theirs right and violet.
-- **Kept on this phone only**, in the table `tradeCard` of the user's own database: it goes when they sign out, nothing of it is sent, and a trade that is done can change it and the portfolio in one transaction. If it
+- **Kept on this phone only**, in the table `tradeCard` of the user's own database: it goes when they sign out, nothing of it is sent, and a trade that is done changes it and the portfolio in one transaction. If it
   can't be saved, the comparison goes on in memory.
 - **Where things are** is `TradeLayout`, from the size of the window and not the kind of device: our side, the camera and theirs beside each other from 960 points, the camera above the sides from 640, and else as on an iPhone, with the
   same panel and guide as the normal scanner and one list at a time in front of the camera (`Trade.list`). Nothing is scanned behind that list, although it is within the scan screen: `Scanner.reading` says so.
 - The camera picture is a view of its own size there, and the same view in both modes, so that turning the mode on doesn't restart it. In the narrower picture on an iPad the card fills more of the frame than in the normal scanner.
+
+### When the trade is done
+
+"Done" opens an overview of what goes out of the portfolio and what comes in (`TradePlan`, `TradeReview`). Nothing is changed until the user confirms.
+
+- **What is done is what was shown.** Confirming hands over the plan that is on the screen. It is made anew right before, and the database looks at every copy once more in the transaction: one that is gone, or has another version or condition,
+  stops all of it. A sync that changes the plan while it is looked at shows the new one, says so, and taps do nothing for half a second.
+- **Which copy goes out**: the one the card means, else one like it, else one of the same version in another condition, first one without any. The overview says which condition the portfolio has. All cards get their first choice before any gets a second
+  one, and no copy is taken twice. **Never another version**: such a card, and one we don't have, is first in the overview, stays as it is, and the rest is done.
+- **All or nothing**: the portfolio, the queue and the emptied comparison are one transaction (`finishTrade`, `undoTrade`).
+- **The undo** lasts until the next card is scanned in trade mode or the app is closed, as for a card that was removed. So it can never meet a new trade, and the database refuses it if it does. It is offered in the sheet that says what was done, where nothing is scanned: with cards
+  on the table the next one could otherwise be scanned at once and end it. After that it is on the panel.
+- **A copy that comes back is the same one**: whole rows are put back, with their id, condition, date and place in the order, also with columns that are added to the table later. The server gets a `restore`.
+- An undo also brings back a copy that another device removed in the meantime: the user asked for it back.
+- Until the portfolio has come for the first time, a trade with a card that isn't there can't be finished: the card would come afterwards and stay.
 
 ## Recognising a card
 
@@ -413,7 +430,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`,
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
-  (prices in memory, shared by the screens), `Trade`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
+  (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
   out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
 - **The sign-in window is in a framework that isn't linked** (`SignInWindowLoader`): linking `AuthenticationServices` made every start 0.1 seconds
@@ -523,13 +540,15 @@ GitHub starts the app.
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder.
-- DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+- DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
   `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
 - DEBUG: `-rates none` is the sample data before any exchange rates have come. The ones it has otherwise are invented.
 - DEBUG: `-screen trade` is trade mode with `-trade <n>` cards on each side, 4 without it and 0 for none. `trade-list` is the list on an iPhone, `trade-card` a card on our side opened. Without `-preview`
   it is the user's own comparison, and `-card <id,id>` scans those cards.
+- DEBUG: `-screen trade-done` is the overview of what finishing does, `trade-attention` with cards of ours that aren't in the portfolio, in another version and
+  in another condition, `trade-finished` after confirming, `trade-undo` that closed again, and `trade-changed` after the portfolio changed behind the overview.
 - DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.

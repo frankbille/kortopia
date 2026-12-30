@@ -58,6 +58,11 @@ look trade-many -preview -screen trade -trade 15
 look trade-list -preview -screen trade-list
 look trade-card -preview -screen trade-card
 look trade-choose -preview -screen trade-choose
+look trade-done -preview -screen trade-done
+look trade-attention -preview -screen trade-attention
+look trade-finished -preview -screen trade-finished
+look trade-undo -preview -screen trade-undo
+look trade-changed -preview -screen trade-changed
 look found-preview -preview -screen found-preview
 look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
