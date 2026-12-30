@@ -327,7 +327,7 @@ def made_fingerprints(folder, cardtool, pictures):
     # In lots, so that others that want to use Vision get their turn: cardtool holds the lock while it runs.
     for start in range(0, len(checksums), 500):
         work, lot = f"{folder}/{start}", checksums[start:start + 500]
-        for part in ("images", ".build/catalog", "CardData"): os.makedirs(f"{work}/{part}")
+        for part in ("images", ".build/catalog", "cards"): os.makedirs(f"{work}/{part}")
         os.symlink(os.path.realpath(shared) + "/.lock", work + "/.lock")
         for checksum in lot:
             with open(f"{work}/images/{checksum}.high.webp", "wb") as f: f.write(pictures[checksum])  # a PNG, whatever the name says
@@ -336,10 +336,10 @@ def made_fingerprints(folder, cardtool, pictures):
             json.dump({"language": "pictures", "sets": [{"id": "0", "name": "", "releaseDate": "", "official": 0,
                 "cards": [{"id": c, "name": "", "number": "", "versions": [], "refs": [c]} for c in lot]}]}, f)
         done = subprocess.run([cardtool, "index"], capture_output=True, text=True, timeout=1800,
-                              env={**os.environ, "KORTOPIA_SHARED": work, "KORTOPIA_CARDDATA": work + "/CardData"})
+                              env={**os.environ, "KORTOPIA_SHARED": work, "KORTOPIA_CARDDATA": work + "/cards"})
         if done.returncode: sys.exit("cardtool index: " + done.stderr[-2000:])
-        with open(work + "/CardData/pictures/0.prints", "rb") as f: prints = f.read()[16:]
-        with open(work + "/CardData/pictures/0.json") as f: refs = [ref for card in json.load(f)["cards"] for ref in card["refs"]]
+        with open(work + "/cards/pictures/0.prints", "rb") as f: prints = f.read()[16:]
+        with open(work + "/cards/pictures/0.json") as f: refs = [ref for card in json.load(f)["cards"] for ref in card["refs"]]
         made.update({ref: prints[row * 3072:(row + 1) * 3072] for row, ref in enumerate(refs)})
     return made
 
