@@ -139,6 +139,9 @@ private struct ValueChart: View {
     let scale: Bool
     @Binding var touched: Double?
 
+    /// VoiceOver gets a description of its own, so nothing here needs a name. A text of its own, or it would be one to translate.
+    private let unnamed = ""
+
     static func color(rising: Bool) -> Color { rising ? .green : .red }
 
     /// A point in the currency that is shown.
@@ -158,23 +161,23 @@ private struct ValueChart: View {
             Chart {
                 if alone {
                     // The first day: where the line will go on from.
-                    RuleMark(xStart: .value("", last - 1), xEnd: .value("", last), y: .value("", marks[0].value))
+                    RuleMark(xStart: .value(unnamed, last - 1), xEnd: .value(unnamed, last), y: .value(unnamed, marks[0].value))
                         .foregroundStyle(.tertiary).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
                 } else {
                     ForEach(marks) { mark in
-                        AreaMark(x: .value("", mark.id), yStart: .value("", floor), yEnd: .value("", mark.cards), series: .value("", "cards"))
+                        AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, floor), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "cards"))
                             .foregroundStyle(.linearGradient(colors: [.gray.opacity(0.35), .gray.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                        AreaMark(x: .value("", mark.id), yStart: .value("", mark.cards), yEnd: .value("", max(mark.value, mark.cards)), series: .value("", "up"))
+                        AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, mark.cards), yEnd: .value(unnamed, max(mark.value, mark.cards)), series: .value(unnamed, "up"))
                             .foregroundStyle(Self.color(rising: true).opacity(0.35))
-                        AreaMark(x: .value("", mark.id), yStart: .value("", min(mark.value, mark.cards)), yEnd: .value("", mark.cards), series: .value("", "down"))
+                        AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, min(mark.value, mark.cards)), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "down"))
                             .foregroundStyle(Self.color(rising: false).opacity(0.35))
-                        LineMark(x: .value("", mark.id), y: .value("", mark.value))
+                        LineMark(x: .value(unnamed, mark.id), y: .value(unnamed, mark.value))
                             .foregroundStyle(.tint).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
                     }
                 }
-                if let shown { RuleMark(x: .value("", shown.day.number)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1)) }
+                if let shown { RuleMark(x: .value(unnamed, shown.day.number)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1)) }
                 let end = shown.map(Mark.init) ?? marks.last!
-                PointMark(x: .value("", end.id), y: .value("", end.value)).foregroundStyle(.tint).symbolSize(70)
+                PointMark(x: .value(unnamed, end.id), y: .value(unnamed, end.value)).foregroundStyle(.tint).symbolSize(70)
             }
             .chartXAxis(.hidden)
             .chartYAxis {
