@@ -47,6 +47,11 @@ final class ScanModel {
         case idle
         case looking
         case unknownSet(String)
+        /// The card is written with this, and there is none like it that is.
+        /// - Parameter coming: cards in that language are still being fetched.
+        case otherLanguage(CardScript, coming: Bool)
+        /// There are no cards to scan with yet.
+        case fetching(KnownCards.Fetching)
         case found(ScanResult)
         case choose([Card])
         case failed(String)
@@ -68,7 +73,7 @@ final class ScanModel {
     }
 
     private enum Phase: Equatable {
-        case idle, looking, unknownSet(String), found, choose([Card]), failed(String)
+        case idle, looking, unknownSet(String), otherLanguage(CardScript), found, choose([Card]), failed(String)
     }
 
     private struct Current {
@@ -100,6 +105,8 @@ final class ScanModel {
     @ObservationIgnored private var changed: [UUID: Date] = [:]
     @ObservationIgnored private let now: () -> Date
     let portfolio: Portfolio
+    /// What there is to scan with.
+    let known: KnownCards
     /// While it is on, scanned cards go there instead of becoming a result.
     let trade: Trade
     @ObservationIgnored private let restart: () -> Void
@@ -109,9 +116,10 @@ final class ScanModel {
     /// - Parameter answered: tells the recogniser which of the offered cards it was, nil if the user left without saying.
     ///   Either way it goes on scanning.
     /// - Parameter restart: tells the recogniser to report the card in view again.
-    init(portfolio: Portfolio, trade: Trade? = nil, log: ScanLog? = nil, answered: @escaping (Card?) -> Void = { _ in },
+    init(portfolio: Portfolio, trade: Trade? = nil, known: KnownCards = KnownCards(), log: ScanLog? = nil, answered: @escaping (Card?) -> Void = { _ in },
          restart: @escaping () -> Void = {}, now: @escaping () -> Date = Date.init) {
         self.trade = trade ?? Trade(portfolio: portfolio, now: now)
+        self.known = known
         self.restart = restart
         self.now = now
         self.portfolio = portfolio
@@ -120,10 +128,15 @@ final class ScanModel {
     }
 
     var state: State {
+        if let fetching = known.fetching {
+            if case .failed = phase {} else { return .fetching(fetching) }
+        }
         switch phase {
         case .idle: return .idle
         case .looking: return .looking
         case .unknownSet(let number): return .unknownSet(number)
+        case .otherLanguage(let script):
+            return .otherLanguage(script, coming: known.coming.contains { script.fits($0) })
         case .choose(let cards): return .choose(cards)
         case .failed(let message): return .failed(message)
         case .found:
@@ -198,7 +211,7 @@ final class ScanModel {
             others = update.other ? others + 1 : 0
             let seen = update.present && (update.other || !discarded)
             absences = seen ? 0 : absences + 1
-            let seeing = update.unknownNumber.map(Phase.unknownSet) ?? .looking
+            let seeing = update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
             switch phase {
             // A result stays when its card is gone, but not while another card is being held up:
             // nobody must add the previous one by mistake.

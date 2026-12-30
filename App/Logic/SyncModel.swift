@@ -9,6 +9,8 @@ final class SyncModel {
     enum Trouble: Equatable {
         /// No connection, or the server is down. It goes on by itself.
         case noAnswer
+        /// The phone is full.
+        case noRoom
         /// The server refuses, or the phone can't save.
         case failed
     }
@@ -180,7 +182,7 @@ final class SyncModel {
             signedOut = true
         case .failure(let error):
             agreed = false
-            trouble = error as? ServerError == .noAnswer ? .noAnswer : .failed
+            trouble = error as? ServerError == .noAnswer ? .noAnswer : error.isOutOfSpace ? .noRoom : .failed
             // Also without a sign that the connection is back: it may be the server that was away.
             if open { start(scope, after: Self.retries[min(failures, Self.retries.count - 1)]) }
             failures += 1

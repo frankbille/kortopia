@@ -50,7 +50,7 @@ struct SetView: View {
         }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > titleHeight } action: { scrolledPast = $1 }
         // Only one of the two names at a time, for VoiceOver too.
-        .navigationTitle(scrolledPast ? model.name : "")
+        .navigationTitle(scrolledPast ? Text.name(model.name, in: model.language) : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { SortMenu(order: $order) }
         .onChange(of: scope) { model.settle() }
@@ -58,7 +58,7 @@ struct SetView: View {
         .onChange(of: model.listed, initial: true) {
             model.settle()
             if DebugLaunch.screen == "set-card", missing == nil {
-                let id = "en/\(DebugLaunch.card ?? "sv03.5-151")"
+                let id = DebugScreens.id(DebugLaunch.card ?? "sv03.5-151")
                 missing = model.items(.all, order).first { $0.id == id && !$0.owned }
             }
         }
@@ -74,8 +74,11 @@ struct SetView: View {
         let owned = model.ownedCount, totals = model.totals
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: model.name).font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text.name(model.name, in: model.language).font(.title.bold()).accessibilityAddTraits(.isHeader)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
+                if let label = CardLabel.set(model.id) {
+                    Text(verbatim: label).font(.subheadline).foregroundStyle(.secondary)
+                }
                 if let released = model.released {
                     Text("Released \(PriceText.day(released))")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -124,7 +127,7 @@ struct SetView: View {
         let copies = item.entries.count == 1 ? item.entries[0].copies : []
         return CardCell(card: item.card, detail: detail, value: CardCell.value(worth, known: known, priceText), quantity: item.quantity,
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
-                        spoken: "\(item.card.name), \(detail), \(CardCell.spoken(worth, known: known, priceText))",
+                        spoken: CardLabel.list(item.card.spokenName, [detail, CardCell.spoken(worth, known: known, priceText)]),
                         state: item.owned ? CardCell.state(String(localized: "You have \(item.quantity)"), copies) : Text("Missing"))
     }
 }

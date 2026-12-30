@@ -88,7 +88,7 @@ private struct TradeReviewRow: View {
             HStack(alignment: .top, spacing: 6) {
                 picture
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(typeSize >= .xxLarge ? 3 : 2)
+                    Text.name(of: card).font(.subheadline.weight(.semibold)).lineLimit(typeSize >= .xxLarge ? 3 : 2)
                     setLine
                     VersionAndCondition(card: row.shown, lines: 2)
                 }
@@ -102,7 +102,7 @@ private struct TradeReviewRow: View {
         .background(row.isMissing ? Color.orange.opacity(0.16) : Color(.quaternarySystemFill), in: .rect(cornerRadius: 10))
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken))
+        .accessibilityLabel(Text(spoken))
     }
 
     /// Wrapped under the whole row, which a narrow column needs.
@@ -129,7 +129,13 @@ private struct TradeReviewRow: View {
     }
 
     /// The set gives way before the number does. With large text each has lines of its own.
-    private var setLine: some View {
+    @ViewBuilder private var setLine: some View {
+        if card.isEnglish { englishSetLine } else {
+            LanguageSetLine(card: card, numberOnly: row.card.numberOnly).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var englishSetLine: some View {
         let large = typeSize >= .xxLarge
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
@@ -159,14 +165,14 @@ private struct TradeReviewRow: View {
         }
     }
 
-    private var spoken: String {
-        var parts = [card.name]
+    private var spoken: AttributedString {
+        var parts: [String] = []
         if row.count > 1 { parts.append("×\(row.count)") }
-        parts += [card.setName, card.number]
+        parts += [card.setLabel, card.number]
         if !row.card.version.isEmpty { parts.append(row.card.versionName) }
         if !row.condition.isEmpty { parts.append(CardCondition.name(row.condition)) }
         parts += notes
         if row.card.numberOnly { parts.append(String(localized: "Check the number: this card has no picture to compare")) }
-        return parts.joined(separator: ", ")
+        return CardLabel.list(card.spokenName, parts)
     }
 }

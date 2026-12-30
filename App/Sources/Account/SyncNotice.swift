@@ -4,6 +4,7 @@ extension SyncModel.Trouble {
     var text: String {
         switch self {
         case .noAnswer: String(localized: "The server doesn't answer. It goes on by itself when there is a connection.")
+        case .noRoom: String(localized: "There is no more room on this device. It goes on by itself when there is.")
         case .failed: String(localized: "Something went wrong. The app tries again by itself.")
         }
     }

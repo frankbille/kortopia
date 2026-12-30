@@ -17,7 +17,7 @@ public struct ScanTracker: Sendable {
 
     // Tuned on synthetic frames in the prototype.
     static let minSimilarity: Float = 0.70, minMargin: Float = 0.05
-    static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2
+    static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2, scriptFrames = 2
     static let presentSimilarity: Float = 0.60
     static let abandonedFrames = 8
     static let choices = 12
@@ -32,6 +32,17 @@ public struct ScanTracker: Sendable {
     public var undecided: Bool { settled.isEmpty }
     /// The latest frame clearly showed a card other than those already reported.
     public private(set) var showsOther = false
+
+    /// What the text on the card in view is written with, once it was read the same way often enough. It takes time to read.
+    public var script: CardScript? {
+        let clear = scripts.filter { $0.key != .chinese }
+        return clear.count == 1 ? clear.first { $0.value >= Self.scriptFrames }?.key : nil
+    }
+    private var scripts: [CardScript: Int] = [:]
+
+    /// What the card in view is written with, when none like it is there in a language that is written so.
+    public private(set) var foreign: CardScript?
+    private var foreignFrames = 0
 
     private var streak = 0, tieStreak = 0
     private var streakCard: String?
@@ -56,6 +67,17 @@ public struct ScanTracker: Sendable {
     ///   - now: milliseconds, e.g. `CardRecognizer.now()`.
     public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], now: Double) -> Event {
         showsOther = false
+        if r.foreign {
+            // There is a card, and it is none of those we know. What it looks like says nothing then.
+            present = true
+            absent = 0
+            attemptFrames += 1
+            (streak, tieStreak) = (0, 0)
+            foreignFrames += 1
+            if foreignFrames >= Self.scriptFrames { foreign = r.script }
+            return .none
+        }
+        if r.script != nil || r.confirmed != nil { (foreign, foreignFrames) = (nil, 0) }
         guard let top = r.candidates.first else { return .none }
         present = top.similarity >= Self.presentSimilarity || r.confirmed != nil
         guard present else {
@@ -71,7 +93,7 @@ public struct ScanTracker: Sendable {
         let ties = r.candidates.filter { $0.similarity > top.similarity - Self.minMargin }.map(\.card)
 
         // Everything that could be what is in view: the close matches, and the cards with the same artwork.
-        let alike = (ties + r.sharing).map(\.id)
+        let alike = (ties + r.sharing + r.otherLanguages).map(\.id)
         // Stamps only add up for one and the same card, and a frame that leans on them must show one itself: another card
         // can take its place without an empty frame in between.
         if r.stamped {
@@ -104,7 +126,9 @@ public struct ScanTracker: Sendable {
             }
             return accept(card, .number, alike, now)
         }
-        if settled.contains(top.card.id) || (accepted?.printed).map(r.printed.contains) == true {
+        // The same card in another language, held up right after: the text says so, although the artwork and perhaps the number are the same.
+        let otherLanguage = accepted.flatMap { a in r.script.map { !$0.fits(a.language) } } ?? false
+        if !otherLanguage, settled.contains(top.card.id) || (accepted?.printed).map(r.printed.contains) == true {
             restart()  // still the card we already reported
             return .none
         }
@@ -112,24 +136,26 @@ public struct ScanTracker: Sendable {
         if attemptStart == nil { attemptStart = now }
         attemptFrames += 1
         let strong = top.similarity >= Self.minSimilarity
-        showsOther = strong && settled.isDisjoint(with: ties.map(\.id))
+        showsOther = strong && (otherLanguage || settled.isDisjoint(with: ties.map(\.id)))
         if strong && top.card.id != streakCard && !ties.contains(where: { $0.id == streakCard }) {
-            streak = 0; tieStreak = 0; numbersSeen = [:]  // a different card: drop the previous one's numbers
+            streak = 0; tieStreak = 0; numbersSeen = [:]; scripts = [:]  // a different card: drop what was read on the previous one
         }
+        if let script = r.script { scripts[script, default: 0] += 1 }
         for n in r.printed { numbersSeen[n, default: 0] += 1 }
 
-        let clear = strong && r.margin >= Self.minMargin
+        let clear = strong && r.margin >= Self.minMargin && !r.severalLanguages
         // Promos and energies without artwork. One misread digit is another valid card and there is no picture
         // to catch it, so: same reading three times, no close rival reading, and no artwork that clearly matches.
         let reads = numbersSeen.sorted { $0.value > $1.value }
-        if !clear, let best = reads.first, best.value >= 3, reads.count < 2 || best.value >= 3 * reads[1].value,
+        if !clear, r.script ?? .latin == .latin, let best = reads.first, best.value >= 3, reads.count < 2 || best.value >= 3 * reads[1].value,
            let card = numberOnly[best.key] {
             return accept(card, .numberOnly, alike, now)
         }
         // Artwork that another card has too never says which card it is.
         let onlyOne = r.sharing.isEmpty && !top.card.reprinted
         streak = clear ? (top.card.id == streakCard ? streak + 1 : 1) : 0
-        tieStreak = strong && !(clear && onlyOne) ? tieStreak + 1 : 0
+        let numbered = r.severalLanguages && top.card.printed.map(r.printed.contains) == true
+        tieStreak = (strong || numbered) && !(clear && onlyOne) ? tieStreak + 1 : 0
         if strong { streakCard = top.card.id }
         // The same number was read twice and it is not this card's: don't trust the artwork alone.
         // A promo code counts at once: promos often reuse the artwork of a normal card.
@@ -139,9 +165,9 @@ public struct ScanTracker: Sendable {
             guard top.card.printed != nil else { return n.value >= 2 && n.key.contains("/") }
             return n.value >= 2 || (n.key.contains(" ") && n.key.split(separator: " ").first != code)
         }
-        guard !contradicted else { return .none }
+        guard !contradicted || numbered else { return .none }
         if streak >= Self.artFrames && onlyOne { return accept(top.card, .artwork, alike, now) }
-        var offered = unique(ties + r.sharing)
+        var offered = unique((numbered ? r.candidates.map(\.card) : ties) + r.sharing)
         if stampSeen {
             let stamped = offered.filter(\.stamped)
             // One stamped card is left, and it is the best match or has its artwork.
@@ -181,6 +207,7 @@ public struct ScanTracker: Sendable {
     public private(set) var lastAttempt: (ms: Double, frames: Int) = (0, 1)
 
     private mutating func restart() {
-        attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; stamps = 0; stampedIDs = []
+        attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; scripts = [:]; stamps = 0; stampedIDs = []
+        foreign = nil; foreignFrames = 0
     }
 }

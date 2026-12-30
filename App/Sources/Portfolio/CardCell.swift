@@ -15,7 +15,7 @@ struct CardCell: View {
     /// The condition of the copies, short. Nil: none is set.
     var condition: String? = nil
     /// What VoiceOver says: the card, and then how many we have.
-    let spoken: String
+    let spoken: AttributedString
     let state: Text
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -49,21 +49,21 @@ struct CardCell: View {
                     if checked || quantity > 1 { badge }
                 }
                 .padding(.bottom, 4)
-            Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text.name(of: card).font(.subheadline.weight(.semibold)).lineLimit(1)
             detailLine
             // A price broken over two lines reads as another price.
             Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
         }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken))
+        .accessibilityLabel(Text(spoken))
         .accessibilityValue(state)
         .accessibilityAddTraits(.isButton)
     }
 
     /// With the condition at its end, not by the price, which needs its line to itself.
     @ViewBuilder private var detailLine: some View {
-        let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+        let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).minimumScaleFactor(card.isEnglish ? 1 : 0.7)
         let lines = typeSize.isAccessibilitySize ? 2 : 1
         if let condition {
             let tag = ConditionTag(condition: condition)
@@ -109,11 +109,12 @@ struct CardCell: View {
 
 extension CardCell {
     /// An entry of the portfolio.
-    init(portfolio: Portfolio, entry: PortfolioEntry, priceText: PriceText) {
+    /// - Parameter underSet: the set's header says which language it is.
+    init(portfolio: Portfolio, entry: PortfolioEntry, underSet: Bool, priceText: PriceText) {
         let detail = Self.detail(entry.card, version: entry.version)
         let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
-        self.init(card: entry.card, detail: detail, value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
-                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(worth, known: known, priceText))",
+        self.init(card: entry.card, detail: underSet || entry.card.isEnglish ? detail : "\(LanguageName.name(entry.card.language)) · \(detail)", value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
+                  spoken: CardLabel.list(entry.card.spokenName, [entry.card.setLabel, detail, Self.spoken(worth, known: known, priceText)]),
                   state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
     }
 }

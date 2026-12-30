@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The header of a set in the portfolio. It opens the set.
 struct SetHeader: View {
+    /// Language and set id.
+    let key: String
     let name: String
     /// Copies shown, and copies owned of the set: more than are shown while searching.
     let shown: Int, total: Int
@@ -13,10 +15,12 @@ struct SetHeader: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     title.lineLimit(1)
+                    if let label { label.lineLimit(1) }
                     count
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     title.lineLimit(2).minimumScaleFactor(0.5)
+                    if let label { label }
                     count
                 }
             }
@@ -33,7 +37,12 @@ struct SetHeader: View {
         .padding(.bottom, -8)
     }
 
-    private var title: some View { Text(verbatim: name).font(.headline) }
+    private var title: some View { Text.name(name, in: CardLabel.language(of: key)).font(.headline) }
+
+    /// Of a set in another language than English.
+    private var label: Text? {
+        CardLabel.set(key).map { Text(verbatim: $0).font(.subheadline).foregroundStyle(.secondary) }
+    }
 
     private var count: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {

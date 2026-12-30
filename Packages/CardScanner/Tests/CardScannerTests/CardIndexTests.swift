@@ -59,7 +59,7 @@ struct IndexFiles {
     }
 
     @Test(arguments: [
-        "truncated", "not prints", "too few rows", "bad json", "no prints", "no json", "old geometry", "duplicate id", "wrong folder",
+        "truncated", "not prints", "too few rows", "bad json", "no prints", "no json", "old geometry", "wrong folder",
     ])
     func brokenFilesThrow(how: String) throws {
         let dir = try folder([(new, newValues), (old, oldValues)])
@@ -75,10 +75,6 @@ struct IndexFiles {
             var set = old
             set.geometry = 0
             try set.encoded().write(to: json)
-        case "duplicate id":
-            var set = old
-            set.cards = [entry("aa-1", refs: ["zz-1"])]
-            try set.encoded().write(to: json)
         default:
             var set = old
             set.language = "ja"
@@ -92,12 +88,50 @@ struct IndexFiles {
     }
 }
 
+/// The bytes of the fingerprints alone, as the app has them.
+private func rows(_ values: [Float]) -> Data { Prints.encode(values, dim: dim).dropFirst(Prints.headerSize) + Data() }
+
+struct SeveralLanguagesInTheIndex {
+    private let en = card("a", printed: "1/198"), other = card("b", printed: "2/198"), ja = card("a", printed: "1/198", language: "ja")
+
+    private func index() throws -> CardIndex {
+        try CardIndex([
+            .init(language: "en", cards: [en, other], prints: rows(unit(0) + unit(1) + unit(2) + unit(2)), owners: [0, 1]),
+            .init(language: "ja", cards: [ja], prints: rows(unit(0) + unit(3)), owners: [0]),
+        ], dim: dim)
+    }
+
+    @Test func eachIsSearchedByItself() throws {
+        let found = try index().search(art: unit(0), full: unit(3))
+        #expect(found.map { $0.map(\.card) } == [[en, other], [ja]])
+        #expect(found[1][0].similarity == 1)
+    }
+
+    @Test func theSameArtworkIsFoundInTheOthers() throws {
+        #expect(try index().sharingArtwork(en) == [ja])
+        #expect(try index().sharingArtwork(ja) == [en])
+        #expect(try index().sharingArtwork(other) == [])
+    }
+
+    @Test func fewerFingerprintsThanCardsThrow() {
+        #expect(throws: CardDataError.self) {
+            try CardIndex([.init(language: "en", cards: [en, other], prints: rows(unit(0) + unit(1)), owners: [0, 1])], dim: dim)
+        }
+    }
+
+    @Test func anEmptyIndexFindsNothing() throws {
+        #expect(try CardIndex([], dim: dim).search(art: unit(0), full: unit(0)).isEmpty)
+        #expect(try CardIndex([.init(language: "ja", cards: [], prints: Data(), owners: [])], dim: dim).search(art: unit(0), full: unit(0)) == [[]])
+    }
+}
+
 struct SearchOrder {
     @Test func bestFirstByMeanOfBothPrintsAndBestImage() throws {
-        let cards = [card("a", refs: ["1", "2"]), card("b"), card("none", refs: [])]
-        // a: a poor image and one that matches the artwork only; b: matches both halves.
-        let values = unit(3) + unit(3) + unit(0) + unit(3) + unit(0, 1) + unit(0, 1)
-        let found = try CardIndex(cards: cards, values: values, dim: dim).search(art: unit(0), full: unit(0))
+        let cards = [card("a"), card("b"), card("none", pictured: false)]
+        // a: a poor image and one that matches the artwork only; b: matches both halves. The best of all is nobody's any more.
+        let values = unit(3) + unit(3) + unit(0) + unit(3) + unit(0) + unit(0) + unit(0, 1) + unit(0, 1)
+        let part = CardIndex.Language(language: "en", cards: cards, prints: rows(values), owners: [0, 0, -1, 1])
+        let found = try CardIndex([part], dim: dim).search(art: unit(0), full: unit(0))[0]
         #expect(found.map(\.card.id) == ["en/b", "en/a", "en/none"])
         #expect(abs(found[0].similarity - 0.7071) < 0.001)
         #expect(found[1].similarity == 0.5)
@@ -106,7 +140,7 @@ struct SearchOrder {
     @Test func tiesKeepTheOrderOfTheIndexAndLimitApplies() throws {
         let cards = (0..<40).map { card("\($0)") }
         let index = try CardIndex(cards: cards, values: cards.flatMap { _ in unit(0) + unit(0) }, dim: dim)
-        #expect(index.search(art: unit(0), full: unit(0)).map(\.card) == Array(cards.prefix(25)))
+        #expect(index.search(art: unit(0), full: unit(0))[0].map(\.card) == Array(cards.prefix(25)))
     }
 }
 
@@ -123,7 +157,7 @@ struct SharedArtwork {
 
     @Test func lessIsNeededOfTwoCardsWithTheSameName() throws {
         func named(_ id: String, _ name: String, printed: String? = nil) -> Card {
-            Card(id: "en/\(id)", name: name, number: id, setID: "s", setName: "S", official: 9, refs: [id], printed: printed)
+            Card(id: "en/\(id)", name: name, number: id, setID: "s", setName: "S", official: 9, printed: printed)
         }
         let cards = [named("a", "Mewtwo-EX", printed: "1/9"), named("b", "Mewtwo EX", printed: "2/9"), named("c", "Mew", printed: "1/9"),
                      named("d", "Mewtwo EX", printed: "1/9")]
@@ -135,7 +169,7 @@ struct SharedArtwork {
 
     @Test func lessStillOfTwoThatAreKnownToBePrintedAgain() throws {
         func copy(_ id: String, reprinted: Bool) -> Card {
-            Card(id: "en/\(id)", name: "Magnemite", number: id, setID: "s", setName: "S", official: 9, refs: [id], printed: "\(id)/9",
+            Card(id: "en/\(id)", name: "Magnemite", number: id, setID: "s", setName: "S", official: 9, printed: "\(id)/9",
                  reprinted: reprinted)
         }
         let cards = [copy("1", reprinted: true), copy("2", reprinted: true), copy("3", reprinted: false)]
@@ -146,7 +180,7 @@ struct SharedArtwork {
 
     @Test func cardsDrawnByTwoPeopleNeedMoreThanTheSameName() throws {
         func ivysaur(_ id: String, by illustrator: String?) -> Card {
-            Card(id: "en/\(id)", name: "Ivysaur", number: id, setID: "s", setName: "S", official: 9, refs: [id], printed: "\(id)/9",
+            Card(id: "en/\(id)", name: "Ivysaur", number: id, setID: "s", setName: "S", official: 9, printed: "\(id)/9",
                  illustrator: illustrator)
         }
         let cards = [ivysaur("1", by: "Ken Sugimori"), ivysaur("2", by: "mashu"), ivysaur("3", by: "ken sugimori"), ivysaur("4", by: nil),
@@ -161,15 +195,15 @@ struct SharedArtwork {
     @Test func manyCardsAreSearchedInPieces() throws {
         let cards = (0..<700).map { card("\($0)") }
         let index = try CardIndex(cards: cards, values: cards.indices.flatMap { unit($0 == 600 ? 1 : 0) + unit($0 == 600 ? 1 : 0) }, dim: dim)
-        #expect(index.search(art: unit(1), full: unit(1)).first?.card == cards[600])
+        #expect(index.search(art: unit(1), full: unit(1))[0].first?.card == cards[600])
         #expect(index.values.count == 700 * dim * 2)
     }
 }
 
 struct AmbiguousNumbers {
     @Test func aNumberThatTwoCardsPrintIsNeverEnough() throws {
-        let cards = [card("a", printed: "SH1", refs: []), card("b", printed: "SH1", refs: []),
-                     card("c", printed: "SH2", refs: []), card("d", printed: "SH2"), card("e", printed: "SH3", refs: [])]
+        let cards = [card("a", printed: "SH1", pictured: false), card("b", printed: "SH1", pictured: false),
+                     card("c", printed: "SH2", pictured: false), card("d", printed: "SH2"), card("e", printed: "SH3", pictured: false)]
         let index = try CardIndex(cards: cards, values: unit(0) + unit(0), dim: dim)
         #expect(index.numberOnly == ["SH3": cards[4]])
     }
@@ -185,7 +219,24 @@ struct OlderCards {
         #expect(set.cards.map(set.card).map(\.reprinted) == [true, false])
         #expect(!String(decoding: try CardSet(id: "o", name: "O", releaseDate: "", language: "en", official: 0,
                                               cards: [entry("o-2", refs: [])]).encoded(), as: UTF8.self).contains("reprinted"))
-        let letters = Card(id: "en/x", name: "x", number: "TG01", setID: "s", setName: "s", official: 30, refs: [], printed: "TG1/TG30")
+        let letters = Card(id: "en/x", name: "x", number: "TG01", setID: "s", setName: "s", official: 30, pictured: false, printed: "TG1/TG30")
         #expect(letters.displayNumber == "#TG01")
+    }
+}
+
+struct NumbersOnAsianCards {
+    @Test(arguments: [
+        ("001", "SV2a", 165, "2023-06-16", "ja", "1/165"), ("045", "SV-P", 0, "2022-11-29", "zh-tw", "45/SV-P"),
+        ("010", "SV9", 0, "2025-01-24", "ja", nil), ("001", "neo1", 96, "2000-02-04", "ja", nil), ("A1", "X", 10, "2020-01-01", "ja", nil),
+        ("001", "sv01", 198, "2023-03-31", "en", nil), ("004", "SM7a", 50, "2018-08-03", "ja", "4/60"),
+    ])
+    func whatIsPrinted(number: String, set: String, official: Int, released: String, language: String, printed: String?) {
+        #expect(AsianNumber.printed(number: number, setID: set, official: official, releaseDate: released, language: language) == printed)
+    }
+
+    @Test func bottomLeftSinceTheEndOf2016() {
+        #expect(!AsianNumber.isOnRight(releaseDate: "2016-12-09", language: "ja"))
+        #expect(AsianNumber.isOnRight(releaseDate: "2016-12-09", language: "en"))
+        #expect(AsianNumber.isOnRight(releaseDate: "2015-07-18", language: "ja"))
     }
 }

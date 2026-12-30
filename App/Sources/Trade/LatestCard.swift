@@ -18,6 +18,10 @@ struct LatestCard: View {
                 message("exclamationmark.triangle", Text("The scanner couldn't start"), detail: reason)
             case .unknownSet(let number):
                 message("questionmark.square.dashed", Text("\(ResultPanel.padded(number)): that set isn't in Kortopia yet"))
+            case .otherLanguage(let script, let coming):
+                message("questionmark.square.dashed", ResultPanel.otherLanguage(script, coming: coming))
+            case .fetching(let fetching) where trade.latestID == nil && trade.lastRemoval == nil && trade.finished == nil:
+                FetchingCards(fetching: fetching, trouble: model.known.trouble(), small: true)
             default:
                 if let removed = trade.lastRemoval {
                     removal(removed)
@@ -60,10 +64,16 @@ struct LatestCard: View {
                 }
         }
         .buttonStyle(.plain)
-        let name = Text(saved.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-        let set = HStack(spacing: 0) {
-            Text(verbatim: "\(saved.setName) · ").lineLimit(1)
-            Text(verbatim: saved.number).lineLimit(1).fixedSize()
+        let name = Text.name(of: saved).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+        let set = Group {
+            if saved.isEnglish {
+                HStack(spacing: 0) {
+                    Text(verbatim: "\(saved.setName) · ").lineLimit(1)
+                    Text(verbatim: saved.number).lineLimit(1).fixedSize()
+                }
+            } else {
+                LanguageSetLine(card: saved)
+            }
         }
         .font(.caption).foregroundStyle(.secondary)
         let price = HStack(spacing: 4) {
@@ -122,7 +132,7 @@ struct LatestCard: View {
         }
         // One element for VoiceOver, as the rows are.
         return content.accessibilityRepresentation {
-            Button(row.spoken(priceText, count: count)) { trade.open(row.id) }
+            Button { trade.open(row.id) } label: { Text(row.spoken(priceText, count: count)) }
                 .accessibilityHint(Text("Shows a larger picture"))
                 .accessibilityAction(named: Text("Move to the other side")) { _ = trade.move(row.id) }
                 .accessibilityAction(named: Text("Remove")) { _ = trade.remove(row.id) }

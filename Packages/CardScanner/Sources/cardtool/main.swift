@@ -1,25 +1,22 @@
-// cardtool index [--allow-removal] [--force]   write CardData from .build/catalog and the images in the shared folder
+// cardtool index [--allow-removal] [--force]   fingerprints of .build/catalog beside the card data folder, written into it
 // cardtool photos [dir] [-v]                   replay saved camera frames through the recogniser
-// cardtool scan [n] [prefix] [--no-art]        simulated scans, frame by frame, of random cards
+// cardtool scan [n] [prefix]                   simulated scans, frame by frame, of n random cards of each language
 //               [--each]                       n cards of each series
 //               [--unknown]                    of cards that are left out of the data, so that any accept is wrong
-// cardtool bench                              index load and search time
+//               [--alone]                      one scan at a time, to time a frame
+//               [--language=en,ja]             cards of these languages only
+//               [--out=file]                   a line for each scan
+// cardtool bench                               index load and search time
+//
+// The card data folder is KORTOPIA_CARDDATA, or scanner/cards in the shared folder (KORTOPIA_SHARED), which scripts/scanner_data.py makes.
+// KORTOPIA_LANGUAGES=en,ja loads only some languages for photos and scan.
 import Foundation
 
 let shared = URL(fileURLWithPath: ProcessInfo.processInfo.environment["KORTOPIA_SHARED"]
     ?? NSHomeDirectory() + "/Library/Application Support/Kortopia")
 
-/// The repo's CardData, found from the current directory or set with KORTOPIA_CARDDATA.
-let cardData: URL = {
-    if let path = ProcessInfo.processInfo.environment["KORTOPIA_CARDDATA"] { return URL(fileURLWithPath: path) }
-    var dir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    while dir.path != "/" {
-        let candidate = dir.appendingPathComponent("CardData")
-        if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
-        dir.deleteLastPathComponent()
-    }
-    fail("no CardData folder here or above")
-}()
+let cardData = ProcessInfo.processInfo.environment["KORTOPIA_CARDDATA"].map { URL(fileURLWithPath: $0) }
+    ?? shared.appendingPathComponent("scanner/cards")
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -37,7 +34,13 @@ func waitForTurn() {
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
+/// "--language=ja": the ones with a value.
+let options = Dictionary(arguments.filter { $0.hasPrefix("--") && $0.contains("=") }.map { ($0.prefix { $0 != "=" }.description, String($0.drop { $0 != "=" }.dropFirst())) }) { $1 }
 let flags = Set(arguments.filter { $0.hasPrefix("-") }), values = arguments.filter { !$0.hasPrefix("-") }
+
+if ["photos", "scan", "bench"].contains(values.first), !FileManager.default.fileExists(atPath: cardData.path) {
+    fail("There are no cards in \(cardData.path): run scripts/scanner_data.py first.")
+}
 
 do {
     if values.first != nil { waitForTurn() }
@@ -45,10 +48,10 @@ do {
     case "index": try index(allowRemoval: flags.contains("--allow-removal"), force: flags.contains("--force"))
     case "photos": try photos(values.count > 1 ? URL(fileURLWithPath: values[1]) : shared.appendingPathComponent("scan-photos"), verbose: flags.contains("-v"))
     case "scan":
-        try scan(values.count > 1 ? Int(values[1]) ?? 100 : 100, prefix: values.count > 2 ? values[2] : "",
-                 noArt: flags.contains("--no-art"), each: flags.contains("--each"), unknown: flags.contains("--unknown"))
+        try scan(values.count > 1 ? Int(values[1]) ?? 100 : 100, prefix: values.count > 2 ? values[2] : "", flags: flags,
+                 languages: options["--language"].map { $0.split(separator: ",").map(String.init) } ?? [], out: options["--out"])
     case "bench": try bench()
-    default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] | scan [n] [prefix] [--no-art] [--each] [--unknown] | bench")
+    default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] | scan [n] [prefix] [--each] [--unknown] [--alone] [--language=en,ja] [--out=file] | bench")
     }
 } catch {
     fail("\(error)")

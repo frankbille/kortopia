@@ -7,7 +7,7 @@ struct AddControls: View {
     let added: Int
     let available: Bool
     /// The card's name, for VoiceOver.
-    let card: String
+    let card: AttributedString
     /// In a row of the list: smaller, and no wider than it has to be.
     var compact = false
     let add: () -> Bool
@@ -60,12 +60,12 @@ struct AddControls: View {
 
     private func addOne() {
         guard animated(add) else { return }
-        announce("\(String(localized: "Added (\(added + 1))")), \(card)")
+        announce(CardLabel.list([AttributedString(localized: "Added (\(added + 1))"), card]))
     }
 
     private func undoOne() {
         guard animated(undo) else { return }
-        announce("\(String(localized: "Undone")), \(card)")
+        announce(CardLabel.list([AttributedString(localized: "Undone"), card]))
     }
 
     private func animated(_ change: () -> Bool) -> Bool {
@@ -74,7 +74,7 @@ struct AddControls: View {
         return done
     }
 
-    private func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+    private func announce(_ text: AttributedString) { AccessibilityNotification.Announcement(text).post() }
 }
 
 /// "Add", "Add one more", "Added (2)", or why nothing can be added.

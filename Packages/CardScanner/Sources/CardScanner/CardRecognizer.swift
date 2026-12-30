@@ -4,7 +4,7 @@ import Vision
 
 /// What one camera frame showed.
 public struct FrameResult: Sendable {
-    /// Best artwork matches first.
+    /// Best artwork matches first. Of one language, or of those the card can still be in.
     public var candidates: [Candidate]
     /// Numbers read in the bottom corners.
     public var printed: [String]
@@ -14,10 +14,18 @@ public struct FrameResult: Sendable {
     public var sharing: [Card] = []
     /// The anniversary stamp was seen. Only looked for when that decides between cards with the same artwork or number.
     public var stamped = false
+    /// What the text on the card is written with. Nil: it couldn't be read, or nothing depends on it.
+    public var script: CardScript?
+    /// The card is printed in several languages, and this frame doesn't say which of them it is.
+    public var severalLanguages = false
+    /// Cards in other languages that look the same. They are ruled out, or are among the candidates.
+    public var otherLanguages: [Card] = []
+    /// It is written with something that no card like it is: `script` says what.
+    public var foreign = false
     public var usedEdges = false
-    public var edgesMs = 0.0, artMs = 0.0, numberMs = 0.0
+    public var edgesMs = 0.0, artMs = 0.0, numberMs = 0.0, scriptMs = 0.0
 
-    public var totalMs: Double { edgesMs + artMs + numberMs }
+    public var totalMs: Double { edgesMs + artMs + numberMs + scriptMs }
     public var margin: Float { candidates.count > 1 ? candidates[0].similarity - candidates[1].similarity : 0 }
 
     public init(candidates: [Candidate] = [], printed: [String] = [], confirmed: Card? = nil) {
@@ -29,27 +37,40 @@ public struct FrameResult: Sendable {
 
 /// Recognises the card in a frame. Calls block for tens of milliseconds: use from one background queue.
 public final class CardRecognizer: Sendable {
+    /// The name of how `fingerprints` makes them, which the server knows them by. Another way needs another name.
+    public static let method = "vision2-crop1"
     public let index: CardIndex?
-    private let context = CIContext(options: [.cacheIntermediates: false])
+    private let context: CIContext
 
-    public init(index: CardIndex) { self.index = index }
-    /// Without an index: fingerprints only.
-    package init() { index = nil }
+    /// Without an index it recognises nothing yet, but can be warmed up.
+    public convenience init(index: CardIndex? = nil) { self.init(index, CIContext(options: [.cacheIntermediates: false])) }
+
+    private init(_ index: CardIndex?, _ context: CIContext) { (self.index, self.context) = (index, context) }
+
+    /// The same with other cards, ready at once.
+    public func with(_ index: CardIndex) -> CardRecognizer { CardRecognizer(index, context) }
 
     /// The first use of each Vision model is slow: call this while the camera starts.
     public func warmUp() {
-        _ = try? recognize(frame: CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 1080, height: 1920)))
+        let frame = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 1080, height: 1920)), guide = CardGeometry.guide(in: frame.extent.size)
+        let card = render(frame.cropped(to: guide))
+        _ = try? findCard(in: frame, near: guide)
+        _ = try? fingerprints(card)
+        _ = try? readNumbers(card, in: CardGeometry.numberLeft)
+        _ = try? readScript(card)
     }
 
     // MARK: Frame -> card
 
-    /// - Parameter guide: where the card is expected, in frame pixels from the bottom-left.
-    public func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true) throws -> FrameResult {
-        try recognize(frame: frame, guide: guide, readNumber: readNumber, without: [])
+    /// - Parameters:
+    ///   - guide: where the card is expected, in frame pixels from the bottom-left.
+    ///   - script: `ScanTracker.script`, so that it isn't read again on every frame.
+    public func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true, script: CardScript? = nil) throws -> FrameResult {
+        try recognize(frame: frame, guide: guide, readNumber: readNumber, script: script, without: [])
     }
 
     /// - Parameter without: card ids to leave out, to see what happens to a card that isn't in the data.
-    package func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true, without: Set<String>) throws -> FrameResult {
+    package func recognize(frame: CIImage, guide: CGRect? = nil, readNumber: Bool = true, script: CardScript? = nil, without: Set<String>) throws -> FrameResult {
         guard let index else { return FrameResult() }
         var result = FrameResult()
         let guide = guide ?? CardGeometry.guide(in: frame.extent.size)
@@ -60,53 +81,51 @@ public final class CardRecognizer: Sendable {
         result.edgesMs = Self.now() - t
 
         t = Self.now()
-        var best = crops[0]
+        // The best crop in each language: which one that is must not depend on what the others have.
+        var found: [(list: [Candidate], crop: Int)] = []
         for (i, crop) in crops.enumerated() {
             let p = try fingerprints(crop)
-            let found = index.search(art: p.art, full: p.full).filter { !without.contains($0.card.id) }
-            if i == 0 || found.first?.similarity ?? -1 > result.candidates.first?.similarity ?? -1 {
-                result.candidates = found
-                result.usedEdges = i > 0
-                best = crop
+            for (language, all) in index.search(art: p.art, full: p.full).enumerated() {
+                let list = all.filter { !without.contains($0.card.id) }
+                if i == 0 { found.append((list, 0)) } else if list.first?.similarity ?? -1 > found[language].list.first?.similarity ?? -1 { found[language] = (list, i) }
             }
         }
+        var languages = Languages(found.map(\.list))
+        guard let best = found.max(by: { $0.list.first?.similarity ?? -1 < $1.list.first?.similarity ?? -1 }), let top = languages.top else { return result }
+        result.usedEdges = best.crop > 0
+        result.candidates = best.list
         result.artMs = Self.now() - t
+        guard readNumber else { return result }
 
-        if readNumber {
-            t = Self.now()
-            // The corner where the best match has its number. The other one only when that didn't settle it.
-            var corners = [CardGeometry.numberLeft, CardGeometry.numberRight]
-            if result.candidates.first?.card.numberOnRight == true { corners.reverse() }
-            result.printed = try readNumbers(best, in: corners[0])
-            result.confirmed = Self.confirm(result)
-            if result.confirmed == nil {
-                result.printed += try readNumbers(best, in: corners[1]).filter { !result.printed.contains($0) }
-                result.confirmed = Self.confirm(result)
+        t = Self.now()
+        // The corner where the best match has its number. The other one, and the other crop, only when that didn't settle it.
+        var corners = [CardGeometry.numberLeft, CardGeometry.numberRight]
+        if top.card.numberOnRight { corners.reverse() }
+        let near = Set(found.filter { $0.list.first?.similarity ?? -1 > top.similarity - 2 * ScanTracker.minMargin }.map(\.crop))
+        for crop in [best.crop] + near.subtracting([best.crop]) {
+            for corner in corners where languages.confirmed.isEmpty {
+                let more = try readNumbers(crops[crop], in: corner)
+                languages.printed += more.filter { !languages.printed.contains($0) }
             }
-            result.numberMs = Self.now() - t
-
-            t = Self.now()
-            if let top = result.candidates.first, top.similarity >= ScanTracker.presentSimilarity || result.confirmed != nil {
-                func sharing(_ card: Card) -> [Card] { index.sharingArtwork(card).filter { !without.contains($0.id) } }
-                result.sharing = sharing(top.card)
-                if result.confirmed == nil { result.confirmed = Self.confirm(result) }
-                if let card = result.confirmed, card.id != top.card.id { result.sharing = sharing(card) }
-            }
-            // The straightened outline when there is one: there the stamp is where it should be.
-            let alike = result.sharing + [result.candidates.first?.card, result.confirmed].compactMap { $0 }
-            if alike.contains(where: \.stamped), !alike.allSatisfy(\.stamped) { result.stamped = StampDetector.find(in: crops[crops.count - 1]) }
-            result.artMs += Self.now() - t
         }
-        return result
-    }
+        result.numberMs = Self.now() - t
 
-    /// The card whose number was read, if its artwork is not too far behind the best match, or the same as the best match's.
-    static func confirm(_ r: FrameResult) -> Card? {
-        guard let top = r.candidates.first else { return nil }
-        // The reader can lose a first digit: "14/130" read on "114/130" is not the card numbered 14.
-        let numbers = r.printed.filter { n in top.card.printed.map { $0.count > n.count && $0.hasSuffix(n) } != true }
-        func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
-        return r.candidates.first { $0.similarity > top.similarity - 0.2 && read($0.card) }?.card ?? r.sharing.first(where: read)
+        t = Self.now()
+        func sharing(_ card: Card) -> [Card] { index.sharingArtwork(card).filter { !without.contains($0.id) } }
+        if top.similarity >= ScanTracker.presentSimilarity || !languages.confirmed.isEmpty { languages.sharing = sharing(top.card) }
+        result.artMs += Self.now() - t
+        if languages.needsScript {
+            t = Self.now()
+            languages.script = try script ?? readScript(crops[best.crop])
+            result.scriptMs = Self.now() - t
+        }
+        t = Self.now()
+        languages.settle(into: &result, sharing: sharing)
+        // The straightened outline when there is one: there the stamp is where it should be.
+        let alike = result.sharing + [result.candidates.first?.card, result.confirmed].compactMap { $0 }
+        if alike.contains(where: \.stamped), !alike.allSatisfy(\.stamped) { result.stamped = StampDetector.find(in: crops[crops.count - 1]) }
+        result.artMs += Self.now() - t
+        return result
     }
 
     // MARK: Steps
@@ -140,6 +159,16 @@ public final class CardRecognizer: Sendable {
         return CardNumberParser.numbers(in: (r.results ?? []).map {
             CardNumberParser.Line(strings: $0.topCandidates(3).map(\.string), box: $0.boundingBox)
         })
+    }
+
+    private func readScript(_ card: CGImage) throws -> CardScript? {
+        let r = VNRecognizeTextRequest()
+        r.recognitionLevel = .accurate
+        r.usesLanguageCorrection = false
+        r.recognitionLanguages = ["ja-JP", "zh-Hant", "zh-Hans", "en-US"]
+        r.regionOfInterest = CardGeometry.text
+        try VNImageRequestHandler(cgImage: card).perform([r])
+        return CardScript(of: (r.results ?? []).compactMap { $0.topCandidates(1).first?.string })
     }
 
     private func findCard(in frame: CIImage, near guide: CGRect) throws -> VNRectangleObservation? {

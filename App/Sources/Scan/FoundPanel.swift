@@ -12,15 +12,21 @@ struct FoundPanel: View {
                 picture
                 VStack(alignment: .leading, spacing: 2) {
                     title
-                    Text(verbatim: "\(result.card.setName) · \(result.card.displayNumber)")
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                    Group {
+                        if result.card.isEnglish {
+                            Text(verbatim: "\(result.card.setName) · \(result.card.displayNumber)").lineLimit(1).minimumScaleFactor(0.75)
+                        } else {
+                            LanguageSetLine(card: SavedCard(result.card))
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
                     note
                     Spacer(minLength: 0)
                     VersionChips(versions: result.card.versions, version: result.version, prices: result.prices,
                                  added: Set(result.added.keys)) { model.select(version: $0) }
                 }
             }
-            AddControls(added: result.addedCount, available: model.portfolio.available, card: result.card.name,
+            AddControls(added: result.addedCount, available: model.portfolio.available, card: result.card.spokenName,
                         add: { model.add() }, undo: { model.undo() })
         }
         .padding(14)
@@ -44,13 +50,13 @@ struct FoundPanel: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: result.card.name))
+        .accessibilityLabel(Text(result.card.spokenName))
         .accessibilityHint(Text("Shows a larger picture"))
     }
 
     private var title: some View {
         HStack(spacing: 4) {
-            Text(result.card.name).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.5)
+            Text.name(of: result.card).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.5)
             Spacer(minLength: 0)
             Menu {
                 Button("Wrong card", systemImage: "xmark.circle", role: .destructive) { model.reject() }

@@ -25,7 +25,7 @@ struct RecentRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityHidden(true)
                     }
-                    AddControls(added: line.added, available: model.portfolio.available, card: scan.card.name, compact: true,
+                    AddControls(added: line.added, available: model.portfolio.available, card: scan.card.spokenName, compact: true,
                                 add: { model.add(to: scan.id, version: line.version) },
                                 undo: { model.undo(from: scan.id, version: line.version) })
                         // With two versions, VoiceOver says which one the buttons are for.
@@ -41,11 +41,12 @@ struct RecentRow: View {
     /// One element for VoiceOver, with the price of every version.
     private func texts(owned: String?, lines: [ScanModel.Line]) -> some View {
         let added = lines.map(\.added).reduce(0, +)
-        let spoken = [scan.card.name, scan.card.setName, scan.card.displayNumber, owned].compactMap { $0 } + lines.map { price($0.version) }
+        let spoken = CardLabel.list(scan.card.spokenName, [scan.card.setLabel, scan.card.displayNumber, owned].compactMap { $0 }
+            + lines.map { price($0.version) })
         return VStack(alignment: .leading, spacing: 2) {
             Group {
-                Text(scan.card.name).font(.headline)
-                Text(verbatim: "\(scan.card.setName) · \(scan.card.displayNumber)").font(.caption).foregroundStyle(.secondary)
+                Text.name(of: scan.card).font(.headline)
+                Text(verbatim: "\(scan.card.setLabel) · \(scan.card.displayNumber)").font(.caption).foregroundStyle(.secondary)
             }
             // Room for the X.
             .padding(.trailing, typeSize.isAccessibilitySize ? 0 : 28)
@@ -61,7 +62,7 @@ struct RecentRow: View {
         // All of the price, also in a tall row with very large text.
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken.joined(separator: ", ")))
+        .accessibilityLabel(Text(spoken))
         .accessibilityValue(added > 0 ? Text("Added (\(added))") : Text(verbatim: ""))
     }
 

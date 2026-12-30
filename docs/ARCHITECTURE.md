@@ -5,8 +5,7 @@ Cards, prices, pictures and the portfolio come from the user's own server ([kort
 the app keeps a copy and works without a connection.
 
 - `Packages/CardScanner`: recognising cards. Camera, recogniser, decision rules, card list and search, and `cardtool`, the command-line
-  tool that builds and checks the card data. Knows nothing about portfolios or prices: frames go in, a `Card` comes out.
-- `CardData/`: the cards the scanner knows, one pair of files per set. The app bundles the folder. Made by `scripts/update_cards.sh`.
+  tool that makes fingerprints and checks the scanner. Knows nothing about portfolios or prices: frames go in, a `Card` comes out.
 - `Packages/KortopiaKit`: the server, signing in to it, the sync, and what is kept of it on the phone: the portfolio, the cards and prices (SQLite
   through GRDB) and the pictures. Knows nothing about the scanner.
 - `App/Logic`: what the app decides, without needing iOS. The app compiles it, and so does KortopiaKit's package as the target `AppLogic`
@@ -39,15 +38,14 @@ Settled with the owner or learned the hard way; don't undo them by accident.
 
 - **A portfolio entry is a copy** of the card's name, number, set and versions (`SavedCard`), not a reference to the card list. New or
   changed card data can never break a portfolio.
-- **Card ids never change or disappear**: language + "/" + the source's id, such as `en/sv01-001`. The server has the same ones: a scanned card
-  finds its name, versions, price and picture by its id. `cardtool`
-  refuses to drop one, and `scripts/check_card_ids.sh` compares with `main`.
-- **Every card has a language** and nothing but the tool that makes `CardData` assumes TCGdex, because Japanese and Chinese cards will be added.
+- **Card ids never change or disappear**: language + "/" + the source's id, such as `en/sv01-001`. They are the server's: saved portfolios point to them.
+- **Every card has a language**, and nothing in the app assumes where the cards come from.
 - **One row for each physical copy**, on the phone and on the server. The app shows them as one entry per card and version ("normal", "reverse",
   "reverse-pokeball"...) with a quantity. The scanner recognises the card, not the version.
 - **Card images are copyrighted** and never in the repo, nor in the app. The app fetches a picture from the server when it is shown, and keeps it.
   Without a connection a card whose picture isn't on the phone shows its name and number.
-- **What the scanner needs stays in the app** (`CardData`): scanning works before anything has come from the server, and without it.
+- **What the scanner needs comes from the server**, the cards and their fingerprints, and is kept on the phone: once it has come, scanning works without
+  a connection.
 - **Prices**: Cardmarket's trend in euro, else its lowest offer, as the server has them. There are no other prices in the app.
   - **Shown in the currency the user wants**, with the European Central Bank's rates. They are stored, added up and compared in euro. See "The currency prices are shown in".
   - A copy with a condition is worth a share of it. See "What a copy is worth".
@@ -72,7 +70,7 @@ nothing without the verifier that only this attempt has.
   that the cards are still on the server only when the server has just said so (`SyncModel.loss`).
 
 **The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite`, and in `servers/<hash of the address>/` the cards and prices
-(`catalog-<version>.sqlite`) and the pictures. They are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
+(`catalog-<version>.sqlite`), the scanner's fingerprints and the pictures. The first two are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
 second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again. A new
 table, as the one for the exchange rates, is a migration instead, and what is there stays.
 
@@ -81,7 +79,8 @@ meanwhile harms nothing. Only `pictures` and what a deletion that was cut off ha
 in the same folder, and the portfolio, what waits to be sent and the saved scans are elsewhere. `PictureDeletionTests` compares every other file before and after.
 On a Mac, 40,000 pictures take 1 second to count and 6 to delete. Neither makes a download or the scanner wait.
 
-**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
+**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, cards and fingerprints in English, so that scanning can begin, and then
+the same for the other languages, page by page. Each page is saved together with the cursor that says how far
 it came, so it can be cut off anywhere and goes on from there. **Another kind of data** is one more
 `Feed` with its table. The exchange rates aren't one: they are a single small
 answer, asked for with its ETag, and take the place of the ones before. They are fetched beside all the rest, so a server that is slow with them, or fails, holds back neither changes nor prices.
@@ -107,6 +106,21 @@ answer, asked for with its ETag, and take the place of the ones before. They are
 requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 5 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
+
+### The cards for the scanner
+
+Everybody gets the fingerprints of all cards in all languages: there is nothing to choose. In December 2026 that is 42,600 of them, about 133 MB to fetch, of which
+65 MB are the English ones, and about 138 MB on the phone. After that only what is new.
+
+- **`FingerprintStore`** keeps them as one file for each language, 3,072 bytes for each, and a small database that says whose each row is. The scanner maps the
+  files, so a row that is saved is **never written over or moved**: new ones go last, and when too many are nobody's, another file is made and takes over. The rows are on the disk before
+  the database counts on them. So a download that is cut off, a phone that is full or an app that is closed leaves what was there.
+- **A language is scanned when all of it is here** (`KnownCards`), cards and fingerprints: with half a language a card could be taken for the one that looks like it. English comes first,
+  so that is what the scanner starts with. Until then the panel says how far it is, or why nothing comes. The other languages join while the scanner runs.
+- What is there goes on being used while something newer comes, also when the server says "start over".
+- They stay when the user signs out, like the pictures, so the next one can scan at once.
+- `CardRecognizer.method` is how the fingerprints are made, and the app asks for that kind only. A server without it answers 404: the app says so and goes on with what it has.
+- iOS gives the app about half a minute after it is left. Then the download stops, and goes on when the app is open again.
 
 ## The condition of a card
 
@@ -257,14 +271,15 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 The approach was settled in a prototype and works; build on it rather than researching it again. It uses only Apple's Vision framework.
 
 1. **Crop**: the guide on the screen, and also the card's own outline when one is found that overlaps the guide by more than 60%.
-2. **Fingerprint** the artwork and the whole card (`VNGenerateImageFeaturePrintRequest`, revision 2) and compare with every card, brute force.
+2. **Fingerprint** the artwork and the whole card (`VNGenerateImageFeaturePrintRequest`, revision 2) and compare with every card, brute force, each language by itself.
 3. **Read the number**: bottom left on cards since 2017, bottom right before. The corner where the best artwork match has it is read
    first, and the other one only when that didn't confirm a card. The forms are "12/198", "60a/122", "TG1/TG30", "SL1" (also SH, AR, RT)
-   and promo codes such as "SVP 45" and "SWSH 1".
+   and promo codes such as "SVP 45" and "SWSH 1", and "12/SV-P" on Asian ones.
 4. **Look for the stamp** (`StampDetector`), only when the cards it could be are both with and without the anniversary stamp: a flat
    yellow mouse head with black-tipped ears and a red digit on each cheek. It looks at the colours of the straightened card and
    takes about 2 ms.
-5. **Decide** over several frames (`ScanTracker`, where the thresholds are):
+5. **Read what the text is written with** (`CardScript`), only when something depends on it. See "Which language" below.
+6. **Decide** over several frames (`ScanTracker`, where the thresholds are):
 
 | Outcome | Rule |
 |---|---|
@@ -272,7 +287,8 @@ The approach was settled in a prototype and works; build on it rather than resea
 | Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number, and no other card with the same artwork. |
 | Accept by number only | The card has no reference image: the same code read 3 times, a code no other card has, no close rival, no clear artwork match. |
 | Accept by stamp | The stamp is seen in 2 frames and only one of the cards it could be has one. With two, the question is only between them. |
-| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). |
+| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). Also when the text can't say which language it is. |
+| Another language | The text is written with something that none of the cards it looks like is, in 2 frames. The panel says which language, and that the card isn't here. |
 | Gone | Similarity below 0.60 for 5 frames. The same card can then be scanned again. |
 
 "The same artwork" is decided while scanning (`CardIndex.sharingArtwork`), by comparing the artwork of the card with every other:
@@ -280,6 +296,20 @@ similarity of 0.90, 0.80 for cards with the same name, or 0.65 for two cards mar
 cards that are printed again (same name, text and illustrator) in a set of reprints, or as a card there is no picture of. Cards with the
 same name and number always count, whatever they look like. Two cards known to be drawn by different people need 0.90, as if their
 names differed.
+
+### Which language
+
+The same artwork is printed in several languages, often with the same number, so neither says which card it is. **The language is read, never guessed** (`CardLanguage.swift`).
+
+- **Each language is searched by itself**, and within one everything is decided as if there were no others. So English cards aren't asked about more often because the Japanese ones are there.
+- **The script** is read from the text in the lower half of the card: kana is Japanese, and traditional and simplified Chinese are told apart by the characters that only one of them has.
+  Too few letters, or a mix, says nothing. It takes 100 to 150 ms, five times as long as anything else, so it is read only when several languages are possible, when the card may be in another language than English, or when there
+  is only the artwork to go by. After two equal readings it isn't read again for that card.
+- **In English** the number or the artwork is enough, as before. **For the others the text has to say it too**, and a number counts only for one of the three best matches: sets of the same size are
+  many, and a card may be known in only one of its languages.
+- When the text can't be read the app asks, also when only one card is left to choose from: the same card may exist in a language that Kortopia doesn't have it in.
+- **The number isn't in the data for Asian cards.** It is made from the card's number and the size of its set (`AsianNumber`). Three sets have a wrong size at the source and are corrected there.
+- A new language is a line in `CardLanguage.all`, what it is written with in `CardScript`, and the checks below.
 
 What was learned:
 
@@ -300,108 +330,38 @@ What was learned:
 - The plain wide-angle camera starts fastest. It is zoomed so that a card fills the guide at the closest distance the lens can focus.
 - The first Vision call is slow, so a dummy frame is run while the camera starts.
 - Fingerprints made on the Mac work on the iPhone, as long as the Vision revision and the crop regions are the same. If either changes, raise
-  `CardGeometry.version` and rebuild all card data (`scripts/update_cards.sh --force`).
+  `CardGeometry.version`. That is a new method (`CardRecognizer.method`): all fingerprints on the server have to be made again before the app can scan with it.
 
 ## Card data
 
-`CardData/<language>/<set>.json` lists the cards of a set, and `<set>.prints` holds their fingerprints as half-precision numbers, 3 KB per
-image. A new set only adds files, so `git` history stays small and the other sets stay as they are (a set can gain a `reprinted` mark
-when its cards are printed again). `stamped` marks the cards with the anniversary stamp, from TCGdex and a short list in
-`tcgdex.py`, and `illustrator` is there for cards whose name another card has too. The fingerprints stay in half precision in memory too: the files are mapped, and converted a
-few rows at a time while searching.
-
-Together, the lists and fingerprints are the **card index**, and it is in git: a new worktree has it, and nothing has to be made again.
-What is in it is English cards since 1999, without jumbo cards and the digital game (`tcgp`).
-
-### Adding cards
-
-When a new set is out, or TCGdex has got pictures it lacked:
-
-1. `scripts/update_cards.sh`. It needs ImageMagick (`brew install imagemagick`). It downloads what is new, makes the missing fingerprints, and says what was added; without news it takes half
-   a minute and changes nothing.
-2. Check the scanner, see below: also cards that were there before can now have a lookalike.
-3. Commit the changes in `CardData`, and update the counts here.
-
-- `--refresh` fetches the details of every card again (over 20,000 requests). Otherwise versions and illustrators stay as they were first fetched.
-- `--force` makes every fingerprint again. Needed when a picture in `images` was replaced under the same name.
-- `Packages/CardScanner/Tools/tcgdex.py` lists the series. It writes a catalog, `.build/catalog/<language>.json`, that doesn't say where it came
-  from, and `cardtool` reads only that. A new source needs a tool that writes the same.
-- **Before adding another language**, make the names of its pictures its own: `images` and `cards` have no folder per language, the
-  names are TCGdex ids, and the Japanese ones may be the same as English ones.
-
-21,439 cards, 21,441 reference images: `CardData` is 68 MB. The server has the same card ids. A card that is only in one of them is still found: one that
-the server lacks has no price or picture, and one that the scanner lacks is only on the set's screen.
-
-**Where the pictures come from.** The first of these that has the card is used, one source at a time:
-
-| Source | Name of the picture | Cards | Which card is which |
-|---|---|---|---|
-| TCGdex | `<id>` | 19,857 | Its own ids. 59 of them are only in its list of files (`assets.tcgdex.net/index.json`), not with the card |
-| images.pokemontcg.io | `<id>`, new ones `<id>.pokemontcg` | 876 | `Tools/sources.py`, checked by name |
-| CardCorpus | `<id>.cardcorpus` | 675 | `Tools/cardcorpus.json`, one picture for each card, every one checked |
-
-- **A better source wins by itself**: on the day TCGdex has a picture, `update_cards.sh` fetches it, and the card's fingerprint is
-  made from it. That works because no picture is ever replaced under the same name. Where a picture from pokemontcg.io has the plain
-  name, TCGdex's is called `<id>.tcgdex`. `Tools/test_tcgdex.py` tests this.
-- `image` in the lists is TCGdex's address of the picture. Only the tools use it.
-- TCGdex sometimes names the wrong illustrator, and the scanner takes two cards by different people for different artwork. `ILLUSTRATORS` in
-  `Tools/sources.py` corrects the one that was found: a trainer kit's Piplup, which has the artwork of DP 93.
-- **More cards from CardCorpus**: find the card in https://pokemon.cardcorpus.com/v1/cards/english.json by set, number and name, and
-  put `picture.front.image` in `Tools/cardcorpus.json`. Look at the picture before committing: the name and the number printed on it have to
-  be the card's. In doubt, leave it out.
-- pokemontcg.io is closing: its API stops on 1 March 2027, and nobody says what happens to the pictures. We have the ones we use.
-
-Still without a picture (listed in `.build/catalog/missing-images.txt` after an update): one card, MEP 120 (Celebratory Fanfare). It has the
-artwork of MEP 028, so the scanner compares with that picture (`SAME_ARTWORK`) and the number tells them apart; without a number it asks. Any
-other card without a picture is recognised by its number when that is a code no other card has, and otherwise not at all.
-
-Cards with neither an image nor a usable number are left out. The 30th Classic Collection uses the images of the original printings.
-
-### Sources of pictures that were looked at
-
-For #12, on 28 December 2026, with cards from the list of the 732 that had no picture, MEP 106 among them. None of them grants a right to the
-artwork itself, which belongs to The Pokémon Company; that is also so for the two we had. "Cards" is how many of the 732 it has.
-
-| Source | Cards | Pictures | Free, key | What its terms say | Japanese, Chinese |
-|---|---|---|---|---|---|
-| **TCGdex**, files its API doesn't mention | 53 | 600x825, clean | Free, no key | [FAQ](https://tcgdex.dev/faq): "please be considerate" | Both, Japanese far from complete |
-| **CardCorpus** (chosen) | 730 | Clean. Of 23 looked at, 14 are 733x1024 and 9 between 255 and 358 wide, MEP 106 among them (320x446) | Free, no key | [Allowed](https://huggingface.co/datasets/cardcorpus/pokemon-card-pictures/blob/main/LICENSE.md): "They are shared for research and for identifying cards. No licence to them is granted here" | 36,683 Japanese, 21,098 simplified and 16,131 traditional Chinese |
-| images.pokemontcg.io (had it already) | 3 more | About 700x990 | Free, no key | No terms to be found. "The Pokémon TCG API is deprecated" | No |
-| Scrydex | About 695 | Up to 734x1024, the sharpest | Pictures open; its API costs from $29 a month | [Unclear](https://scrydex.com/terms): not "Use automated systems or excessive request patterns inconsistent with normal commercial usage" and not "redistribute, mirror" | Japanese |
-| PkmnCards | About 533 | 733x1024 | Free, no key | [Unclear](https://pkmncards.com/terms/), written for its members: "You may not place undue burden on PkmnCards through the use of automated means" | No |
-| Limitless TCG | About 169 | 736x1024 | Free, no key | None found, so unclear | Japanese |
-| Serebii | About 170, a guess | 737x1024 | Free, no key | None found, so unclear | Japanese |
-| Pokumon | About 20, a guess | 320x447 | Free, no key | None found, so unclear | Japanese |
-| pokemon.com | Not tried | Not tried | Free, no key | [Forbidden](https://www.pokemon.com/us/legal/terms-of-use): "Download quantities of content to a database for any reason" | |
-| Pokellector | Not tried | Not tried | Free, no key | [Forbidden](https://www.pokellector.com/terms): "You agree not to use automated means to interact with the data we store without written permission" | |
-| TCGplayer, also through tcgcsv.com and tcgapi.dev | Not tried | Not tried | No new keys are given | Its terms couldn't be opened. [tcgcsv](https://tcgcsv.com/faq) on the pictures: "For the most part, you can't" | |
-| PokéWallet, pokemonpricetracker.com, JustTCG | Not tried | Not tried | A key, so an account | Made for prices. [PokéWallet](https://www.pokewallet.io/terms-conditions), the only one of them with pictures of its own: not "Use automated systems (bots, scrapers) without explicit permission" | Japanese |
-| malie.io, eBay, pkmn.gg, Card Codex, PokeTrace | Not tried | Not tried | | Forbidden by their terms or `robots.txt` | |
-| Cardmarket, CardTrader, PriceCharting, Bulbapedia, TCG Collector, PokéCardex | Not tried | Not tried | | They turn automatic visitors away, so their terms weren't read | |
-| pokemon-card.com (Japan) | None in English | Not tried | Free, no key | [Forbidden](https://www.pokemon-card.com/policy.html): copying data from the site is firmly refused | Japanese |
-
-**Why CardCorpus**: it has nearly all of them, and it is the only one that says itself that its pictures are there to be fetched by programs, for identifying
-cards. Our script fetches one a second and only those we lack, because CardCorpus asks not to be crawled for every picture.
-
-What is weak about it: it is new (the project is from 2026), nobody says who is behind it, and it doesn't say where its pictures come
-from. A holder of rights can have a picture removed. It can disappear, but then we still have what we fetched, and the fingerprints are in git.
+The cards in English, Japanese and traditional and simplified Chinese, their pictures, prices and the scanner's fingerprints all come from the server.
+Nothing about them is in git or in the app. [kortopia-sync](https://github.com/frankbille/kortopia-sync) fills the server: where the cards and pictures
+come from is described there, and it makes the fingerprints with `cardtool index` from a commit of this repo that it names. So a change of `index`, or of
+how fingerprints are made, has to reach it too.
 
 ### The shared folder
 
-`~/Library/Application Support/Kortopia` on the owner's Mac is the cache for what can't be in the repo, shared by all worktrees:
+`~/Library/Application Support/Kortopia` on the owner's Mac is for what can't be in the repo, shared by all worktrees:
 
 | Folder | What | If it is lost |
 |---|---|---|
-| `images` | Reference images, 1.6 GB | `update_cards.sh` downloads them again |
-| `cards` | TCGdex's details of each card | `update_cards.sh` downloads them again |
+| `scanner` | The cards, fingerprints and pictures for checking the scanner | `scripts/scanner_data.py` makes them again |
 | `scan-photos` | Real camera frames with the right answers | **Gone.** Never delete or change them: they can't be made again, and are the best test there is |
+| `images` | Pictures of English cards from when the repo made the card data. `scripts/smoke.sh` and `-pictures` show them for the sample cards | The sample cards show name and number |
 
-- Files are only added, so a branch can add cards without disturbing the others. Never delete or replace any while another session may be working.
-- `update_cards.sh` and `cardtool` take turns between worktrees, with a lock on the folder: "waiting for another worktree" is not an error.
-- `thumbs`, small pictures that the app had inside before the server came, isn't used any more. Leave it while an older branch may still be built.
+- Never delete or replace anything while another session may be working.
+- `cardtool` takes turns between worktrees, with a lock on the folder: "waiting for another worktree" is not an error.
+- `cards` and `thumbs` aren't used any more. Leave them, and `images`, while an older branch may still be built.
 - `KORTOPIA_SHARED` points the scripts to another folder, to try something out.
 
 ### Checking the scanner
+
+The checks use the real cards, which `scripts/scanner_data.py` puts in the shared folder. Run it once before the first check, and again for new cards.
+It asks no server: it reads the cards and pictures that [kortopia-sync](https://github.com/frankbille/kortopia-sync)'s import has kept on this Mac
+(`~/Library/Application Support/kortopia-sync`), with kortopia-sync's own code, which it fetches from GitHub, and makes the fingerprints with this
+checkout's `cardtool`. It needs Xcode. The first time takes about 8 minutes, and seconds when nothing is new.
+
+The tests need none of this: they use invented data, and no server or password.
 
 ```sh
 swift run -c release --package-path Packages/CardScanner cardtool photos      # real camera frames; -v for each one
@@ -412,15 +372,26 @@ swift run -c release --package-path Packages/CardScanner cardtool bench       # 
 ```
 
 Baseline for `photos`: 48 frames, 44 decided or asked correctly (8 of them by asking: 30th Classic cards whose stamp isn't found, mostly
-sideways ones, and a few lookalikes), **0 wrong**, 4 undecided. It replays one saved frame per scan, so it is harsher than live scanning. `scan 45 --each`: 856
-scans, 766 right, 82 asked, 2 asked without the right card (energies of the trainer kits), 6 undecided, 0 wrong. `scan 400 --unknown`: 2 to 3%
+sideways ones, and a few lookalikes), **0 wrong**, 4 undecided. It replays one saved frame per scan, so it is harsher than live scanning. All languages are always
+loaded, and **0 wrong** is what counts in each:
+
+| Check | Scans | Right | Asked | Undecided | Wrong |
+|---|---|---|---|---|---|
+| `scan 45 --each --language=en` | 856 | 770 | 81, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
+| `scan 300 --language=ja` | 300 | 289 | 11 | 0 | 0 |
+| `scan 300 --language=zh-tw` | 300 | 261 | 35 | 4 | 0 |
+| `scan 300 --language=zh-cn`, all there are | 48 | 26 | 20 | 2 | 0 |
+
+Many simplified Chinese ones are asked about because the set is mostly trainers and energies with little text on them, so the language can't be read. The right card is then the
+only choice. There are no real photos of Asian cards yet. `scan 400 --unknown`: 2 to 3%
 accepted as another card, nearly all on a number shared with a card that looks faintly alike. Simulated scans are easier than real ones and
 only good for catching regressions, and there are no real photos of cards from before 2023.
 
 A misread digit can still give a wrong card in a simulated scan, when another card with the same name has that number: COL 62 Magmar is taken for HGSS 2-52 in 5
 of 200 scans. The same energy in one trainer kit has several numbers, so there it can be the wrong one of them.
 
-On a Mac: the cards load in about 70 ms, and a search takes about 1 ms.
+On a Mac: the 42,600 cards load in about 60 ms, and a search takes about 2 ms. A frame takes about 62 ms for an English card, and 130 ms for a Japanese or Chinese one, whose text is
+read (`scan 200 --alone`, which looks at one frame at a time). The cards take 12 MB of memory, and what Vision loads to read the text 50 MB.
 
 The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
 To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier
@@ -482,7 +453,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   top of the portfolio is used, the sheet opens on signing in at once.
   - The language is changed in iOS. `UIPrefersShowingLanguageSettings` makes iOS show the choice also on a phone with only one language.
   - The sizes are counted each time the screen opens, behind everything else, and the counting stops when it closes.
-  - The cards and the newest set are the scanner's own (`CardData`), not the server's: what can be scanned.
+  - The cards and the newest set are the server's, in all languages, as far as they have come.
   - The sources are what the server's data comes from today: `kortopia-sync` has them. Change the texts when it gets another. The exchange rates the server
     gets by itself, from the European Central Bank.
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
@@ -492,6 +463,10 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   moves, only the dot is drawn again (`Finger`).
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
   "2 of your 6 cards" while a search hides some of them. It opens the set screen.
+- **The language is said in words** on every card that isn't in English, with the set's code, which is printed on those cards and which anybody can read: "Japanese · SV2a" (`CardLabel`, `LanguageSetLine`).
+  English cards look as before, except where the user chooses between languages. The names are the server's, in the card's language: it has no English ones for them. VoiceOver reads each in its language.
+  - Searching the portfolio finds them by language and code too, and by half and full width letters alike.
+  - **An id is never used without its language**: the same id after it is another card in another language, with another price, or none.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
   never pile up. The card can be removed or change version meanwhile: `Portfolio.current` finds the entry that has its copies now, and
   when there is none, the set has a close button instead of a way back.
@@ -513,7 +488,6 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
 
 | Changed | What runs |
 |---|---|
-| Only `CardData` | The card data's own tests, and that no card id is gone |
 | `Packages/CardScanner` | The scanner's tests; also the app logic's and the app if the library itself changed |
 | `Packages/KortopiaKit` | Its tests, the app logic's, the app |
 | `App/Logic` | The app logic's tests, the app |
@@ -525,9 +499,12 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
   -scheme Kortopia -configuration Release -destination 'platform=iOS,id=<id>' -derivedDataPath .build/dd-phone -allowProvisioningUpdates build`, and
   install with `xcrun devicectl device install app --device <id> .build/dd-phone/Build/Products/Release-iphoneos/Kortopia.app`. That keeps the portfolio.
   Uninstalling the app deletes what hasn't been sent to the server, and the scans saved for testing. If signing fails, the owner has to run it once from Xcode.
-- `scripts/try_server.py` runs a server to try the app against, with invented cards, a pretend provider and https, and can lose answers, end sessions,
-  go away and so on. Its help says how. It needs the server as a jar or an image, and Docker for the
-  server's database, a PostgreSQL of its own that is removed afterwards. With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Never use the owner's own server, or write its address anywhere.
+- `scripts/try_server.py` runs a server to try the app against, with invented cards in all four languages, a pretend provider and https, and can lose
+  answers, end sessions, go away and so on. Its help says how. It needs the server as a jar or an image, and Docker for the
+  server's database, a PostgreSQL of its own that is removed afterwards:
+  `scripts/try_server.py --image ghcr.io/frankbille/kortopia-server:latest`. When it says READY, trust the CA it printed in the simulator, give the app
+  the address and sign in as mira: everything up to scanning then works on invented data. Its fingerprints are invented too; with `--scan` they are made
+  from the pictures, so that those can be scanned (not in a simulator, see "Pitfalls"). With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -539,17 +516,20 @@ GitHub starts the app.
 ## Launch arguments
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
-  such as `images` in the shared folder.
+  such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
 - DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+  `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|`
   `conditions|condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
+- DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
 - DEBUG: `-rates none` is the sample data before any exchange rates have come. The ones it has otherwise are invented.
 - DEBUG: `-screen trade` is trade mode with `-trade <n>` cards on each side, 4 without it and 0 for none. `trade-list` is the list on an iPhone, `trade-card` a card on our side opened. Without `-preview`
-  it is the user's own comparison, and `-card <id,id>` scans those cards.
+  it is the user's own comparison, and `-card <id,id>` scans those cards. With `-preview` those are first on our side, and the first is also the latest one scanned.
 - DEBUG: `-screen trade-done` is the overview of what finishing does, `trade-attention` with cards of ours that aren't in the portfolio, in another version and
   in another condition, `trade-finished` after confirming, `trade-undo` that closed again, and `trade-changed` after the portfolio changed behind the overview.
-- DEBUG: `-screen set` opens the set `-set <id after the language>` (without it `sv03.5`), `set-card` also the preview of the missing card
+- An id without a language in front is an English one, here and for `-card`: `ja/SV2a`.
+- DEBUG: `-screen set` opens the set `-set <id>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
   With `-screen choose-preview` it is the card whose preview is open, added to the choices if it

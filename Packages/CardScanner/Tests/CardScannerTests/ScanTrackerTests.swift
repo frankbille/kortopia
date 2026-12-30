@@ -1,19 +1,26 @@
 import Testing
 @testable import CardScanner
 
-func card(_ id: String, printed: String? = nil, refs: [String]? = nil) -> Card {
-    Card(id: "en/\(id)", name: id, number: id, setID: "s", setName: "Set", official: 198, refs: refs ?? [id], printed: printed)
+func card(_ id: String, printed: String? = nil, pictured: Bool = true, language: String = "en") -> Card {
+    Card(id: "\(language)/\(id)", name: id, number: id, setID: "s", setName: "Set", official: 198, pictured: pictured, printed: printed)
 }
 
-/// A made-up frame: cards with their similarity, best first, and the numbers read.
-private func frame(_ found: [(Card, Float)], read: [String] = []) -> FrameResult {
-    var r = FrameResult(candidates: found.map { Candidate(card: $0.0, similarity: $0.1) }, printed: read)
-    r.confirmed = CardRecognizer.confirm(r)
+/// A made-up frame: cards with their similarity, best first within each language, the numbers read, and what the text is written with.
+/// - Parameter sharing: cards that all have the same artwork.
+private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil) -> FrameResult {
+    var names: [String] = [], r = FrameResult()
+    for (card, _) in found where !names.contains(card.language) { names.append(card.language) }
+    func others(_ card: Card) -> [Card] { sharing.contains(card) ? sharing.filter { $0 != card } : [] }
+    var languages = Languages(names.map { name in found.filter { $0.0.language == name }.map { Candidate(card: $0.0, similarity: $0.1) } })
+    languages.printed = read
+    languages.sharing = languages.top.map { others($0.card) } ?? []
+    if languages.needsScript { languages.script = script }
+    languages.settle(into: &r, sharing: others)
     return r
 }
 
 private let a = card("a", printed: "1/198"), b = card("b", printed: "2/198"), c = card("c", printed: "3/198")
-private let promo = card("p", printed: "SVP 1", refs: [])
+private let promo = card("p", printed: "SVP 1", pictured: false)
 private let empty = frame([(c, 0.3)])
 
 private struct Run {
@@ -205,10 +212,7 @@ struct CardsWithTheSameArtwork {
     private let reprint = card("r", printed: "1/130")
 
     private func shared(read: [String] = []) -> FrameResult {
-        var r = frame([(a, 0.9), (b, 0.6)], read: read)
-        r.sharing = [reprint]
-        r.confirmed = CardRecognizer.confirm(r)
-        return r
+        frame([(a, 0.9), (b, 0.6)], read: read, sharing: [a, reprint])
     }
 
     @Test func artworkAloneAsksWhich() {
@@ -233,7 +237,7 @@ struct CardsWithTheSameArtwork {
     }
 
     @Test func aCardThatOneWithoutAPictureRepeatsIsNeverAcceptedByArtwork() {
-        let original = Card(id: "en/o", name: "o", number: "1", setID: "s", setName: "Set", official: 198, refs: ["o"],
+        let original = Card(id: "en/o", name: "o", number: "1", setID: "s", setName: "Set", official: 198,
                             printed: "4/198", reprinted: true)
         var run = Run()
         #expect(run.events(frame([(original, 0.9), (b, 0.6)]), times: 30).first == .choose([original]))
@@ -250,7 +254,7 @@ struct CardsWithTheSameArtwork {
 
 struct TheStamp {
     private func copy(_ id: String, stamped: Bool, printed: String = "4/102") -> Card {
-        Card(id: "en/\(id)", name: "z", number: id, setID: "s", setName: "Set", official: 102, refs: [id], printed: printed, stamped: stamped)
+        Card(id: "en/\(id)", name: "z", number: id, setID: "s", setName: "Set", official: 102, printed: printed, stamped: stamped)
     }
 
     private var original: Card { copy("o", stamped: false) }
@@ -298,5 +302,119 @@ struct TheStamp {
         #expect(run.events(seen([original, reprint], stamp: true)) == [])
         #expect(run.events(seen([other, again], stamp: true, read: ["5/102"])) == [])
         #expect(run.events(seen([other, again], stamp: true, read: ["5/102"])) == [.accept(again, how: .number)])
+    }
+}
+
+/// The same artwork is printed in several languages, often with the same number.
+struct SeveralLanguages {
+    private let en = card("x", printed: "7/165"), ja = card("x", printed: "7/165", language: "ja")
+    private let tw = card("x", printed: "7/165", language: "zh-tw"), cn = card("x", printed: "7/165", language: "zh-cn")
+
+    private func shown(_ found: [(Card, Float)], read: [String] = [], script: CardScript? = nil) -> FrameResult {
+        frame(found, read: read, sharing: found.filter { $0.1 >= 0.9 }.map(\.0), script: script)
+    }
+
+    @Test func aNumberThatOnlyOneLanguageHasDecides() {
+        let other = card("y", printed: "12/198")
+        var run = Run()
+        let r = shown([(ja, 0.95), (other, 0.93)], read: ["12/198"])
+        #expect(!r.severalLanguages && r.otherLanguages.contains(ja))
+        #expect(run.events(r) == [.accept(other, how: .number)])
+    }
+
+    @Test(arguments: [(CardScript.latin, "en"), (.japanese, "ja"), (.traditional, "zh-tw")])
+    func withTheSameNumberTheTextDecides(script: CardScript, language: String) {
+        var run = Run()
+        let events = run.events(shown([(ja, 0.95), (tw, 0.94), (en, 0.93)], read: ["7/165"], script: script))
+        #expect(events == [.accept([en, ja, tw].first { $0.language == language }!, how: .number)])
+    }
+
+    @Test func withoutTheTextItAsksAndNeverGuesses() {
+        var run = Run()
+        let events = run.feed(shown([(ja, 0.95), (tw, 0.80), (en, 0.79)], read: ["7/165"]), times: 30)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([ja, tw, en])])
+    }
+
+    @Test func theArtworkAloneNeverSaysWhichLanguage() {
+        var run = Run()
+        #expect(run.events(shown([(ja, 0.95), (tw, 0.90)]), times: 30) == [.choose([ja, tw])])
+        run = Run()
+        let another = card("y", printed: "8/165", language: "ja")
+        #expect(run.events(shown([(ja, 0.95), (another, 0.6), (tw, 0.90)], script: .japanese), times: 30) == [.accept(ja, how: .artwork)])
+    }
+
+    /// Too few characters were read to say which of the two it is.
+    @Test func theTwoKindsOfChineseAreAskedAbout() {
+        var run = Run()
+        #expect(run.events(shown([(tw, 0.95), (cn, 0.94)], read: ["7/165"], script: .chinese), times: 30).first == .choose([tw, cn]))
+    }
+
+    /// Most cards in simplified Chinese aren't known, and have the artwork of one that is.
+    @Test(arguments: [(CardScript?.none, true), (.chinese, true), (.traditional, false)])
+    func outsideEnglishTheArtworkNeedsTheText(script: CardScript?, asks: Bool) {
+        var run = Run()
+        let other = card("y", printed: "8/165", language: "zh-tw")
+        #expect(run.events(shown([(tw, 0.95), (other, 0.6)], script: script), times: 30) == [asks ? .choose([tw]) : .accept(tw, how: .artwork)])
+    }
+
+    /// A set is numbered alike in Japanese and Chinese, and this card may be from the one that isn't there.
+    @Test(arguments: [(CardScript?.none, true), (.chinese, false), (.traditional, false)])
+    func soDoesTheNumber(script: CardScript?, asks: Bool) {
+        var run = Run()
+        #expect(run.events(shown([(tw, 0.95)], read: ["7/165"], script: script), times: 30) == [asks ? .choose([tw]) : .accept(tw, how: .number)])
+        run = Run()
+        #expect(run.events(shown([(tw, 0.95)], read: ["7/165"], script: .japanese), times: 30) == [])
+    }
+
+    @Test func aNumberOutsideEnglishNeedsAMuchAlikeCard() {
+        let alike = ["p", "q", "r"].map { card($0, printed: "9/70", language: "ja") }
+        let far = frame(alike.map { ($0, 0.8) } + [(ja, 0.79)], read: ["7/165"], script: .japanese)
+        #expect(far.confirmed == nil)
+        #expect(frame(alike.prefix(2).map { ($0, 0.8) } + [(ja, 0.79)], read: ["7/165"], script: .japanese).confirmed == ja)
+    }
+
+    @Test func simplifiedChineseIsNotTakenForTraditional() {
+        var run = Run()
+        #expect(run.events(shown([(tw, 0.95)], script: .simplified), times: 30) == [])
+    }
+
+    @Test func aCardInALanguageThatIsNotThereIsNoCard() {
+        var run = Run()
+        let r = shown([(en, 0.95)], script: .japanese)
+        #expect(r.foreign && r.candidates.isEmpty)
+        #expect(run.events(r, times: 30) == [])
+        #expect(run.tracker.present)
+    }
+
+    @Test func theSameCardInAnotherLanguageRightAfter() {
+        var run = Run()
+        #expect(run.events(shown([(en, 0.95), (ja, 0.94)], read: ["7/165"], script: .latin)) == [.accept(en, how: .number)])
+        #expect(run.events(shown([(en, 0.95), (ja, 0.94)]), times: 30) == [])
+        #expect(run.events(shown([(en, 0.95), (ja, 0.94)], read: ["7/165"], script: .japanese)) == [.accept(ja, how: .number)])
+    }
+
+    @Test func theTextIsReadUntilItWasTheSameTwice() {
+        var run = Run()
+        let r = shown([(ja, 0.80), (tw, 0.79)], script: .japanese)
+        #expect(run.tracker.script == nil)
+        _ = run.events(r)
+        #expect(run.tracker.script == nil)
+        _ = run.events(r)
+        #expect(run.tracker.script == .japanese)
+        _ = run.events(empty, times: 5)
+        #expect(run.tracker.script == nil)
+    }
+
+    @Test func textSaysWhatItIsWrittenWith() {
+        #expect(CardScript(of: ["Flip a coin. If heads, draw a card.", "This attack does 20 more damage."]) == .latin)
+        #expect(CardScript(of: ["コインを1回投げオモテなら", "HP 120"]) == .japanese)
+        // Too little of it, as when Chinese is misread.
+        #expect(CardScript(of: ["000 た下幸自己お日店 180"]) == nil && CardScript(of: ["6×2 MA、KERCHRO ITO 20"]) == nil)
+        #expect(CardScript(of: ["擲1次硬幣若為正面則從牌庫抽出", "HP 120"]) == .traditional)
+        #expect(CardScript(of: ["掷1次硬币若为正面则从牌库抽出", "HP 120"]) == .simplified)
+        #expect(CardScript(of: ["受到正面攻方受到正面攻方"]) == .chinese)
+        #expect(CardScript(of: ["HP 120"]) == nil)
+        #expect(CardScript(of: []) == nil)
     }
 }

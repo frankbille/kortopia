@@ -15,6 +15,7 @@ public actor SyncEngine {
     private let portfolio: PortfolioDatabase?
     private let catalog: Catalog
     private let feeds: [any Feed]
+    private let came: (@Sendable (SyncedData) async -> Void)?
     private let changed: @Sendable (SyncedData) async -> Void
     private var wanted: Scope?
     /// Something was asked for during this run: there may be a change to send.
@@ -25,16 +26,25 @@ public actor SyncEngine {
 
     /// - Parameters:
     ///   - portfolio: nil if it can't be opened. The rest is fetched all the same.
+    ///   - fingerprints: nil: none are fetched.
+    ///   - came: a page of cards or fingerprints has been saved, to show how far it has come.
     ///   - changed: something of this kind is different on the phone now, or all of it has come for the first time.
-    public init(server: ServerConnection, portfolio: PortfolioDatabase?, catalog: Catalog, changed: @escaping @Sendable (SyncedData) async -> Void) {
+    public init(server: ServerConnection, portfolio: PortfolioDatabase?, catalog: Catalog, fingerprints: FingerprintStore? = nil,
+                came: (@Sendable (SyncedData) async -> Void)? = nil, changed: @escaping @Sendable (SyncedData) async -> Void) {
         self.server = server
         self.portfolio = portfolio
         self.catalog = catalog
+        self.came = came
         self.changed = changed
         // The server works the days' values out from the prices: asked for before them, the phone seldom has newer prices than days.
         let values: [any Feed] = portfolio.map { [ValueFeed(portfolio: $0)] } ?? []
-        // Then the prices: they are what a trade needs, and the scanner knows the names itself.
-        feeds = values + [PriceFeed(catalog: catalog), CardFeed(catalog: catalog)]
+        // Then the prices: they are what a trade needs. English is all there before the other languages begin.
+        var feeds = values
+        for languages in [CardLanguage.first, CardLanguage.others] {
+            feeds += [PriceFeed(catalog: catalog, languages: languages), CardFeed(catalog: catalog, languages: languages)]
+            if let fingerprints { feeds += languages.map { FingerprintFeed(store: fingerprints, language: $0) } }
+        }
+        self.feeds = feeds
     }
 
     /// Returns when all that was asked for is done. Throws a `ServerError`, or what the phone's own storage says.
@@ -164,9 +174,13 @@ public actor SyncEngine {
                 try Self.check(page.cursor, page.more, after: cursor)
                 if try await feed.save(page) { different = true }
                 more = page.more
+                if feed.data == .cards || feed.data == .fingerprints { await came?(feed.data) }
             } catch ServerError.startOver where cursor != nil && !restarted {
                 restarted = true
                 try await feed.startOver()
+            } catch let error as ServerError where error == .refused(status: 404, code: "not_found") {
+                guard feed.missing() else { throw error }
+                more = false
             }
             // Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
             if asked, let portfolio {

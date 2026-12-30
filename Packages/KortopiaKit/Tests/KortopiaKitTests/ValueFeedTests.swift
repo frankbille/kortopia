@@ -34,7 +34,7 @@ import Testing
         #expect(days.first == PortfolioDay(day: Day("2030-06-01")!, value: 100, fromPrices: nil))
         #expect(days.last == PortfolioDay(day: Day("2030-06-07")!, value: 700, fromPrices: 10))
         #expect(try await portfolio.currentDays() == days)
-        #expect(server.paths == ["/portfolio/sync"] + Array(repeating: "/portfolio/values", count: 3) + ["/changes/prices", "/changes/cards"])
+        #expect(server.paths == ["/portfolio/sync"] + Array(repeating: "/portfolio/values", count: 3) + ["/changes/prices", "/changes/cards", "/changes/prices", "/changes/cards"])
     }
 
     @Test func onlyNewAndChangedDaysComeAfterwards() async throws {
@@ -147,7 +147,7 @@ import Testing
         }
         try await sync()
         #expect(server.paths == ["/portfolio/sync", "/portfolio/values", "/portfolio/sync", "/portfolio/values", "/portfolio/values",
-                                 "/changes/prices", "/changes/cards"])
+                                 "/changes/prices", "/changes/cards", "/changes/prices", "/changes/cards"])
         #expect(server.copies("mira").count == 1)
     }
 

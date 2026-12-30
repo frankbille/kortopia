@@ -17,8 +17,13 @@ import Foundation
 /// `-history <days>` is how many days the server has values for, 500 without it: 1 is only today, 0 none.
 /// `conditions` is the conditions of a sample card with several copies, `condition-help` the card screen with the help about them.
 /// `sign-in-again` is the portfolio when the session has ended, `first-sync` before the cards have come, and `no-answer` when they can't.
-/// Screens: scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
-/// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, choose, choose-preview, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
+/// `fetching` is the scanner before its cards have come, of which `-share <0 to 1>` is there, `fetching-no-answer` when they can't come,
+/// and `other-language` a card in a language that has none like it, `other-language-coming` while those are still being fetched.
+/// Ids can begin with a language, as in `-card ja/SV2a-025` and `-set ja/SV2a`. In trade mode `-card <id,id>` puts those on top of our
+/// side, `trade` also scans the first last, and `trade-list` is then our list.
+/// `choose-language` offers cards in three languages, `-card <id>` also opens one of them large.
+/// Screens: fetching, fetching-no-answer, other-language, other-language-coming, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
+/// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, choose, choose-preview, choose-language, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
 /// set-unknown, card, conditions, condition-help, portfolio-empty, database-error, address, providers, no-user, settings, currency, sign-in-again, first-sync,
 /// no-answer.
 enum DebugLaunch {
@@ -30,6 +35,7 @@ enum DebugLaunch {
     static let pictures = value("pictures")
     static let history = value("history").flatMap { Int($0) } ?? 500
     static let add = value("add") != nil
+    static let share = value("share").flatMap(Double.init)
     static let rates = value("rates")
     static let trade = value("trade").flatMap { Int($0) } ?? 4
 

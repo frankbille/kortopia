@@ -12,6 +12,8 @@ public enum CardGeometry {
     // The number is in the bottom-left corner since 2017, and bottom right before.
     static let numberLeft = CGRect(x: 0.02, y: 0.015, width: 0.50, height: 0.075)
     static let numberRight = CGRect(x: 0.48, y: 0.015, width: 0.51, height: 0.085)
+    /// Where there is most text: the attacks or the rules, whatever the kind of card.
+    static let text = CGRect(x: 0.04, y: 0.08, width: 0.92, height: 0.42)
     /// Raise when `size`, `art` or `full` change: the index must then be rebuilt.
     static let version = 1
     static let visionRevision = VNGenerateImageFeaturePrintRequestRevision2

@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import Synchronization
 
 /// Card data that could not be read.
 public struct CardDataError: LocalizedError, CustomStringConvertible, Sendable {
@@ -44,7 +45,7 @@ package struct CardEntry: Codable, Equatable, Sendable {
 /// Length of one fingerprint from Vision revision 2.
 package let fingerprintLength = 768
 
-/// `CardData/<language>/<setID>.json`, next to `<setID>.prints`.
+/// `<language>/<setID>.json`, next to `<setID>.prints`.
 package struct CardSet: Codable, Equatable, Sendable {
     package var id: String
     package var name: String
@@ -70,9 +71,10 @@ package struct CardSet: Codable, Equatable, Sendable {
 
     package func card(_ e: CardEntry) -> Card {
         Card(id: "\(language)/\(e.id)", name: e.name, number: e.number, setID: id, setName: name, official: official,
-             refs: e.refs, printed: e.printed, versions: e.versions, reprinted: e.reprinted ?? false,
+             pictured: !e.refs.isEmpty, printed: e.printed ?? AsianNumber.printed(number: e.number, setID: id, official: official, releaseDate: releaseDate, language: language), versions: e.versions,
+             reprinted: e.reprinted ?? false,
              stamped: e.stamped ?? false, illustrator: e.illustrator,
-             numberOnRight: releaseDate < "2017-01-01")
+             numberOnRight: AsianNumber.isOnRight(releaseDate: releaseDate, language: language))
     }
 
     /// One card per line, so that changes read well in git.
@@ -93,7 +95,8 @@ package struct CardSet: Codable, Equatable, Sendable {
 /// Fingerprints in half precision. Header: "KPRT", version, rows, dim (UInt32, little endian), then per row the
 /// artwork print followed by the full-card print. Converted with vImage: Intel Macs have no `Float16`.
 package enum Prints {
-    static let magic: UInt32 = 0x5452_504B, version: UInt32 = 1, headerSize = 16
+    static let magic: UInt32 = 0x5452_504B, version: UInt32 = 1
+    package static let headerSize = 16
 
     /// `values` holds `2 * dim` floats per row.
     package static func encode(_ values: [Float], dim: Int) -> Data {
@@ -126,11 +129,11 @@ package enum Prints {
         return (rows, dim)
     }
 
-    /// Converts `count` values, from the `first`, of a file that `header` accepted.
-    package static func floats(_ data: Data, from first: Int, count: Int, into output: UnsafeMutablePointer<Float>) {
+    /// Converts `count` values, beginning at the byte `offset`.
+    package static func floats(_ data: Data, at offset: Int, count: Int, into output: UnsafeMutablePointer<Float>) {
         guard count > 0 else { return }
         data.withUnsafeBytes { raw in
-            var src = buffer(raw.baseAddress!.advanced(by: headerSize + first * 2).assumingMemoryBound(to: UInt16.self), count)
+            var src = buffer(raw.baseAddress!.advanced(by: offset).assumingMemoryBound(to: UInt16.self), count)
             var dst = buffer(output, count)
             _ = vImageConvert_Planar16FtoPlanarF(&src, &dst, 0)
         }
@@ -140,12 +143,76 @@ package enum Prints {
         let (rows, dim) = try header(data, file: file)
         let values = [Float](unsafeUninitializedCapacity: rows * dim * 2) { buffer, count in
             count = rows * dim * 2
-            if let base = buffer.baseAddress { floats(data, from: 0, count: count, into: base) }
+            if let base = buffer.baseAddress { floats(data, at: headerSize, count: count, into: base) }
         }
         return (rows, dim, values)
     }
 
     private static func buffer<T>(_ p: UnsafePointer<T>?, _ count: Int) -> vImage_Buffer {
         vImage_Buffer(data: UnsafeMutableRawPointer(mutating: p), height: 1, width: vImagePixelCount(count), rowBytes: count * MemoryLayout<T>.stride)
+    }
+}
+
+extension CardIndex {
+    /// Loads every set of every language: `<directory>/<language>/<setID>.json` and `.prints`. Only for `cardtool`: the app has a database.
+    package convenience init(directory: URL, languages: [String] = []) throws {
+        var parts: [Language] = [], dim = 0
+        for (language, sets) in Dictionary(grouping: try Self.sets(in: directory), by: \.language).sorted(by: { Self.place($0.key) < Self.place($1.key) })
+            where languages.isEmpty || languages.contains(language) {
+            var cards: [Card] = [], prints: [(data: Data, offset: Int, rows: Int)] = [], owners: [Int32] = []
+            for set in sets {
+                let file = "\(set.language)/\(set.id).prints"
+                guard let data = try? Data(contentsOf: directory.appendingPathComponent(file), options: .mappedIfSafe) else { throw CardDataError(file: file, reason: "missing") }
+                let found = try Prints.header(data, file: file)
+                guard found.rows == set.rows else { throw CardDataError(file: file, reason: "\(found.rows) rows, but the set lists \(set.rows) images") }
+                if dim > 0, found.dim != dim { throw CardDataError(file: file, reason: "dimension \(found.dim), others have \(dim)") }
+                dim = found.dim
+                for (i, card) in set.cards.enumerated() { owners += card.refs.map { _ in Int32(cards.count + i) } }
+                cards += set.cards.map(set.card)
+                prints.append((data, Prints.headerSize, found.rows))
+            }
+            parts.append(Language(language: language, cards: cards, prints: prints, owners: owners))
+        }
+        guard dim > 0 else { throw CardDataError(file: directory.path, reason: "no card data") }
+        try self.init(parts, dim: dim)
+    }
+
+    private static func place(_ language: String) -> String { language == "en" ? "" : language }
+
+    /// The set files, oldest first within each language. Other files are ignored. They are read side by side.
+    /// - Parameter current: refuse sets built with other crop regions or another Vision revision.
+    package static func sets(in directory: URL, current: Bool = true) throws -> [CardSet] {
+        let files = FileManager.default
+        var found: [(language: String, name: String)] = []
+        for language in try files.contentsOfDirectory(atPath: directory.path).sorted() {
+            let folder = directory.appendingPathComponent(language)
+            var isFolder: ObjCBool = false
+            guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else { continue }
+            let names = try files.contentsOfDirectory(atPath: folder.path)
+            for name in names where name.hasSuffix(".prints") && !names.contains(String(name.dropLast(6)) + "json") {
+                throw CardDataError(file: "\(language)/\(name)", reason: "has no .json file")
+            }
+            found += names.sorted().filter { $0.hasSuffix(".json") }.map { (language, $0) }
+        }
+        let read = Mutex<[Int: Result<CardSet, CardDataError>]>([:]), names = found
+        DispatchQueue.concurrentPerform(iterations: found.count) { i in
+            let (language, name) = names[i], file = "\(language)/\(name)"
+            let result = Result { () throws(CardDataError) -> CardSet in
+                let set: CardSet
+                do {
+                    set = try JSONDecoder().decode(CardSet.self, from: Data(contentsOf: directory.appendingPathComponent(file)))
+                } catch {
+                    throw CardDataError(file: file, reason: "cannot be read: \(error)")
+                }
+                guard set.language == language, "\(set.id).json" == name else { throw CardDataError(file: file, reason: "is set \(set.language)/\(set.id)") }
+                guard !current || (set.geometry == CardGeometry.version && set.visionRevision == CardGeometry.visionRevision) else {
+                    throw CardDataError(file: file, reason: "built for other crop regions or another Vision revision; rebuild the index")
+                }
+                return set
+            }
+            read.withLock { $0[i] = result }
+        }
+        let sets = try read.withLock { read in try found.indices.map { try read[$0]!.get() } }
+        return sets.sorted { ($0.language, $0.releaseDate, $0.id) < ($1.language, $1.releaseDate, $1.id) }
     }
 }

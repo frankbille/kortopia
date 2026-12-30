@@ -24,6 +24,7 @@ final class SetModel: Hashable {
     let id: String
     /// As in the portfolio's header.
     let name: String
+    var language: String { CardLabel.language(of: id) }
     @ObservationIgnored private let portfolio: Portfolio
     @ObservationIgnored private let list: CardList
     /// What the cards were worth when they were last sorted by value: they don't move while prices come in.

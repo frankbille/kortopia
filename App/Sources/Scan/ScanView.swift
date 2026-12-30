@@ -294,11 +294,11 @@ struct ScanView: View {
     private func announce() {
         guard case .found(let result) = scanner.model.state else { return }
         let price = priceText.text(result.prices, version: result.version)
-        AccessibilityNotification.Announcement("\(result.card.name), \(result.card.setName), \(result.card.displayNumber), \(price)").post()
+        AccessibilityNotification.Announcement(CardLabel.list(result.card.spokenName, [result.card.setLabel, result.card.displayNumber, price])).post()
     }
 
     private func announceAdded() {
         guard case .found(let result) = scanner.model.state else { return }
-        AccessibilityNotification.Announcement("\(String(localized: "Added (\(result.addedCount))")), \(result.card.name)").post()
+        AccessibilityNotification.Announcement(CardLabel.list([AttributedString(localized: "Added (\(result.addedCount))"), result.card.spokenName])).post()
     }
 }

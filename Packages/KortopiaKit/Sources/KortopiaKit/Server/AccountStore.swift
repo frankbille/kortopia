@@ -15,7 +15,7 @@ public struct Account: Codable, Hashable, Sendable {
 ///
 ///     account.json                    who is signed in. Written last and removed first: without it nobody is
 ///     users/<account id>/             their portfolio
-///     servers/<hash of the address>/  cards, prices and pictures. Not in backups, as the server has them
+///     servers/<hash of the address>/  cards, prices, pictures and fingerprints. Not in backups, as the server has them
 public final class AccountStore: Sendable {
     private let folder: URL
     private let keys: any KeyStore

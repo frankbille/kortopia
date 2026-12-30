@@ -1,15 +1,19 @@
 import Foundation
 import GRDB
 
-/// The languages the app has a scanner for.
-private let languages = [URLQueryItem(name: "language", value: "en")]
+private func query(_ languages: [String], limit: String) -> [URLQueryItem] {
+    languages.map { URLQueryItem(name: "language", value: $0) } + [URLQueryItem(name: "limit", value: limit)]
+}
 
 /// Sets and cards.
 struct CardFeed: Feed {
     struct Page: FeedPage {
         struct CardSet: Decodable, Sendable { var id: String, name: String, releaseDate: String?, official: Int? }
         struct Images: Decodable, Sendable { var small: String?, large: String? }
-        struct Card: Decodable, Sendable { var id: String, set: String, name: String, number: String, versions: [String], images: Images }
+        struct Card: Decodable, Sendable {
+            var id: String, set: String, name: String, number: String, versions: [String], images: Images
+            var printed: String?, illustrator: String?, reprinted: Bool?, stamped: Bool?
+        }
 
         var cursor: String, more: Bool
         var sets: [CardSet], cards: [Card]
@@ -17,30 +21,39 @@ struct CardFeed: Feed {
     }
 
     let catalog: Catalog
+    let languages: [String]
     let data = SyncedData.cards
     let path = "/changes/cards"
-    let query = languages + [URLQueryItem(name: "limit", value: "1000")]
+    var query: [URLQueryItem] { KortopiaKit.query(languages, limit: "1000") }
+    private var position: String { CardLanguage.position("cards", of: languages[0]) }
 
-    func cursor() async throws -> String? { try await catalog.cursor(data) }
-    func startOver() async throws { try await catalog.startOver(data) }
+    func cursor() async throws -> String? { try await catalog.cursor(position) }
+    func startOver() async throws { try await catalog.startOver(position) }
 
     func save(_ page: Page) async throws -> Bool {
         // Made before the transaction, to keep that short.
         let versions = try page.cards.map { String(decoding: try JSONEncoder().encode($0.versions), as: UTF8.self) }
-        return try await catalog.save(data, page) { db, round in
+        return try await catalog.save(position, page) { db, round in
             for set in page.sets {
                 try db.cachedStatement(sql: "INSERT OR REPLACE INTO cardSet (id, name, releaseDate, official, round) VALUES (?, ?, ?, ?, ?)")
                     .execute(arguments: [set.id, set.name, set.releaseDate, set.official ?? 0, round])
             }
             for (card, versions) in zip(page.cards, versions) {
-                try db.cachedStatement(sql: "INSERT OR REPLACE INTO card (id, setID, name, number, versions, small, large, round) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                    .execute(arguments: [card.id, card.set, card.name, card.number, versions, card.images.small, card.images.large, round])
+                try db.cachedStatement(sql: """
+                    INSERT OR REPLACE INTO card (id, setID, name, number, versions, small, large, round, printed, illustrator, reprinted, stamped)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """).execute(arguments: [card.id, card.set, card.name, card.number, versions, card.images.small, card.images.large, round,
+                                             card.printed, card.illustrator, card.reprinted ?? false, card.stamped ?? false])
             }
             for id in page.removedSets { try db.execute(sql: "DELETE FROM cardSet WHERE id = ?", arguments: [id]) }
             for id in page.removedCards { try db.execute(sql: "DELETE FROM card WHERE id = ?", arguments: [id]) }
-        } whenAllCame: { db, round in
-            try db.execute(sql: "DELETE FROM cardSet WHERE round <> ?", arguments: [round])
-            try db.execute(sql: "DELETE FROM card WHERE round <> ?", arguments: [round])
+        } whenAllCame: { [languages] db, round in
+            // Only of these languages: the others have rounds of their own.
+            for language in languages {
+                let ids = CardLanguage.ids(of: language)
+                try db.execute(sql: "DELETE FROM cardSet WHERE id >= ? AND id < ? AND round <> ?", arguments: [ids.from, ids.below, round])
+                try db.execute(sql: "DELETE FROM card WHERE id >= ? AND id < ? AND round <> ?", arguments: [ids.from, ids.below, round])
+            }
         }
     }
 }
@@ -55,15 +68,17 @@ struct PriceFeed: Feed {
     }
 
     let catalog: Catalog
+    let languages: [String]
     let data = SyncedData.prices
     let path = "/changes/prices"
-    let query = languages + [URLQueryItem(name: "limit", value: "2000")]
+    var query: [URLQueryItem] { KortopiaKit.query(languages, limit: "2000") }
+    private var position: String { CardLanguage.position("prices", of: languages[0]) }
 
-    func cursor() async throws -> String? { try await catalog.cursor(data) }
-    func startOver() async throws { try await catalog.startOver(data) }
+    func cursor() async throws -> String? { try await catalog.cursor(position) }
+    func startOver() async throws { try await catalog.startOver(position) }
 
     func save(_ page: Page) async throws -> Bool {
-        try await catalog.save(data, page) { db, round in
+        try await catalog.save(position, page) { db, round in
             for source in page.sources {
                 // Only when it is another one: this comes with every answer.
                 try db.execute(sql: """
@@ -80,24 +95,27 @@ struct PriceFeed: Feed {
                         .execute(arguments: [price.card, price.version, price.source, price.currency, price.market, price.low, round])
                 }
             }
-        } whenAllCame: { db, round in
-            try db.execute(sql: "DELETE FROM price WHERE round <> ?", arguments: [round])
+        } whenAllCame: { [languages] db, round in
+            for language in languages {
+                let ids = CardLanguage.ids(of: language)
+                try db.execute(sql: "DELETE FROM price WHERE cardID >= ? AND cardID < ? AND round <> ?", arguments: [ids.from, ids.below, round])
+            }
         }
     }
 }
 
 private extension Catalog {
-    func cursor(_ data: SyncedData) async throws -> String? { try await db.read { try FeedPosition.read($0, data.name).cursor } }
-    func startOver(_ data: SyncedData) async throws { try await db.write { try FeedPosition.startOver($0, data.name) } }
+    func cursor(_ name: String) async throws -> String? { try await db.read { try FeedPosition.read($0, name).cursor } }
+    func startOver(_ name: String) async throws { try await db.write { try FeedPosition.startOver($0, name) } }
 
-    func save(_ data: SyncedData, _ page: some FeedPage, rows: @escaping @Sendable (Database, _ round: Int) throws -> Void,
+    func save(_ name: String, _ page: some FeedPage, rows: @escaping @Sendable (Database, _ round: Int) throws -> Void,
               whenAllCame: @escaping @Sendable (Database, _ round: Int) throws -> Void) async throws -> Bool {
         let (cursor, more) = (page.cursor, page.more)
         return try await db.write { db in
             let before = db.totalChangesCount
-            try rows(db, FeedPosition.read(db, data.name).round)
+            try rows(db, FeedPosition.read(db, name).round)
             var changed = db.totalChangesCount > before
-            try FeedPosition.advance(db, data.name, cursor: cursor, more: more) { round in
+            try FeedPosition.advance(db, name, cursor: cursor, more: more) { round in
                 try whenAllCame(db, round)
                 changed = true
             }

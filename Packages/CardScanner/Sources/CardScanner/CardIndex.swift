@@ -2,28 +2,49 @@ import Accelerate
 import Foundation
 import Synchronization
 
-/// Every card with the fingerprints of its reference images, compared by brute force.
+/// Every card with the fingerprints of its pictures, compared by brute force.
 ///
-/// The fingerprints stay in half precision, as in the files, which are mapped rather than read: they cost little memory,
-/// and are converted a few rows at a time while searching.
+/// The fingerprints stay in half precision, in files that are mapped rather than read: they cost little memory, and are converted a few rows at a
+/// time while searching.
 public final class CardIndex: Sendable {
+    /// The cards of one language, and where their fingerprints are.
+    public struct Language: Sendable {
+        public let language: String
+        public let cards: [Card]
+        /// Rows of a card's artwork and then the whole card, `fingerprintLength` numbers in half precision each. Best mapped.
+        let prints: [(data: Data, offset: Int, rows: Int)]
+        /// The place in `cards` that each row belongs to. Negative: nobody's any more.
+        let owners: [Int32]
+
+        /// - Parameters:
+        ///   - prints: only rows, back to back, at least as many as there are owners.
+        ///   - owners: the place in `cards` that each row belongs to, or -1.
+        public init(language: String, cards: [Card], prints: Data, owners: [Int32]) {
+            self.init(language: language, cards: cards, prints: [(prints, 0, owners.count)], owners: owners)
+        }
+
+        init(language: String, cards: [Card], prints: [(data: Data, offset: Int, rows: Int)], owners: [Int32]) {
+            (self.language, self.cards, self.prints, self.owners) = (language, cards, prints, owners)
+        }
+    }
+
     public let cards: [Card]
-    /// Cards without artwork, by printed number. Only numbers that no other card prints.
+    public let languages: [String]
+    /// Cards without artwork, by printed number. Only codes that no other card prints, and only in English: "123/198" can be a misread number of
+    /// any set, and there would be no picture to catch it.
     public let numberOnly: [String: Card]
     /// Every printed set size, to tell "other set" from "misread".
     public let setSizes: Set<Int>
     /// Length of one fingerprint.
     package let dim: Int
-    private let rowCard: [Int]
-    /// Pieces of the `.prints` files, few enough rows to convert at a time.
-    private let pieces: [(data: Data, first: Int, rows: Int, row: Int)]
-    private let byID: [String: Int]
-    /// Names without punctuation and case, to compare.
-    private let names: [String]
-    /// The same for who drew them.
-    private let illustrators: [String?]
-    /// Cards that print the same number and have the same name: reprints.
-    private let namesakes: [String: [Int]]
+    /// The card of each row, or -1.
+    private let rowCard: [Int32]
+    /// Few enough rows to convert at a time.
+    private let pieces: [(data: Data, offset: Int, rows: Int, row: Int)]
+    /// The cards of each language, in `cards`.
+    private let ranges: [Range<Int>]
+    /// Made when it is first needed, which is not while the app opens.
+    private let places = Mutex<[String: Int]?>(nil)
     private let shared = Mutex<[Int: [Card]]>([:])
 
     /// Artwork this alike may be the same artwork, so that only the number says which card it is. Less is needed of two
@@ -32,102 +53,75 @@ public final class CardIndex: Sendable {
     static let sameArtwork: Float = 0.90, sameArtworkAndName: Float = 0.80, sameReprint: Float = 0.65
     private static let pieceRows = 256
 
-    /// - Parameter prints: the content of the `.prints` files, their rows in the order of the cards' `refs`.
-    private init(cards: [Card], prints: [(data: Data, rows: Int)], dim: Int) throws {
-        self.cards = cards
+    public convenience init(_ languages: [Language]) throws { try self.init(languages, dim: fingerprintLength) }
+
+    package init(_ languages: [Language], dim: Int) throws {
         self.dim = dim
-        rowCard = cards.enumerated().flatMap { i, c in c.refs.map { _ in i } }
-        var pieces: [(Data, Int, Int, Int)] = [], row = 0
-        for p in prints {
-            for first in stride(from: 0, to: p.rows, by: Self.pieceRows) {
-                let rows = min(Self.pieceRows, p.rows - first)
-                pieces.append((p.data, first, rows, row))
-                row += rows
+        self.languages = languages.map(\.language)
+        var pieces: [(Data, Int, Int, Int)] = [], row = 0, start = 0, ranges: [Range<Int>] = []
+        var rowCard: [Int32] = []
+        rowCard.reserveCapacity(languages.reduce(0) { $0 + $1.owners.count })
+        for part in languages {
+            for p in part.prints {
+                guard p.offset + p.rows * dim * 4 <= p.data.count else { throw CardDataError(file: part.language, reason: "fewer fingerprints than cards") }
+                for first in stride(from: 0, to: p.rows, by: Self.pieceRows) {
+                    let rows = min(Self.pieceRows, p.rows - first)
+                    pieces.append((p.data, p.offset + first * dim * 4, rows, row))
+                    row += rows
+                }
+            }
+            rowCard += part.owners.map { $0 < 0 ? -1 : $0 + Int32(start) }
+            ranges.append(start..<start + part.cards.count)
+            start += part.cards.count
+        }
+        guard rowCard.count == row else { throw CardDataError(file: "index", reason: "\(rowCard.count) pictures but \(row) rows") }
+        (self.pieces, self.rowCard, self.ranges) = (pieces, rowCard, ranges)
+        let cards = languages.count == 1 ? languages[0].cards : Array(languages.map(\.cards).joined())
+        self.cards = cards
+
+        var codes: [String: Card] = [:], sizes: Set<Int> = []
+        for card in cards {
+            guard let printed = card.printed else { continue }
+            if let slash = printed.utf8.firstIndex(of: 47) {
+                if let size = Int(printed[printed.utf8.index(after: slash)...]) { sizes.insert(size) }
+            } else if !card.pictured, CardScript(language: card.language) == .latin {
+                codes[printed] = card
             }
         }
-        self.pieces = pieces
-        guard rowCard.count == row else { throw CardDataError(file: "index", reason: "\(rowCard.count) reference images but \(row) rows") }
-        byID = Dictionary(cards.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-        guard byID.count == cards.count else {
-            var seen: Set<String> = []
-            let twice = cards.first { !seen.insert($0.id).inserted }!.id
-            throw CardDataError(file: "index", reason: "card id \(twice) appears twice")
+        setSizes = sizes
+        if !codes.isEmpty {
+            var times: [String: Int] = [:]
+            for card in cards { if let printed = card.printed, codes[printed] != nil { times[printed, default: 0] += 1 } }
+            codes = codes.filter { times[$0.key] == 1 }
         }
-        var times: [String: Int] = [:]
-        for n in cards.compactMap(\.printed) { times[n, default: 0] += 1 }
-        numberOnly = Dictionary(uniqueKeysWithValues: cards.compactMap { c in
-            c.refs.isEmpty ? c.printed.flatMap { times[$0] == 1 ? ($0, c) : nil } : nil
-        })
-        let names = cards.map { $0.name.lowercased().filter { $0.isLetter || $0.isNumber } }
-        self.names = names
-        illustrators = cards.map { $0.illustrator.map { $0.lowercased().filter { $0.isLetter || $0.isNumber } } }
-        namesakes = Dictionary(grouping: cards.indices.filter { cards[$0].printed != nil }) { "\(cards[$0].printed!) \(names[$0])" }
-            .filter { $0.value.count > 1 }
-        setSizes = Set(cards.compactMap { $0.printed?.split(separator: "/").last.flatMap { Int($0) } })
+        numberOnly = codes
     }
 
-    /// `values` holds `2 * dim` floats per reference image: artwork, then whole card.
+    /// `values` holds `2 * dim` floats per row, one for each card that has a picture, in their order.
     package convenience init(cards: [Card], values: [Float], dim: Int) throws {
         guard values.count % (dim * 2) == 0 else { throw CardDataError(file: "index", reason: "\(values.count) values") }
-        try self.init(cards: cards, prints: [(Prints.encode(values, dim: dim), values.count / (dim * 2))], dim: dim)
+        var parts: [Language] = [], start = 0
+        var names: [String] = []
+        for card in cards where !names.contains(card.language) { names.append(card.language) }
+        for language in names {
+            let own = cards.filter { $0.language == language }
+            let owners = own.indices.filter { own[$0].pictured }.map(Int32.init)
+            let end = min(start + owners.count * dim * 2, values.count)
+            parts.append(Language(language: language, cards: own, prints: [(Prints.encode(Array(values[start..<end]), dim: dim), Prints.headerSize, (end - start) / dim / 2)], owners: owners))
+            start = end
+        }
+        guard start == values.count else { throw CardDataError(file: "index", reason: "more rows than cards with a picture") }
+        try self.init(parts, dim: dim)
     }
 
-    /// Loads every set of every language: `<directory>/<language>/<setID>.json` and `.prints`.
-    public convenience init(directory: URL) throws {
-        var cards: [Card] = [], prints: [(data: Data, rows: Int)] = [], dim = 0
-        for set in try Self.sets(in: directory) {
-            let file = "\(set.language)/\(set.id).prints"
-            let url = directory.appendingPathComponent(file)
-            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { throw CardDataError(file: file, reason: "missing") }
-            let found = try Prints.header(data, file: file)
-            guard found.rows == set.rows else { throw CardDataError(file: file, reason: "\(found.rows) rows, but the set lists \(set.rows) images") }
-            if dim > 0, found.dim != dim { throw CardDataError(file: file, reason: "dimension \(found.dim), others have \(dim)") }
-            dim = found.dim
-            cards += set.cards.map(set.card)
-            prints.append((data, found.rows))
-        }
-        guard dim > 0 else { throw CardDataError(file: directory.path, reason: "no card data") }
-        try self.init(cards: cards, prints: prints, dim: dim)
-    }
+    public func card(id: String) -> Card? { place(id).map { cards[$0] } }
 
-    /// The set files, oldest first within each language. Other files are ignored. They are read side by side.
-    /// - Parameter current: refuse sets built with other crop regions or another Vision revision.
-    package static func sets(in directory: URL, current: Bool = true) throws -> [CardSet] {
-        let files = FileManager.default
-        var found: [(language: String, name: String)] = []
-        for language in try files.contentsOfDirectory(atPath: directory.path).sorted() {
-            let folder = directory.appendingPathComponent(language)
-            var isFolder: ObjCBool = false
-            guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else { continue }
-            let names = try files.contentsOfDirectory(atPath: folder.path)
-            for name in names where name.hasSuffix(".prints") && !names.contains(String(name.dropLast(6)) + "json") {
-                throw CardDataError(file: "\(language)/\(name)", reason: "has no .json file")
-            }
-            found += names.sorted().filter { $0.hasSuffix(".json") }.map { (language, $0) }
+    private func place(_ id: String) -> Int? {
+        places.withLock { places in
+            if places == nil { places = Dictionary(cards.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+            return places![id]
         }
-        let read = Mutex<[Int: Result<CardSet, CardDataError>]>([:]), names = found
-        DispatchQueue.concurrentPerform(iterations: found.count) { i in
-            let (language, name) = names[i], file = "\(language)/\(name)"
-            let result = Result { () throws(CardDataError) -> CardSet in
-                let set: CardSet
-                do {
-                    set = try JSONDecoder().decode(CardSet.self, from: Data(contentsOf: directory.appendingPathComponent(file)))
-                } catch {
-                    throw CardDataError(file: file, reason: "cannot be read: \(error)")
-                }
-                guard set.language == language, "\(set.id).json" == name else { throw CardDataError(file: file, reason: "is set \(set.language)/\(set.id)") }
-                guard !current || (set.geometry == CardGeometry.version && set.visionRevision == CardGeometry.visionRevision) else {
-                    throw CardDataError(file: file, reason: "built for other crop regions or another Vision revision; rebuild the index")
-                }
-                return set
-            }
-            read.withLock { $0[i] = result }
-        }
-        let sets = try read.withLock { read in try found.indices.map { try read[$0]!.get() } }
-        return sets.sorted { ($0.language, $0.releaseDate, $0.id) < ($1.language, $1.releaseDate, $1.id) }
     }
-
-    public func card(id: String) -> Card? { byID[id].map { cards[$0] } }
 
     /// Cosine similarities of `query` (artwork then whole card, `2 * dim` long) with every reference image, summed.
     private func scores(_ query: [Float]) -> [Float] {
@@ -141,7 +135,7 @@ public final class CardIndex: Sendable {
                 floats.withUnsafeMutableBufferPointer { floats in
                     for i in stride(from: w, to: pieces.count, by: workers) {
                         let p = pieces[i]
-                        Prints.floats(p.data, from: p.first * width, count: p.rows * width, into: floats.baseAddress!)
+                        Prints.floats(p.data, at: p.offset, count: p.rows * width, into: floats.baseAddress!)
                         vDSP_mmul(floats.baseAddress!, 1, query, 1, scores + p.row, 1, vDSP_Length(p.rows), 1, vDSP_Length(width))
                     }
                 }
@@ -149,42 +143,50 @@ public final class CardIndex: Sendable {
         }
     }
 
-    /// Best similarity per card (mean of art and full-card cosine similarity), best first.
-    package func search(art: [Float], full: [Float], limit: Int = 25) -> [Candidate] {
+    /// For each language the best cards by similarity (mean of art and full-card cosine similarity), best first. So a language finds the same,
+    /// however many others there are.
+    package func search(art: [Float], full: [Float], limit: Int = 25) -> [[Candidate]] {
         precondition(art.count == dim && full.count == dim)
         var best = [Float](repeating: -1, count: cards.count)
-        for (r, score) in scores(art + full).enumerated() { best[rowCard[r]] = max(best[rowCard[r]], score / 2) }
-        // The `limit` best, without sorting every card. Ties keep the order of the index.
-        var top: [(card: Int, similarity: Float)] = []
-        for (card, similarity) in best.enumerated() where top.count < limit || similarity > top[top.count - 1].similarity {
-            var at = top.count
-            while at > 0, top[at - 1].similarity < similarity { at -= 1 }
-            top.insert((card, similarity), at: at)
-            if top.count > limit { top.removeLast() }
+        for (r, score) in scores(art + full).enumerated() where rowCard[r] >= 0 { best[Int(rowCard[r])] = max(best[Int(rowCard[r])], score / 2) }
+        return ranges.map { range in
+            // The `limit` best, without sorting every card. Ties keep the order of the index.
+            var top: [(card: Int, similarity: Float)] = []
+            for card in range {
+                let similarity = best[card]
+                guard top.count < limit || similarity > top[top.count - 1].similarity else { continue }
+                var at = top.count
+                while at > 0, top[at - 1].similarity < similarity { at -= 1 }
+                top.insert((card, similarity), at: at)
+                if top.count > limit { top.removeLast() }
+            }
+            return top.map { Candidate(card: cards[$0.card], similarity: $0.similarity) }
         }
-        return top.map { Candidate(card: cards[$0.card], similarity: $0.similarity) }
     }
 
-    /// The other cards that could be taken for this one: the same artwork, or the same name and number. Slow the first time
+    /// The other cards that could be taken for this one, in any language: the same artwork, or the same name and number. Slow the first time
     /// for a card, then remembered.
     package func sharingArtwork(_ card: Card) -> [Card] {
-        guard let index = byID[card.id] else { return [] }
+        guard let index = place(card.id) else { return [] }
         if let known = shared.withLock({ $0[index] }) { return known }
+        let name = Self.letters(card.name), illustrator = card.illustrator.map(Self.letters)
         var found: [Int: Float] = [:]
-        for other in cards[index].printed.flatMap({ namesakes["\($0) \(names[index])"] }) ?? [] where other != index {
-            found[other] = 2  // ahead of any similarity
+        if let printed = card.printed {
+            for other in cards.indices where cards[other].printed == printed && other != index && Self.letters(cards[other].name) == name {
+                found[other] = 2  // ahead of any similarity
+            }
         }
-        for row in rowCard.indices where rowCard[row] == index {
+        for row in rowCard.indices where rowCard[row] == Int32(index) {
             guard let p = pieces.first(where: { $0.row <= row && row < $0.row + $0.rows }) else { continue }
             var query = [Float](repeating: 0, count: dim * 2)  // zeros for the whole card: only the artwork counts
             query.withUnsafeMutableBufferPointer {
-                Prints.floats(p.data, from: (p.first + row - p.row) * dim * 2, count: dim, into: $0.baseAddress!)
+                Prints.floats(p.data, at: p.offset + (row - p.row) * dim * 4, count: dim, into: $0.baseAddress!)
             }
-            for (r, score) in scores(query).enumerated() where score >= Self.sameReprint && rowCard[r] != index {
-                let other = rowCard[r], sameName = names[other] == names[index]
-                let drawnByTwo = illustrators[index].flatMap { a in illustrators[other].map { $0 != a } } ?? false
+            for (r, score) in scores(query).enumerated() where score >= Self.sameReprint && rowCard[r] != Int32(index) && rowCard[r] >= 0 {
+                let other = Int(rowCard[r]), it = cards[other], sameName = Self.letters(it.name) == name
+                let drawnByTwo = illustrator.flatMap { a in it.illustrator.map { Self.letters($0) != a } } ?? false
                 let needed = !sameName || drawnByTwo ? Self.sameArtwork
-                    : cards[index].reprinted && cards[other].reprinted ? Self.sameReprint : Self.sameArtworkAndName
+                    : card.reprinted && it.reprinted ? Self.sameReprint : Self.sameArtworkAndName
                 if score >= needed { found[other] = max(found[other] ?? 0, score) }
             }
         }
@@ -193,12 +195,15 @@ public final class CardIndex: Sendable {
         return result
     }
 
+    /// A name without punctuation and case, to compare.
+    private static func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+
     /// All fingerprints as floats, for tests and timing.
     package var values: [Float] {
         pieces.flatMap { p in
             [Float](unsafeUninitializedCapacity: p.rows * dim * 2) { buffer, count in
                 count = p.rows * dim * 2
-                Prints.floats(p.data, from: p.first * dim * 2, count: count, into: buffer.baseAddress!)
+                Prints.floats(p.data, at: p.offset, count: count, into: buffer.baseAddress!)
             }
         }
     }

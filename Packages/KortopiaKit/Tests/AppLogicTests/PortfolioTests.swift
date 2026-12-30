@@ -262,7 +262,7 @@ struct PortfolioNames {
         #expect(named.id == card().id && named.name == "Server Pineco" && named.setName == "Server Set")
         #expect(named.number == "007" && named.official == 165 && named.displayNumber == "007/165")
         #expect(named.versions == ["holo"])
-        #expect(named.refs == card().refs)
+        #expect(named.pictured == card().pictured)
     }
 
     @Test func aNumberWithoutASetSize() throws {

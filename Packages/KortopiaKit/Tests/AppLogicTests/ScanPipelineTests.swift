@@ -13,8 +13,8 @@ struct ScanPipelineTests {
     private let pineco = card(), eevee = card("sv08.5-074", name: "Eevee")
 
     init() {
-        // There are no cards here. That is said, and forgotten.
-        pipeline.load(cardData: .temporaryDirectory.appending(path: UUID().uuidString))
+        // There are no cards yet.
+        pipeline.load { nil }
         pipeline.begin { [updates] in updates.all.append($0) }
     }
 

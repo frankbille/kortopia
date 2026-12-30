@@ -48,7 +48,7 @@ private let featurePrintAvailable = (try? CardRecognizer().fingerprints(drawCard
             let image = drawCard(i, number: "00\(i)/099", onRight: printedRight)
             let p = try maker.fingerprints(image)
             cards.append(Card(id: "en/\(i)", name: "\(i)", number: "\(i)", setID: "s", setName: "Set", official: 99,
-                              refs: ["\(i)"], printed: "\(i)/99", numberOnRight: expectedRight))
+                              printed: "\(i)/99", numberOnRight: expectedRight))
             values += p.art + p.full
             images.append(image)
         }

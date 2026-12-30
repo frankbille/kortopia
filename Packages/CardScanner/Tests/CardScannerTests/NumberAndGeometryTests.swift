@@ -28,7 +28,7 @@ struct NumberParsing {
         ("TG01/TG30", "TG1/TG30"), ("GG05/GG70", "GG5/GG70"), ("SV1/SV94", "SV1/SV94"), ("SV001 / SV122", "SV1/SV122"),
         ("RC1/RC25", "RC1/RC25"), ("H1/H32", "H1/H32"), ("SL1 *", "SL1"), ("SH4", "SH4"), ("AR1", "AR1"), ("RT6", "RT6"),
         ("SWSH001", "SWSH 1"), ("SM01", "SM 1"), ("SM 30a", "SM 30a"), ("XY124", "XY 124"), ("BW01", "BW 1"),
-        ("HGSS10", "HGSS 10"), ("DP01", "DP 1"),
+        ("HGSS10", "HGSS 10"), ("DP01", "DP 1"), ("012/SV-P", "12/SV-P"), ("208/M-P", "208/M-P"),
     ])
     func otherFormats(text: String, number: String) {
         #expect(CardNumberParser.numbers(in: [line(text)]) == [number])

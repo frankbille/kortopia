@@ -1,3 +1,4 @@
+import CardScanner
 import KortopiaKit
 import Observation
 import SwiftUI
@@ -21,6 +22,7 @@ final class Home {
     @ObservationIgnored private let accounts: AccountStore?
     @ObservationIgnored private let engine: SyncEngine?
     @ObservationIgnored private let catalog: Catalog
+    @ObservationIgnored private let store: FingerprintStore?
     /// The scanner has loaded its cards. Nothing else is begun before that.
     @ObservationIgnored private var ready = false
     @ObservationIgnored private var active = false
@@ -33,12 +35,15 @@ final class Home {
         let folder = accounts.catalogFolder(of: account.server)
         // Without room on the phone all of it still works, and is fetched again next time.
         let catalog = (try? Catalog(folder: folder)) ?? .inMemory()
+        let store = try? FingerprintStore(folder: folder, method: CardRecognizer.method)
+        start.load(catalog, store)
+        let known = KnownCards(catalog: catalog, store: store) { [pipeline = start.pipeline] in pipeline.use($0) }
         let portfolio = Portfolio(catalog: catalog) { try accounts.portfolio(of: account) }
         let history = ValueHistory(database: portfolio.database)
         let currency = CurrencyModel(catalog: catalog, defaults: .standard)
         let cardList = CardList(catalog: catalog)
         let images = CardImages(catalog: catalog, store: CardImageStore(folder: folder.appending(path: "pictures"), server: connection))
-        let engine = SyncEngine(server: connection, portfolio: portfolio.database, catalog: catalog) { data in
+        let engine = SyncEngine(server: connection, portfolio: portfolio.database, catalog: catalog, fingerprints: store, came: { _ in await known.came() }) { data in
             switch data {
             case .portfolio: await portfolio.reload()
             case .values: await history.reload()
@@ -46,34 +51,39 @@ final class Home {
             case .cards:
                 await cardList.changed()
                 await images.changed()
+                await known.changed()
+            case .fingerprints: await known.changed()
             case .rates: await currency.reload()
             }
         }
-        (self.account, self.accounts, self.connection, self.catalog, self.engine) = (account, accounts, connection, catalog, engine)
+        (self.account, self.accounts, self.connection, self.catalog, self.store, self.engine) = (account, accounts, connection, catalog, store, engine)
         (self.portfolio, self.history, self.cardList, self.images) = (portfolio, history, cardList, images)
         self.currency = currency
-        settings = Self.settings(images, scans: log.directory)
+        settings = Self.settings(images, catalog, scans: log.directory)
         sync = SyncModel(portfolio: portfolio, defaults: .standard) { try await engine.sync($0) }
         sync.reachable = { images.retry() }
+        known.trouble = { [sync] in
+            sync.signedOut ? String(localized: "You have been signed out. The cards come when you have signed in again.") : sync.trouble?.text
+        }
         sync.behind = { history.isBehind(portfolio.prices.day) }
-        scanner = Scanner(portfolio: portfolio, start: start)
+        scanner = Scanner(portfolio: portfolio, known: known, start: start)
         scanner.begin { [weak self] in self?.scannerIsReady() }
     }
 
     /// The sample data.
-    init(account: Account, portfolio: Portfolio, catalog: Catalog, images: CardImages, sync: SyncModel, scans: URL?) {
-        settings = Self.settings(images, scans: scans)
+    init(account: Account, portfolio: Portfolio, catalog: Catalog, images: CardImages, sync: SyncModel, known: KnownCards, scans: URL?) {
+        settings = Self.settings(images, catalog, scans: scans)
         (self.account, self.portfolio, self.catalog, self.images, self.sync) = (account, portfolio, catalog, images, sync)
-        (accounts, connection, engine) = (nil, nil, nil)
+        (accounts, connection, engine, store) = (nil, nil, nil, nil)
         cardList = CardList(catalog: catalog)
         currency = CurrencyModel(catalog: catalog, defaults: .standard)
         history = ValueHistory(database: portfolio.database)
-        scanner = Scanner(portfolio: portfolio, start: ScannerStart())
+        scanner = Scanner(portfolio: portfolio, known: known, start: ScannerStart())
         scanner.begin { [weak self] in self?.scannerIsReady() }
     }
 
-    private static func settings(_ images: CardImages, scans: URL?) -> SettingsModel {
-        SettingsModel(pictures: images.store, scans: scans, cardData: Bundle.main.resourceURL?.appending(path: "CardData")) { images.forget() }
+    private static func settings(_ images: CardImages, _ catalog: Catalog, scans: URL?) -> SettingsModel {
+        SettingsModel(pictures: images.store, scans: scans, catalog: catalog) { images.forget() }
     }
 
     private func scannerIsReady() {
@@ -102,12 +112,15 @@ final class Home {
         let application = UIApplication.shared
         var task = UIBackgroundTaskIdentifier.invalid
         func end() {
+            guard task != .invalid else { return }
             application.endBackgroundTask(task)
             task = .invalid
         }
         task = application.beginBackgroundTask { MainActor.assumeIsolated { end() } }
         Task {
             await sync.closed()
+            // The first cards go on coming for as long as the phone allows, and the rest when the app is opened again.
+            while sync.running, task != .invalid { try? await Task.sleep(for: .seconds(0.5)) }
             end()
         }
     }
@@ -129,5 +142,6 @@ final class Home {
         await engine?.stop()
         portfolio.database?.close()
         catalog.close()
+        store?.close()
     }
 }

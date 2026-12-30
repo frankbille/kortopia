@@ -17,7 +17,7 @@ Keep that file and this one up to date in the same commit when something they de
 - Everything works offline, from the copy of the server's data on the device. Only what is new, and images that aren't there yet, need a connection.
 - **The scanner is a library of its own**, so that new cards or a better scanner don't mean running every test, and the other way round.
 - A modern, native look. Danish matters as much as English.
-- Japanese and Chinese cards will be added later, perhaps from another source than the English ones. Don't build anything that assumes English cards.
+- Cards are in English, Japanese, and traditional and simplified Chinese, and the language is never guessed. Don't build anything that assumes English cards.
 
 The name is Kortopia: one word, capital K, `kortopia` in identifiers. It is decided. Never put "Pokémon" or a Pokémon's name in the app's
 name, and no official logos or characters in the icon or branding.
@@ -44,12 +44,11 @@ name, and no official logos or characters in the icon or branding.
 
 Each change is made in a worktree (Orca workspace) of its own, normally one at a time.
 
-- **A new worktree needs no setup.** Start the branch from an up-to-date `origin/main`. What the scanner knows about the cards is in git (`CardData`).
+- **A new worktree needs no setup.** Start the branch from an up-to-date `origin/main`. The cards come from the server, and nothing about them is in git.
 - **Card images and test photos are in `~/Library/Application Support/Kortopia`**, shared by all worktrees and never in git: they are
-  copyrighted. It is a cache; scripts and builds find it by themselves. Read "The shared folder" in `docs/ARCHITECTURE.md` before changing
+  copyrighted. It is a cache; scripts find it by themselves. Read "The shared folder" in `docs/ARCHITECTURE.md` before changing
   anything in it, and never touch `scan-photos` there: those can't be downloaded again.
-- New cards: `scripts/update_cards.sh`, see "Adding cards" in the same file. Not needed for anything else.
-- Changes in `CardData` from two branches: don't merge the files by hand. Take `main`'s, then run `scripts/update_cards.sh` again.
+- New cards need nothing here: the import (kortopia-sync) gives them to the server.
 - What a later session needs to know goes in these files, not in Claude's own memory: that belongs to one folder.
 
 ## Issues, and who merges
@@ -118,7 +117,7 @@ run `scripts/smoke.sh` on iPhone and iPad before finishing, and tap through what
 1. While working: `scripts/test_changed.sh <udid>` runs what covers the changes, and only that. One simulator is enough. Look at the
    screens you changed in the simulator too, on iPhone and iPad; launch arguments open them directly (see `docs/ARCHITECTURE.md`), and
    `xcrun simctl io <udid> screenshot <file>` takes the picture. What no automatic test covers is listed at the end of that file.
-2. When the scanner or the card data changed: also replay the real photos (see "Checking the scanner" in `docs/ARCHITECTURE.md`).
+2. When the scanner changed: run `scripts/scanner_data.py`, which gets the cards for it, and replay the real photos (see "Checking the scanner" in `docs/ARCHITECTURE.md`).
    Any wrong answer is a regression.
 3. Push early and open the pull request as a **draft** (`gh pr create --draft`), then follow it with `gh pr checks --watch`.
    A new push cancels the run in progress, so collect fixes instead of pushing each one.

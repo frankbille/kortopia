@@ -12,7 +12,6 @@ let package = Package(
         .target(name: "CardScanner"),
         .executableTarget(name: "cardtool", dependencies: ["CardScanner"]),
         .testTarget(name: "CardScannerTests", dependencies: ["CardScanner"]),
-        .testTarget(name: "CardDataTests", dependencies: ["CardScanner"]),
     ],
     swiftLanguageModes: [.v6]
 )
