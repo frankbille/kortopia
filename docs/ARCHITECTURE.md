@@ -192,7 +192,8 @@ had moved since the period began, so a card that is bought lifts both, and only 
 **One rate for the whole graph**, the one the value now is shown with. With the rate of each day, a change of the exchange rate would look like prices going up or down, and the two amounts
 wouldn't add up to the change. #32 should do the same with its newest rate.
 
-**Quick with years of days**: 1,500 of them are 4 pages and about 50 KB the first time, and then one request of less than 100 bytes. They are read in the background after the start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the highest and lowest. A finger finds every day all the same.
+**Quick with years of days**: 1,500 of them are about 50 KB the first time, and then one request of less than 100 bytes. They are read in the background after the
+start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the highest and lowest. A finger finds every day all the same.
 
 ## Recognising a card
 
@@ -430,8 +431,8 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
   sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards
   without a price are last, in both directions.
-- **The graph is drawn after the value and the cards**, in a place kept for it (`ValueContent`), and when a finger moves only the dot is drawn again (`Finger`). In a simulator the
-  first graph after a start takes half a second, and so does anything else with a curve: that is the simulator's graphics, on a Mac it is 0.05 seconds.
+- **The graph comes a moment after the value and the cards**, in a place kept for it (`ValueContent`): the first one after a start can take as long as everything else on the screen. When a finger
+  moves, only the dot is drawn again (`Finger`).
 - **A set in the portfolio** is a language and a set id, not a name. Its header counts copies, as the total at the top does, and says
   "2 of your 6 cards" while a search hides some of them. It opens the set screen.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
@@ -518,5 +519,5 @@ GitHub starts the app.
 
 ## Not covered by tests
 
-The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, haptics, VoiceOver
+The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, a finger on the graph, haptics, VoiceOver
 announcements, the return to the scanner and stopping the camera. The Keychain, the sign-in window, and noticing that the connection is back.
