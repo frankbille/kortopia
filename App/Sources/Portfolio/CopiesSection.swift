@@ -125,12 +125,12 @@ private struct CopyLineRow<Choices: View>: View {
         Menu { menu } label: {
             Group {
                 if large {
-                    VStack(alignment: .leading, spacing: 4) { what; amount; explanation; count.hidden() }
+                    VStack(alignment: .leading, spacing: 4) { what; amount; explanation; place }
                 } else {
                     HStack(alignment: .top, spacing: 12) {
                         what
                         Spacer(minLength: 0)
-                        VStack(alignment: .trailing, spacing: 6) { amount; count.hidden() }
+                        VStack(alignment: .trailing, spacing: 6) { amount; place }
                     }
                 }
             }
@@ -179,6 +179,11 @@ private struct CopyLineRow<Choices: View>: View {
             .lineLimit(1).minimumScaleFactor(0.6)
     }
 
+    /// Kept free for `count`. Its size and not a hidden one, because making these is most of what opening the page takes.
+    private var place: some View {
+        Color.clear.frame(width: CountSize.value.width, height: CountSize.value.height)
+    }
+
     private var count: some View {
         Stepper { EmptyView() } onIncrement: {
             copies.addOne(to: line)
@@ -199,6 +204,11 @@ private struct CopyLineRow<Choices: View>: View {
         guard let part else { return known ? PriceText.none : String(localized: "Price not fetched yet") }
         return [priceText.spoken(part.worth), priceText.explanation(part)].compactMap(\.self).joined(separator: ", ")
     }
+}
+
+/// The system's stepper, which is the same with every text size.
+private enum CountSize {
+    static let value = UIStepper().intrinsicContentSize
 }
 
 /// What can be done to the copies of a line. What is chosen is for all of it, as the line shows it; one of them has a menu of its own.
