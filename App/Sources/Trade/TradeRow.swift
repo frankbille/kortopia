@@ -21,7 +21,7 @@ struct TradeRow: View {
             if !moveFirst { moveButton }
         }
         // One element for VoiceOver, which gets the swipes as its actions by itself.
-        .accessibilityRepresentation { Button(row.spoken(priceText), action: open) }
+        .accessibilityRepresentation { Button(action: open) { Text(row.spoken(priceText)) } }
     }
 
     private var moveButton: some View {
@@ -63,13 +63,14 @@ struct TradeRow: View {
 
     private var picture: some View { CardImageView(card).frame(width: 44, height: 62) }
 
-    private var name: some View { Text(card.name).font(.headline) }
+    private var name: some View { Text.name(of: card).font(.headline) }
 
     /// The set gives way before the number does. With very large text each has lines of its own.
     private func setLine(lines: Int) -> some View {
         let layout = lines == 1 ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading))
         return layout {
-            Text(verbatim: lines == 1 ? "\(card.setName) · " : card.setName).lineLimit(lines)
+            Text(verbatim: lines == 1 ? "\(card.setLabel) · " : card.setLabel).lineLimit(lines).truncationMode(card.truncation)
+                .minimumScaleFactor(card.isEnglish ? 1 : 0.75)
             HStack(spacing: 3) {
                 if row.card.numberOnly { Image(systemName: "exclamationmark.triangle.fill") }
                 Text(verbatim: card.number).lineLimit(1)
@@ -109,14 +110,14 @@ extension TradeCard {
 
 extension Trade.Comparison.Row {
     /// What VoiceOver is told about a card of the trade: the side first. Several of the same card are counted.
-    func spoken(_ priceText: PriceText, count: Int = 1) -> String {
-        var parts = [card.side.name, card.card.name]
+    func spoken(_ priceText: PriceText, count: Int = 1) -> AttributedString {
+        var parts: [String] = []
         if count > 1 { parts.append("×\(count)") }
-        parts += [card.card.setName, card.card.number]
+        parts += [card.card.setLabel, card.card.number]
         if !card.version.isEmpty { parts.append(card.versionName) }
         if !card.condition.isEmpty { parts.append(CardCondition.name(card.condition)) }
         parts.append(CardCell.spoken(worth, known: known, priceText))
         if card.numberOnly { parts.append(String(localized: "Check the number: this card has no picture to compare")) }
-        return parts.joined(separator: ", ")
+        return CardLabel.list([AttributedString(card.side.name), card.card.spokenName] + parts.map { AttributedString($0) })
     }
 }

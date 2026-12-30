@@ -153,6 +153,10 @@ enum DebugScreens {
             found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
             model.previewFound()
+        case "choose-language":
+            let cards = ["sv03.5-025", "ja/SV2a-025", "zh-tw/SV2a-006"].compactMap(sample)
+            model.receive(ScanUpdate(event: .choose(cards), present: true))
+            if let shown = DebugLaunch.card.flatMap(sample) { model.preview(shown) }
         case "choose-many":
             var seen = Set<String>()
             model.receive(ScanUpdate(event: .choose(Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))), present: true))
@@ -162,6 +166,7 @@ enum DebugScreens {
         case "denied": scanner.camera = .denied
         case "recent":
             recent()
+            if let card = DebugLaunch.card { found(card) }
         case nil, "scan":
             found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
@@ -187,6 +192,11 @@ enum DebugScreens {
         var ours = sampleCards().filter { seen.insert($0.id).inserted }
         // The most valuable on top.
         if let index = ours.firstIndex(where: { $0.name == "Umbreon ex" }) { ours.insert(ours.remove(at: index), at: 0) }
+        // Those of `-card` above it.
+        let wanted = (DebugLaunch.card?.split(separator: ",") ?? []).map { id(String($0)) }
+        for card in wanted.reversed() {
+            if let index = ours.firstIndex(where: { $0.id == card }) { ours.insert(ours.remove(at: index), at: 0) }
+        }
         let theirs = SampleData.otherCards.map(card)
         let count = DebugLaunch.trade
         var scanned: [String: Int] = [:]
@@ -201,8 +211,10 @@ enum DebugScreens {
             scan(ours[index % ours.count])
             scan(theirs[index % theirs.count])
         }
+        // In trade mode itself the first of them is also the latest.
+        if DebugLaunch.screen == "trade", !wanted.isEmpty { scan(ours[0]) }
         switch DebugLaunch.screen {
-        case "trade-list": trade.list = .theirs
+        case "trade-list": trade.list = DebugLaunch.card == nil ? .theirs : .ours
         case "trade-card":
             let comparison = trade.comparison
             let wanted = comparison.ours.rows.first { $0.card.card.id == id(DebugLaunch.card ?? "") }

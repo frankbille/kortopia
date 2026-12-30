@@ -33,7 +33,7 @@ struct CardDetailView: View {
                             list(entry, withPicture: true)
                         }
                     }
-                    .navigationTitle(entry.card.name)
+                    .navigationTitle(Text.name(of: entry.card))
                 }
             }
             .background(Color(.systemGroupedBackground))
@@ -90,10 +90,14 @@ struct CardDetailView: View {
                     .listRowInsets(EdgeInsets())
             }
             Section {
+                LabeledContent("Language", value: LanguageName.name(entry.card.language))
                 Button { showSet(of: entry.card) } label: {
                     LabeledContent("Set") {
                         HStack(spacing: 6) {
-                            Text(verbatim: entry.card.setName)
+                            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) {
+                                Text.name(entry.card.setName, in: entry.card.language)
+                                if !entry.card.isEnglish { Text(verbatim: entry.card.setID).font(.footnote) }
+                            }
                             Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                                 .accessibilityHidden(true)
                         }

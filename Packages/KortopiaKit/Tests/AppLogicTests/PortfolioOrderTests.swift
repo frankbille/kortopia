@@ -123,3 +123,37 @@ struct PortfolioSets {
         #expect(groups.map(\.id) == [""] && groups[0].setName == nil)
     }
 }
+
+struct PortfolioOtherLanguages {
+    /// The same set id and number in two languages, with names that are the same too.
+    private func filled() -> Portfolio {
+        let owned = portfolio()
+        _ = owned.add(card("SV2a-025", name: "ピカチュウ", set: "151", language: "ja"), version: "normal")
+        _ = owned.add(card("SV2a-025", name: "Pikachu", set: "151"), version: "normal")
+        return owned
+    }
+
+    private func found(_ search: String) -> [String] { filled().list(.init(.name), matching: search).map(\.card.language).sorted() }
+
+    @Test func aGroupForEachWithItsLanguageAndCode() {
+        let groups = filled().groups(.init(.set))
+        #expect(groups.map(\.id) == ["en/SV2a", "ja/SV2a"])
+        #expect(groups.map(\.setName) == ["151", "151"])
+        #expect(groups.map(\.setLabel) == [nil, "Japanese · SV2a"])
+        #expect(filled().groups(.init(.name))[0].setLabel == nil)
+    }
+
+    @Test(arguments: ["Japanese", "japan", "SV2a", "ｓｖ２ａ", "ﾋﾟｶﾁｭｳ", "japanese 025", "ピカチュウ"])
+    func foundByLanguageCodeAndAnyWidth(search: String) {
+        #expect(found(search) == ["ja"])
+    }
+
+    @Test func englishIsFoundAsBefore() {
+        #expect(found("English").isEmpty)
+        #expect(found("pikachu") == ["en"])
+        #expect(found("ＰＩＫＡ") == ["en"])
+        // Only from the start of a word, so that a few letters don't find a language.
+        #expect(found("anese").isEmpty)
+        #expect(found("151") == ["en", "ja"])
+    }
+}

@@ -10,6 +10,8 @@ struct CardPreview<Footer: View>: View {
     var added: Set<String> = []
     /// The prices to show for as long as the view is open, so that no chip changes its width. Nil: the latest.
     var prices: CardPrices?? = nil
+    /// Also of an English card: it is compared with cards in other languages.
+    var namesLanguage = false
     @ViewBuilder let footer: Footer
     @ScaledMetric(relativeTo: .body) private var chipHeight = 46.0
     @Environment(\.dismiss) private var dismiss
@@ -77,8 +79,8 @@ struct CardPreview<Footer: View>: View {
         let owned = portfolio.owned(card.id).values.reduce(0, +)
         return VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(card.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(verbatim: "\(card.setName) · \(card.number)").font(.subheadline).foregroundStyle(.secondary)
+                Text.name(of: card).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(verbatim: "\(namesLanguage ? card.setLabelWithLanguage : card.setLabel) · \(card.number)").font(.subheadline).foregroundStyle(.secondary)
             }
             if owned > 0 { Text("You have \(owned)").font(.footnote.weight(.semibold)) }
             VersionChips(versions: card.versions, version: version, prices: prices, height: chipHeight, added: added) { version = $0 }

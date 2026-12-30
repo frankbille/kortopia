@@ -36,7 +36,7 @@ struct TradeFeedback: ViewModifier {
                 if !old.finished, new.finished, let plan = trade.finished?.plan {
                     announceFinished(plan)
                 } else if old.undone(by: new, cards: trade.cards) {
-                    announce(String(localized: "Undone"))
+                    announce(AttributedString(localized: "Undone"))
                 }
             }
             .onChange(of: trade.scans) { announceScan() }
@@ -44,9 +44,9 @@ struct TradeFeedback: ViewModifier {
                 let (removed, moved) = changes(old, new)
                 if removed > 0 {
                     guard trade.finished == nil else { return }
-                    announce(String(localized: "\(removed) cards removed from the list"))
+                    announce(AttributedString(localized: "\(removed) cards removed from the list"))
                 } else if let moved, let row = trade.row(moved) {
-                    announce("\(row.card.side.name), \(row.card.card.name)")
+                    announce(CardLabel.list([AttributedString(row.card.side.name), row.card.card.spokenName]))
                 }
             }
     }
@@ -59,14 +59,15 @@ struct TradeFeedback: ViewModifier {
     private func announceScan() {
         guard let id = trade.latestID, let row = trade.row(id) else { return }
         let card = row.card.card
-        announce("\(row.card.side.name), \(card.name), \(card.setName), \(card.number), \(CardCell.spoken(row.worth, known: row.known, priceText))")
+        announce(CardLabel.list([AttributedString(row.card.side.name), card.spokenName]
+            + [card.setLabel, card.number, CardCell.spoken(row.worth, known: row.known, priceText)].map { AttributedString($0) }))
     }
 
     private func announceFinished(_ plan: TradePlan) {
         let out = "\(String(localized: "\(plan.taking.count) cards")) \(String(localized: "out of your portfolio"))"
         let into = "\(String(localized: "\(plan.theirs.count) cards")) \(String(localized: "into your portfolio"))"
-        announce("\(String(localized: "Portfolio updated")), \(out), \(into)")
+        announce(AttributedString("\(String(localized: "Portfolio updated")), \(out), \(into)"))
     }
 
-    private func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+    private func announce(_ text: AttributedString) { AccessibilityNotification.Announcement(text).post() }
 }

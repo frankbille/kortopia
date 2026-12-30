@@ -64,9 +64,10 @@ struct LatestCard: View {
                 }
         }
         .buttonStyle(.plain)
-        let name = Text(saved.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+        let name = Text.name(of: saved).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
         let set = HStack(spacing: 0) {
-            Text(verbatim: "\(saved.setName) · ").lineLimit(1)
+            Text(verbatim: "\(saved.setLabel) · ").lineLimit(1).truncationMode(saved.truncation)
+                .minimumScaleFactor(saved.isEnglish ? 1 : 0.75)
             Text(verbatim: saved.number).lineLimit(1).fixedSize()
         }
         .font(.caption).foregroundStyle(.secondary)
@@ -126,7 +127,7 @@ struct LatestCard: View {
         }
         // One element for VoiceOver, as the rows are.
         return content.accessibilityRepresentation {
-            Button(row.spoken(priceText, count: count)) { trade.open(row.id) }
+            Button { trade.open(row.id) } label: { Text(row.spoken(priceText, count: count)) }
                 .accessibilityHint(Text("Shows a larger picture"))
                 .accessibilityAction(named: Text("Move to the other side")) { _ = trade.move(row.id) }
                 .accessibilityAction(named: Text("Remove")) { _ = trade.remove(row.id) }

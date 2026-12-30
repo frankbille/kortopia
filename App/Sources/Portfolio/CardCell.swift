@@ -15,7 +15,7 @@ struct CardCell: View {
     /// The condition of the copies, short. Nil: none is set.
     var condition: String? = nil
     /// What VoiceOver says: the card, and then how many we have.
-    let spoken: String
+    let spoken: AttributedString
     let state: Text
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -49,14 +49,14 @@ struct CardCell: View {
                     if checked || quantity > 1 { badge }
                 }
                 .padding(.bottom, 4)
-            Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text.name(of: card).font(.subheadline.weight(.semibold)).lineLimit(1)
             detailLine
             // A price broken over two lines reads as another price.
             Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
         }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken))
+        .accessibilityLabel(Text(spoken))
         .accessibilityValue(state)
         .accessibilityAddTraits(.isButton)
     }
@@ -113,7 +113,7 @@ extension CardCell {
         let detail = Self.detail(entry.card, version: entry.version)
         let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
         self.init(card: entry.card, detail: detail, value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
-                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(worth, known: known, priceText))",
+                  spoken: CardLabel.list(entry.card.spokenName, [entry.card.setLabel, detail, Self.spoken(worth, known: known, priceText)]),
                   state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
     }
 }

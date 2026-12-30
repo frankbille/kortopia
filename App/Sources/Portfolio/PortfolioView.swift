@@ -34,12 +34,12 @@ struct PortfolioView: View {
             portfolio.prices.load(portfolio.entries.map(\.card.id))
             home.history.load()
             if let screen = DebugLaunch.screen, ["card", "conditions", "condition-help"].contains(screen) {
-                let id = "en/\(DebugLaunch.card ?? "sv08.5-074")", ours = portfolio.entries.filter { $0.card.id == id }
+                let id = DebugScreens.id(DebugLaunch.card ?? "sv08.5-074"), ours = portfolio.entries.filter { $0.card.id == id }
                 // The conditions are those of several copies.
                 open = screen == "conditions" ? ours.first { $0.quantity > 1 } ?? ours.first : ours.first
             }
             if let screen = DebugLaunch.screen, ["set", "set-card", "set-unknown"].contains(screen) {
-                let id = "en/\(DebugLaunch.set ?? "sv03.5")"
+                let id = DebugScreens.id(DebugLaunch.set ?? "sv03.5")
                 openSet = setModel(id, name: portfolio.entries.first { $0.card.setKey == id }?.card.setName ?? id)
             }
         }
@@ -117,7 +117,7 @@ struct PortfolioView: View {
                             }
                         } header: {
                             if let name = group.setName {
-                                SetHeader(name: name, shown: group.shown, total: group.total) { openSet = setModel(group.id, name: name) }
+                                SetHeader(key: group.id, name: name, shown: group.shown, total: group.total) { openSet = setModel(group.id, name: name) }
                             }
                         }
                     }

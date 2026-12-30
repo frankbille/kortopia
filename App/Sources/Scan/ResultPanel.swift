@@ -35,7 +35,8 @@ struct ResultPanel: View {
     }
 
     private func chooser(_ cards: [Card]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let mixed = CardLabel.mixed(cards)
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text("Which one is it?").font(.headline).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -50,12 +51,18 @@ struct ResultPanel: View {
                             VStack(spacing: 3) {
                                 CardImageView(card).frame(width: 90, height: 126)
                                 Text(card.displayNumber).font(.caption.bold())
-                                Text(card.setName).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                Group {
+                                    if mixed || !card.isEnglish {
+                                        Text(verbatim: LanguageName.name(card.language)).minimumScaleFactor(0.6)
+                                    }
+                                    Text.name(card.setText, in: card.language)
+                                }
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                             }
                             .frame(width: 100)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: "\(card.name), \(card.setName), \(card.displayNumber)"))
+                        .accessibilityLabel(Text(spoken(card, mixed: mixed)))
                         .accessibilityHint(Text("Shows a larger picture"))
                     }
                 }
@@ -65,6 +72,10 @@ struct ResultPanel: View {
         }
         .padding(.top, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func spoken(_ card: Card, mixed: Bool) -> AttributedString {
+        CardLabel.list(card.spokenName, [mixed ? card.setLabelWithLanguage : card.setLabel, card.displayNumber])
     }
 
     static func otherLanguage(_ script: CardScript, coming: Bool) -> Text {
