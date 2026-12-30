@@ -24,7 +24,12 @@ public struct Day: Hashable, Comparable, Sendable {
     public init?(_ text: String) {
         guard let date = try? Date(text, strategy: .iso8601.year().month().day()) else { return nil }
         number = Int((date.timeIntervalSince1970 / 86_400).rounded(.down))
+        // The parser makes 30 February into 2 March, and leaves what comes after a date.
+        if self.text != text { return nil }
     }
+
+    /// Such as "2030-06-15".
+    public var text: String { date.formatted(.iso8601.year().month().day()) }
 
     /// Its midnight in UTC, for calendars and texts that count in UTC.
     public var date: Date { Date(timeIntervalSince1970: Double(number) * 86_400) }
