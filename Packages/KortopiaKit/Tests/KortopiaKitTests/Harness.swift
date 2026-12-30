@@ -48,6 +48,8 @@ final class PretendServer: Sendable {
         /// What to do with the next requests to a path that ends like this, before they are answered as usual.
         var trouble: [Trouble] = []
         var refusedVersions: Set<String> = []
+        /// What each condition is worth. Nil: a server from before there was any.
+        var shares: [String: Int]?
         var newKeys = 0
         var busy = 0, mostAtOnce = 0
     }
@@ -224,8 +226,10 @@ final class PretendServer: Sendable {
                 ["id": id, "version": copy.version, "condition": copy.condition, "addedAt": copy.addedAt,
                  "card": try! JSONSerialization.jsonObject(with: JSONEncoder().encode(copy.card))]
             }
-            return reply(request, 200, ["cursor": next, "more": more, "refused": refused, "copies": copies,
-                                        "removed": page.filter(\.value.removed).map(\.key) + stillRemoved])
+            var answer: [String: Any] = ["cursor": next, "more": more, "refused": refused, "copies": copies,
+                                         "removed": page.filter(\.value.removed).map(\.key) + stillRemoved]
+            if let shares = state.shares { answer["conditionShares"] = shares }
+            return reply(request, 200, answer)
         }
     }
 }

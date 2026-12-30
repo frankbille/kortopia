@@ -81,10 +81,14 @@ final class SetModel: Hashable {
     }
 
     /// Of all our copies of all versions, or for a missing card of one copy of its most common version: never another version's price.
-    func value(_ item: Item) -> Double? {
-        guard item.owned else { return portfolio.prices[item.id]?.value(for: item.card.versions.first ?? "") }
-        let values = item.entries.compactMap(portfolio.value(of:))
-        return values.isEmpty ? nil : values.reduce(0, +)
+    func worth(_ item: Item) -> Portfolio.Worth? {
+        guard item.owned else {
+            let price = portfolio.prices[item.id]?.price(for: item.card.versions.first ?? "")
+            return price?.cents.map { Portfolio.Worth(cents: $0, calculated: false) }
+        }
+        let worths = item.entries.compactMap(portfolio.worth(of:))
+        if worths.isEmpty { return nil }
+        return Portfolio.Worth(cents: worths.reduce(0) { $0 + $1.cents }, calculated: worths.contains(where: \.calculated))
     }
 
     /// Whether the price has come, also when there turned out to be none.
@@ -94,6 +98,6 @@ final class SetModel: Hashable {
     func settle() {
         let items = cards
         portfolio.prices.load(items.map(\.id))
-        settled = items.reduce(into: [:]) { $0[$1.id] = value($1) }
+        settled = items.reduce(into: [:]) { $0[$1.id] = worth($1)?.euro }
     }
 }

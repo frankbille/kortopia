@@ -7,5 +7,9 @@ It was made in December 2026 with `PortfolioDatabase` itself, owner "mira": two 
 others, saved as the server answered them, and then offline an added card, a changed version and a removal that wait in
 the queue. `PRAGMA wal_checkpoint(TRUNCATE)` put everything in the one file, which stays in WAL mode, as the app leaves it.
 
-Each new migration adds a new fixture (`v2.sqlite`, ...) with its own test. The old ones are never regenerated,
+`v2.sqlite` is the same for schema version "v2", which added the shares of each condition, and `opensAVersion2Database` opens a copy of it. Owner "mira": four
+copies of three cards with conditions and the shares, saved as the server answered them, and then offline an added card, a changed version and a
+removal that wait in the queue.
+
+Each new migration adds a new fixture (`v3.sqlite`, ...) with its own test. The old ones are never regenerated,
 edited or removed: they stand for databases that are on someone's phone.

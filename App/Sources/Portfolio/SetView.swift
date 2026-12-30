@@ -118,12 +118,12 @@ struct SetView: View {
         } else if let entry = item.entries.first {
             detail = CardCell.detail(item.card, version: entry.version)
         }
-        let value = CardCell.value(model.value(item), known: model.isPriceKnown(item))
+        let worth = model.worth(item), known = model.isPriceKnown(item)
         // With several versions there is no one condition to show.
         let copies = item.entries.count == 1 ? item.entries[0].copies : []
-        return CardCell(card: item.card, detail: detail, value: value, quantity: item.quantity,
+        return CardCell(card: item.card, detail: detail, value: CardCell.value(worth, known: known), quantity: item.quantity,
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
-                        spoken: "\(item.card.name), \(detail), \(CardCell.spoken(value))",
+                        spoken: "\(item.card.name), \(detail), \(CardCell.spoken(worth, known: known))",
                         state: item.owned ? CardCell.state(String(localized: "You have \(item.quantity)"), copies) : Text("Missing"))
     }
 }
@@ -144,10 +144,10 @@ private struct VersionsButton<Label: View>: View {
                 let names = VersionName.names(item.card.versions)
                 ForEach(item.entries) { entry in
                     let name = names[entry.version] ?? VersionName.name(entry.version)
-                    Button { open = entry } label: {
-                        Text(verbatim: [name, "×\(entry.quantity)", CardCell.value(of: entry, in: portfolio)]
-                            .filter { !$0.isEmpty }.joined(separator: " · "))
-                    }
+                    let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
+                    let line = { (value: String) in [name, "×\(entry.quantity)", value].filter { !$0.isEmpty }.joined(separator: " · ") }
+                    Button { open = entry } label: { Text(verbatim: line(CardCell.value(worth, known: known))) }
+                        .accessibilityLabel(Text(verbatim: line(CardCell.spoken(worth, known: known))))
                 }
             }
             .onChange(of: returns) { asking = false }

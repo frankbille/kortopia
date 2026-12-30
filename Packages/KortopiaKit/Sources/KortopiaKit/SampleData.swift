@@ -11,9 +11,13 @@ public enum SampleData {
             // The last one added is the newest.
             for (id, condition) in zip(ids.reversed(), sample.conditions) { try database.change([id], condition: condition) }
         }
+        try database.db.write { _ = try PortfolioDatabase.save($0, shares) }
         try database.pretendSent()
         return database
     }
+
+    /// As if they had come from a server.
+    static let shares = ConditionShares(["mint": 100, "near-mint": 100, "excellent": 90, "good": 75, "light-played": 55, "played": 40, "poor": 30])
 
     public static func empty() throws -> PortfolioDatabase {
         let database = try PortfolioDatabase.inMemory()

@@ -33,6 +33,26 @@ enum PriceText {
         return (value * currency.perEuro).formatted(.currency(code: currency.code).locale(locale))
     }
 
+    /// What copies are worth, marked when it is worked out from their condition and so isn't the price as it is.
+    static func worth(_ worth: Portfolio.Worth, locale: Locale = .autoupdatingCurrent) -> String {
+        let amount = euro(worth.euro, locale: locale)
+        return worth.calculated ? "≈\u{a0}" + amount : amount
+    }
+
+    /// The same as VoiceOver says it.
+    static func spoken(_ worth: Portfolio.Worth, locale: Locale = .autoupdatingCurrent) -> String {
+        let amount = euro(worth.euro, locale: locale)
+        return worth.calculated ? String(localized: "about \(amount)") : amount
+    }
+
+    /// What a part of an entry's worth is made of, such as "55% of €8.47 each". Nil: its amount says it all.
+    static func explanation(_ part: Portfolio.WorthPart, locale: Locale = .autoupdatingCurrent) -> String? {
+        let price = euro(Double(part.price) / 100, locale: locale)
+        guard let share = part.share else { return part.count > 1 ? String(localized: "\(price) each") : nil }
+        let percent = (Double(share) / 100).formatted(.percent.locale(locale))
+        return part.count > 1 ? String(localized: "\(percent) of \(price) each") : String(localized: "\(percent) of \(price)")
+    }
+
     /// The day in UTC, wherever the phone is.
     static func day(_ text: String?) -> Date? { text.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } }
 

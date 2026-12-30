@@ -47,7 +47,7 @@ struct SetCards {
         let set = model(owned, cardList(listed(cards)))
         let missing = set.items(.all, .init(.number))[0]
         #expect(set.isPriceKnown(missing))
-        #expect(set.value(missing) == nil) // never the reverse version's price
+        #expect(set.worth(missing) == nil) // never the reverse version's price
     }
 
     @Test func ourCardsAreWorthAllCopiesOfAllVersions() throws {
@@ -55,7 +55,7 @@ struct SetCards {
         for number in [1, 1, 2, 2, 3] { owned.add(cards[number - 1], version: "normal") }
         owned.add(cards[0], version: "reverse")
         let mine = model(owned, cardList(listed(cards)))
-        #expect(mine.items(.owned, .init(.number)).map(mine.value) == [4, 8, nil])
+        #expect(mine.items(.owned, .init(.number)).map { mine.worth($0)?.euro } == [4, 8, nil])
     }
 
     @Test func sortedBothWaysWithUnknownPricesLast() throws {
@@ -77,7 +77,7 @@ struct SetCards {
         try catalog.store(CardPrices(cardID: "en/sv01-004", prices: [euro(1)]))
         await owned.prices.reload()
         #expect(numbers(set.items(.all, byValue)) == [1, 2, 3, 4])
-        #expect(set.value(set.items(.all, byValue)[3]) == 1) // shown at once
+        #expect(set.worth(set.items(.all, byValue)[3])?.euro == 1) // shown at once
         owned.setQuantity(5, of: owned.entries[0])
         #expect(numbers(set.items(.all, byValue)) == [1, 2, 3, 4])
         set.settle()

@@ -32,14 +32,14 @@ struct CardCell: View {
     }
 
     /// - Parameter known: false when the prices haven't come yet.
-    static func value(_ euro: Double?, known: Bool) -> String { euro.map { PriceText.euro($0) } ?? (known ? PriceText.none : PriceText.unknown) }
-
-    static func value(of entry: PortfolioEntry, in portfolio: Portfolio) -> String {
-        value(portfolio.value(of: entry), known: portfolio.prices[entry.card.id] != nil)
+    static func value(_ worth: Portfolio.Worth?, known: Bool) -> String {
+        worth.map { PriceText.worth($0) } ?? (known ? PriceText.none : PriceText.unknown)
     }
 
-    /// "–" says nothing when it is read aloud.
-    static func spoken(_ value: String) -> String { value == PriceText.unknown ? String(localized: "Price not fetched yet") : value }
+    /// What VoiceOver says of it. "–" says nothing when it is read aloud.
+    static func spoken(_ worth: Portfolio.Worth?, known: Bool) -> String {
+        worth.map { PriceText.spoken($0) } ?? (known ? PriceText.none : String(localized: "Price not fetched yet"))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -61,7 +61,7 @@ struct CardCell: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    /// With the condition at its end. Not by the price, which doesn't follow the condition.
+    /// With the condition at its end, not by the price, which needs its line to itself.
     @ViewBuilder private var detailLine: some View {
         let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
         let lines = typeSize.isAccessibilitySize ? 2 : 1
@@ -115,9 +115,10 @@ struct CardCell: View {
 extension CardCell {
     /// An entry of the portfolio.
     init(portfolio: Portfolio, entry: PortfolioEntry) {
-        let detail = Self.detail(entry.card, version: entry.version), value = Self.value(of: entry, in: portfolio)
-        self.init(card: entry.card, detail: detail, value: value, quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
-                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(value))",
+        let detail = Self.detail(entry.card, version: entry.version)
+        let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
+        self.init(card: entry.card, detail: detail, value: Self.value(worth, known: known), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
+                  spoken: "\(entry.card.name), \(entry.card.setName), \(detail), \(Self.spoken(worth, known: known))",
                   state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
     }
 }

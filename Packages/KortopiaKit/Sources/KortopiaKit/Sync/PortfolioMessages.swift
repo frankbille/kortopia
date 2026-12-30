@@ -42,4 +42,6 @@ struct PortfolioAnswer: Decodable, Sendable {
     var refused: [Refused]
     var copies: [Copy]
     var removed: [String]
+    /// In every answer. Without it, the server is from before there were any.
+    var conditionShares: [String: Int]?
 }

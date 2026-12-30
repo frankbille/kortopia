@@ -52,6 +52,7 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   - **Shown in kroner in Denmark**: when the phone's region is Denmark, whatever the language, a euro price is shown in Danish kroner.
     Prices are stored, added up and compared in euro, and only `PriceText` turns them into text. The rate is fixed,
     7.47, in `ShownCurrency` (`App/Logic/PriceText.swift`). **This is temporary**: #32 replaces it with real exchange rates and a choice of currency.
+  - A copy with a condition is worth a share of it. See "What a copy is worth".
   - "–" is a price that hasn't come yet. "No price" is said only when all prices have come and there is none.
 - **The condition is Cardmarket's scale**, seven steps, and belongs to the copy, not to the entry. See "The condition of a card".
 
@@ -127,8 +128,22 @@ the scanner was not slower.
 - Another copy begins as not set. When there is to be one less and the copies differ, the app asks which one, since only the user knows which card is gone.
   When they are alike it is the newest, without a question.
 - A change of condition says nothing about the version, and the other way round, so when two devices change one each, both are kept.
-- **The price doesn't follow the condition** (that is #26). So the condition is never shown next to a price, and the help says so.
 - The help is the last line of the menu with the steps, where somebody who can't choose is already looking.
+
+### What a copy is worth
+
+A copy with a condition is worth a share of the usual price. The rule is the server's, in
+["What a copy is worth"](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md), and so are the shares. Where they come from, and how far off they can be, is in
+["The price for a condition"](https://github.com/frankbille/kortopia-server/blob/main/docs/DECISIONS.md#the-price-for-a-condition).
+
+- **The rule is in one place**, `ConditionShares` in KortopiaKit, and does exactly what the server does for the value of each day: whole cents, each copy rounded up by itself, then added up. If they differ by a cent, it is a mistake.
+- **The app has no shares of its own.** They come with every answer to `/portfolio/sync` and are saved together with the copies and the cursor. Other shares alone count as a change of the portfolio, so all values follow at once. Without
+  any, before the first sync or with an older server, every copy has the price as it is. The ones in `SampleData` are only for previews.
+- The price that was fetched is never changed, and only copies we have follow their condition: a scan, a choice, a preview and a card missing from a set show the price as it is.
+- **A calculated price has "≈" before it**, and VoiceOver says "about". The card's screen then has "Price by condition", a row for each condition among the copies with what it was calculated from ("90% of €325.01"), and the explanation behind a
+  question mark. Never call the price from Cardmarket "the near mint price": it isn't for one condition.
+- **Calculated means that a copy is worth something else than the price as it is.** So nothing is marked for near mint while its share is 100%, for a card of one cent, or when there is only a lowest offer.
+- The totals of the portfolio and of a set have no "≈", although calculated prices are in them.
 
 **What was found**, on 29 December 2026:
 

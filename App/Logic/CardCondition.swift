@@ -55,7 +55,12 @@ enum CardCondition: String, CaseIterable {
     static func summary(_ copies: [PortfolioCopy]) -> String {
         let counts = counts(copies)
         if counts.count == 1 { return name(counts[0].code) }
-        return counts.map { $0.code.isEmpty ? String(localized: "\($0.count) not set") : "\($0.count) \(name($0.code))" }.joined(separator: ", ")
+        return counts.map(counted).joined(separator: ", ")
+    }
+
+    /// "2 Near Mint" or "1 not set": one condition among several copies.
+    static func counted(_ each: Count) -> String {
+        each.code.isEmpty ? String(localized: "\(each.count) not set") : "\(each.count) \(name(each.code))"
     }
 
     /// For where there is little room, such as "NM" or "NM/PL/–". Nil when none is set.

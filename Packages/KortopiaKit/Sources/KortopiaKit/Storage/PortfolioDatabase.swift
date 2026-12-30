@@ -101,6 +101,12 @@ public final class PortfolioDatabase: Sendable {
             }
             try FeedPosition.create(db)
         }
+        migrator.registerMigration("v2") { db in
+            try db.create(table: "conditionShare") { t in
+                t.primaryKey("condition", .text)
+                t.column("percent", .integer).notNull()
+            }
+        }
         return migrator
     }
 
@@ -117,6 +123,25 @@ public final class PortfolioDatabase: Sendable {
         try db.read { db in
             try Self.entries(db, where: "WHERE cardID IN (\(databaseQuestionMarks(count: cardIDs.count)))", StatementArguments(Array(cardIDs)))
         }
+    }
+
+    /// What a copy in each condition is worth of the usual price. None before the server has said.
+    public func shares() throws -> ConditionShares { try db.read { try Self.shares($0) } }
+
+    private static func shares(_ db: Database) throws -> ConditionShares {
+        let rows = try Row.fetchAll(db, sql: "SELECT condition, percent FROM conditionShare")
+        return ConditionShares(Dictionary(uniqueKeysWithValues: rows.map { ($0["condition"], $0["percent"]) }))
+    }
+
+    /// In place of the ones from before. Whether they became others.
+    @discardableResult
+    static func save(_ db: Database, _ shares: ConditionShares) throws -> Bool {
+        guard try self.shares(db) != shares else { return false }
+        try db.execute(sql: "DELETE FROM conditionShare")
+        for (condition, percent) in shares.percent {
+            try db.execute(sql: "INSERT INTO conditionShare (condition, percent) VALUES (?, ?)", arguments: [condition, percent])
+        }
+        return true
     }
 
     /// Cards with something that hasn't reached the server.
@@ -320,7 +345,8 @@ public final class PortfolioDatabase: Sendable {
                 }
             }
             if lost { try FeedPosition.startOver(db, Self.feed) }
-            return changed
+            let otherShares = try Self.save(db, ConditionShares(answer.conditionShares ?? [:]))
+            return changed || otherShares
         }
     }
 
