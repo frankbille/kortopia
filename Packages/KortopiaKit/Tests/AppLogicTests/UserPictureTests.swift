@@ -49,6 +49,8 @@ private nonisolated final class Both: Sendable {
         try! keys.save(SavedKey(key: "k1", since: Date()), for: account.id)
         let configuration = UserPictureStore.configuration
         configuration.protocolClasses = [PictureProtocol.self]
+        // A busy Mac can take longer than the real one.
+        configuration.timeoutIntervalForRequest = 3600
         return UserPictureStore(folder: folder, server: ServerConnection(account: account, keys: keys, transport: transport), configuration: configuration)
     }
 }

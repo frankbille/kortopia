@@ -19,7 +19,8 @@ public actor UserPictureStore {
 
     /// How long until it is loaded again: the picture can become another while the address stays the same.
     private static let day: TimeInterval = 86_400, whileInSettings: TimeInterval = 15 * 60
-    private static let mostBytes = 10 * 1_048_576, mostPixels = 64_000_000
+    static let mostBytes = 10 * 1_048_576
+    private static let mostPixels = 64_000_000
     /// The copy's side.
     private static let side = 192
 
@@ -52,16 +53,18 @@ public actor UserPictureStore {
     private let server: ServerConnection
     private let now: @Sendable () -> Date
     private let configuration: URLSessionConfiguration
+    private let mostBytes: Int
     private var session: URLSession?
     private var running: Task<Answer, Never>?
     private var stopped = false
 
     init(folder: URL, server: ServerConnection, now: @escaping @Sendable () -> Date = { Date() },
-         configuration: URLSessionConfiguration = UserPictureStore.configuration) {
+         configuration: URLSessionConfiguration = UserPictureStore.configuration, mostBytes: Int = UserPictureStore.mostBytes) {
         self.folder = folder
         self.server = server
         self.now = now
         self.configuration = configuration
+        self.mostBytes = mostBytes
     }
 
     deinit { session?.invalidateAndCancel() }
@@ -191,11 +194,11 @@ public actor UserPictureStore {
             case 408, 429, 500...599: return .later
             default: return .nothing
             }
-            guard response.expectedContentLength <= Self.mostBytes else { return .nothing }
+            guard response.expectedContentLength <= mostBytes else { return .nothing }
             var data: [UInt8] = []
             data.reserveCapacity(max(Int(response.expectedContentLength), 65_536))
             for try await byte in bytes {
-                guard data.count < Self.mostBytes else { return .nothing }
+                guard data.count < mostBytes else { return .nothing }
                 data.append(byte)
             }
             return .picture(Data(data), etag: etag, lastModified: lastModified)

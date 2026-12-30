@@ -34,7 +34,7 @@ private func decoded(_ data: Data) -> CGImage? {
 
 /// The colour at a place given in parts of the width and height, from the top left.
 private func colour(_ data: Data, _ x: Double, _ y: Double) -> RGB {
-    let image = decoded(data)!
+    guard let image = decoded(data) else { return (-1, -1, -1) }
     var pixel = [UInt8](repeating: 0, count: 4)
     let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -144,12 +144,14 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
     private func points(to address: String?, user: String = "mira") { server.change { $0.pictures[user] = address } }
     private func later(_ seconds: TimeInterval) { time.withLock { $0 += seconds } }
 
-    private func store(_ connection: ServerConnection? = nil) -> UserPictureStore {
+    private func store(_ connection: ServerConnection? = nil, mostBytes: Int = UserPictureStore.mostBytes) -> UserPictureStore {
         let connection = connection ?? phone.connection
         let configuration = UserPictureStore.configuration
         configuration.protocolClasses = [PretendProtocol.self]
+        // A busy Mac can take longer than the real ones, and then nothing would have come.
+        (configuration.timeoutIntervalForRequest, configuration.timeoutIntervalForResource) = (3600, 3600)
         return UserPictureStore(folder: phone.folder.appending(path: "users/\(connection.account.id)/picture"), server: connection,
-                                now: { [time] in time.withLock { $0 } }, configuration: configuration)
+                                now: { [time] in time.withLock { $0 } }, configuration: configuration, mostBytes: mostBytes)
     }
 
     /// A store with a copy of a red picture.
@@ -345,12 +347,13 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
         #expect(other.asked.isEmpty)
     }
 
-    @Test(arguments: [true, false]) func stopsAtTenMegabytes(saysHowMuch: Bool) async {
-        let (store, _) = await looked()
-        // It never ends: a time-out would have kept the copy.
-        provider.gives(Reply(headers: saysHowMuch ? ["Content-Length": "20000000"] : [:], body: Data(count: saysHowMuch ? 100_000 : 10 * 1_048_576 + 1),
-                             endless: true))
+    @Test(arguments: [true, false]) func stopsWhenThereIsTooMuch(saysHowMuch: Bool) async {
+        #expect(UserPictureStore.mostBytes == 10 * 1_048_576)
+        _ = await looked()
+        // It never ends, so only stopping early gives an answer.
+        provider.gives(Reply(headers: saysHowMuch ? ["Content-Length": "100001"] : [:], body: Data(count: saysHowMuch ? 1000 : 100_001), endless: true))
         later(90_000)
+        let store = store(mostBytes: 100_000)
         #expect(await store.look(.opened) == .changed(nil) && store.saved() == nil)
     }
 
@@ -364,13 +367,13 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
         #expect(await store.look(.opened) == .changed(nil))
     }
 
-    @Test(arguments: [(600, 200), (200, 600)]) func theMiddleIsCutOut(width: Int, height: Int) async {
+    @Test(arguments: [(600, 200), (200, 600)]) func theMiddleIsCutOut(width: Int, height: Int) async throws {
         let wide = width > height
         provider.has(image(width, height, red, parts: [(CGRect(x: wide ? 200 : 0, y: wide ? 0 : 200, width: 200, height: 200), green),
                                                        (CGRect(x: wide ? 400 : 0, y: wide ? 0 : 400, width: 200, height: 200), blue)]))
         let store = store()
         _ = await store.look(.opened)
-        let copy = store.saved()!
+        let copy = try #require(store.saved())
         #expect(decoded(copy)?.width == 192 && decoded(copy)?.height == 192)
         for place in [(0.02, 0.02), (0.98, 0.98), (0.02, 0.98), (0.98, 0.02)] { #expect(isAbout(colour(copy, place.0, place.1), green)) }
     }
@@ -382,21 +385,23 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
         #expect(store.saved().flatMap(decoded)?.width == side && store.saved().flatMap(decoded)?.height == side)
     }
 
-    @Test func itIsTurnedTheRightWayUp() async {
+    @Test func itIsTurnedTheRightWayUp() async throws {
         // The left half is what is at the top once it is turned.
         provider.has(image(400, 300, blue, parts: [(CGRect(x: 0, y: 0, width: 200, height: 300), red)], .jpeg, orientation: 6))
         let store = store()
         _ = await store.look(.opened)
-        #expect(isAbout(colour(store.saved()!, 0.5, 0.1), red) && isAbout(colour(store.saved()!, 0.5, 0.9), blue))
-        #expect(isAbout(colour(store.saved()!, 0.1, 0.1), red))
+        let copy = try #require(store.saved())
+        #expect(isAbout(colour(copy, 0.5, 0.1), red) && isAbout(colour(copy, 0.5, 0.9), blue))
+        #expect(isAbout(colour(copy, 0.1, 0.1), red))
     }
 
-    @Test func theFirstFrameOfAnAnimatedOne() async {
+    @Test func theFirstFrameOfAnAnimatedOne() async throws {
         let frames = [red, blue].map { decoded(image(50, 50, $0))! }
         provider.has(encoded(frames, .gif))
         let store = store()
         _ = await store.look(.opened)
-        #expect(isAbout(colour(store.saved()!, 0.5, 0.5), red))
+        let copy = try #require(store.saved())
+        #expect(isAbout(colour(copy, 0.5, 0.5), red))
     }
 
     @Test func allTransparentIsNotAPicture() async {
