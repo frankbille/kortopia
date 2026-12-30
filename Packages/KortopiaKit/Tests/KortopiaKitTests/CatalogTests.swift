@@ -79,14 +79,14 @@ import os
         let phone = phone
         server.change {
             $0.pageSize = 3
-            $0.trouble = [.slow(.zero), .meanwhile {
+            $0.trouble = [.slow(.zero), .slow(.zero), .meanwhile {
                 try phone.portfolio.add(card(), version: "normal")
                 Task { try? await phone.engine.sync(.portfolio) }
                 try await Task.sleep(for: .milliseconds(200)) // until the engine has heard of it
             }]
         }
         try await phone.engine.sync(.everything)
-        #expect(server.paths == ["/portfolio/sync", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
+        #expect(server.paths == ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
                                  "/changes/cards", "/changes/cards", "/changes/cards"])
         #expect(server.copies("mira").count == 1)
     }

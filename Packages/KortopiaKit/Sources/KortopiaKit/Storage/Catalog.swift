@@ -212,6 +212,7 @@ extension SyncedData {
         case .portfolio: PortfolioDatabase.feed
         case .prices: "prices"
         case .cards: "cards"
+        case .values: "values"
         }
     }
 }

@@ -201,7 +201,7 @@ import os
             try await group.waitForAll()
         }
         #expect(server.change { $0.mostAtOnce } == 1)
-        #expect(server.paths.count <= 6) // at most once more for those that came during the first
+        #expect(server.paths.count <= 8) // at most once more for those that came during the first
     }
 
     @Test func whatIsAskedForDuringARunIsDone() async throws {
@@ -219,8 +219,8 @@ import os
         #expect(server.change { $0.mostAtOnce } == 1)
     }
 
-    /// The portfolio is the first request, then the prices.
-    @Test(arguments: [0, 1]) func troubleWithOneKindDoesNotKeepTheOthersBack(broken: Int) async throws {
+    /// The portfolio is the first request, then the days' values, then the prices.
+    @Test(arguments: [0, 1, 2]) func troubleWithOneKindDoesNotKeepTheOthersBack(broken: Int) async throws {
         let phone = try Phone(server)
         try await phone.engine.sync(.portfolio) // from now on one request is all it takes
         server.deliver(cards: ["en/sv01-001": "Pineco"], prices: ["en/sv01-001": 100])
@@ -229,6 +229,6 @@ import os
         await #expect(throws: ServerError.refused(status: 503, code: "busy")) { try await phone.engine.sync(.everything) }
         #expect(phone.catalog.card("en/sv01-001") != nil)
         #expect(server.copies("mira").count == (broken == 0 ? 0 : 1))
-        #expect(phone.catalog.prices(["en/sv01-001"]).count == (broken == 0 ? 1 : 0))
+        #expect(phone.catalog.prices(["en/sv01-001"]).count == (broken == 2 ? 0 : 1))
     }
 }

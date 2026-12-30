@@ -33,6 +33,11 @@ let picture: Data = {
 /// A server as the contract describes it, in memory: users, their keys and portfolios, cards and prices. It can lose answers, refuse and start over.
 final class PretendServer: Sendable {
     struct Copy { var card: SavedCard, version: String, condition: String, addedAt: Int64, removed: Bool, rev: Int }
+    struct Value: Sendable {
+        var day: String, value: Int
+        var fromPrices: Int?
+        var source = "cardmarket", currency = "EUR"
+    }
     struct User { var copies: [String: Copy] = [:], seen: Set<String> = [], rev = 0 }
     struct State {
         var users: [String: User] = [:]
@@ -43,6 +48,8 @@ final class PretendServer: Sendable {
         /// The rows of each feed, with the number of the change they came with. Nil: removed.
         var cards: [(id: String, name: String?, rev: Int)] = []
         var prices: [(id: String, market: Int?, rev: Int)] = []
+        /// The value of each day, by user. A day is never removed: only a server that was put back lacks some.
+        var days: [String: [(id: String, value: Value, rev: Int)]] = [:]
         var pageSize = 1000
         var requests: [(method: String, path: String, user: String?, body: Data?)] = []
         /// What to do with the next requests to a path that ends like this, before they are answered as usual.
@@ -84,6 +91,18 @@ final class PretendServer: Sendable {
             let rev = (state.cards.map(\.rev) + state.prices.map(\.rev)).max() ?? 0
             for (id, name) in cards { state.cards.removeAll { $0.id == id }; state.cards.append((id, name, rev + 1)) }
             for (id, market) in prices { state.prices.removeAll { $0.id == id }; state.prices.append((id, market, rev + 1)) }
+        }
+    }
+
+    /// New or changed days of a user's portfolio.
+    func work(_ user: String, _ days: [Value]) {
+        change { state in
+            let rev = (state.days[user]?.map(\.rev).max() ?? 0) + 1
+            for value in days {
+                let id = "\(value.source) \(value.currency) \(value.day)"
+                state.days[user, default: []].removeAll { $0.id == id }
+                state.days[user, default: []].append((id, value, rev))
+            }
         }
     }
 
@@ -131,6 +150,14 @@ final class PretendServer: Sendable {
         let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
         switch path {
         case "/portfolio/sync": return try portfolio(request, user)
+        case "/portfolio/values":
+            return feed(request, query, rows: change { ($0.days[user] ?? []).map { ($0.rev, $0.id, $0.value as Any) } }) { page in
+                ["days": page.map { row in
+                    let value = row.2 as! Value
+                    return ["day": value.day, "source": value.source, "currency": value.currency, "value": value.value, "copies": 3, "unpriced": 1, "olderPrice": 0]
+                        .merging(value.fromPrices.map { ["fromPrices": $0, "fromCards": 500] } ?? [:]) { $1 }
+                }]
+            }
         case "/changes/cards":
             return feed(request, query, rows: change { $0.cards.map { ($0.rev, $0.id, $0.name.map { $0 as Any }) } }) { page in
                 ["sets": page.isEmpty ? [] : [["id": "en/sv01", "language": "en", "name": "Scarlet & Violet", "releaseDate": "2023-03-31", "official": 198]],

@@ -11,5 +11,8 @@ the queue. `PRAGMA wal_checkpoint(TRUNCATE)` put everything in the one file, whi
 copies of three cards with conditions and the shares, saved as the server answered them, and then offline an added card, a changed version and a
 removal that wait in the queue.
 
-Each new migration adds a new fixture (`v3.sqlite`, ...) with its own test. The old ones are never regenerated,
+`v3.sqlite` is the same for schema version "v3", which added the value of each day, and `opensAVersion3Database` opens a copy of it: the same as in `v2.sqlite`,
+and three days saved as a sync saves them.
+
+Each new migration adds a new fixture (`v4.sqlite`, ...) with its own test. The old ones are never regenerated,
 edited or removed: they stand for databases that are on someone's phone.
