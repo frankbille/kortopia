@@ -24,7 +24,6 @@ targets:
       - App/Sources
       - App/Logic
       - App/Resources
-      - {path: CardData, type: folder, buildPhase: resources}
     dependencies:
       - package: CardScanner
       - package: KortopiaKit

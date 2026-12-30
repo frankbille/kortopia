@@ -5,7 +5,7 @@
 #        scripts/changed_areas.sh --all   (every area)
 set -eu
 cd "$(dirname "$0")/.."
-all="scanner cards kit logic app strings"
+all="scanner kit logic app strings"
 if [ "$1" = --all ]; then printf '%s\n' $all; exit; fi
 # The areas one changed file belongs to.
 areas_of() {
@@ -14,7 +14,6 @@ areas_of() {
   # What a package consists of matters to all that build on it.
   case $1 in Packages/CardScanner/Package.*|Packages/KortopiaKit/Package.*) echo logic; echo app;; esac
   case $1 in Packages/CardScanner/*) echo scanner;; esac
-  case $1 in CardData/*|scripts/check_card_ids.sh) echo cards;; esac
   case $1 in Packages/KortopiaKit/Sources/KortopiaKit/*|Packages/KortopiaKit/Tests/KortopiaKitTests/*|Packages/KortopiaKit/Package.*) echo kit;; esac
   case $1 in App/Logic/*|Packages/KortopiaKit/Sources/KortopiaKit/*|Packages/KortopiaKit/Tests/AppLogicTests/*|Packages/CardScanner/Sources/CardScanner/*) echo logic;; esac
   case $1 in
