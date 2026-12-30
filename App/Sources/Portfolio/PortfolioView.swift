@@ -112,7 +112,7 @@ struct PortfolioView: View {
                     ForEach(groups) { group in
                         Section {
                             ForEach(group.entries) { entry in
-                                Button { open = entry } label: { CardCell(portfolio: portfolio, entry: entry, priceText: priceText) }
+                                Button { open = entry } label: { CardCell(portfolio: portfolio, entry: entry, underSet: group.setName != nil, priceText: priceText) }
                                     .buttonStyle(.plain)
                             }
                         } header: {

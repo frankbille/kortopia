@@ -73,7 +73,7 @@ struct ResultPanel: View {
             }
             .scrollIndicators(.hidden)
         }
-        .padding(.top, 14)
+        .padding(.top, 14).padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 

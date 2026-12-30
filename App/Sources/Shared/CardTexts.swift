@@ -23,6 +23,8 @@ struct LanguageSetLine: View {
             line("\(card.setLabel) · ")
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: LanguageName.name(card.language)).lineLimit(1).minimumScaleFactor(0.6)
+                    // Smaller only when the width asks for it.
+                    .fixedSize(horizontal: false, vertical: true)
                 line("\(card.setID) · ")
             }
         }

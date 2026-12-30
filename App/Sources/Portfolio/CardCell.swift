@@ -63,7 +63,7 @@ struct CardCell: View {
 
     /// With the condition at its end, not by the price, which needs its line to itself.
     @ViewBuilder private var detailLine: some View {
-        let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+        let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).minimumScaleFactor(card.isEnglish ? 1 : 0.7)
         let lines = typeSize.isAccessibilitySize ? 2 : 1
         if let condition {
             let tag = ConditionTag(condition: condition)
@@ -109,10 +109,11 @@ struct CardCell: View {
 
 extension CardCell {
     /// An entry of the portfolio.
-    init(portfolio: Portfolio, entry: PortfolioEntry, priceText: PriceText) {
+    /// - Parameter underSet: the set's header says which language it is.
+    init(portfolio: Portfolio, entry: PortfolioEntry, underSet: Bool, priceText: PriceText) {
         let detail = Self.detail(entry.card, version: entry.version)
         let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
-        self.init(card: entry.card, detail: detail, value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
+        self.init(card: entry.card, detail: underSet || entry.card.isEnglish ? detail : "\(LanguageName.name(entry.card.language)) · \(detail)", value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
                   spoken: CardLabel.list(entry.card.spokenName, [entry.card.setLabel, detail, Self.spoken(worth, known: known, priceText)]),
                   state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
     }
