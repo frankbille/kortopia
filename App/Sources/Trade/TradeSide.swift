@@ -4,7 +4,7 @@ import SwiftUI
 /// Ours is always left and in the app's colour, theirs right and violet.
 extension TradeCard.Side {
     var color: Color { self == .ours ? .accentColor : Color("OtherSide") }
-    /// For VoiceOver.
+    /// On the screen and for VoiceOver.
     var name: String { self == .ours ? String(localized: "Your cards") : String(localized: "Their cards") }
     /// The way its cards are moved.
     var arrow: String { self == .ours ? "arrow.right" : "arrow.left" }
@@ -40,6 +40,7 @@ private struct Badge: View {
     let letter: Character?
     let color: Color
     let size: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
@@ -50,7 +51,8 @@ private struct Badge: View {
             }
         }
         .font(.system(size: size / 2, weight: .bold))
-        .foregroundStyle(.black)
+        // The colours are light on a dark screen and dark on a light one.
+        .foregroundStyle(colorScheme == .dark ? .black : .white)
         .frame(width: size, height: size)
         .background(color, in: .circle)
     }
