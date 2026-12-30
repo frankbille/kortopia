@@ -19,13 +19,12 @@ private struct ValueContent: View {
     let totals: Portfolio.Totals
     let graph: ValueGraph
     @Binding var period: ValuePeriod
-    /// Where the finger is.
-    @State private var touched: Double?
+    @State private var finger = Finger()
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let shown = touched.map(graph.point(closestTo:)), change = graph.change(to: shown ?? graph.points.last!)
+        let shown = finger.day.map(graph.point(closestTo:)), change = graph.change(to: shown ?? graph.points.last!)
         // Nothing to compare with yet.
         let first = graph.points.count == 1
         if width == .regular && !typeSize.isAccessibilitySize {
@@ -37,14 +36,14 @@ private struct ValueContent: View {
                     choice
                 }
                 .frame(width: 300, alignment: .leading)
-                chart(shown, scale: true)
+                ValueChart(graph: graph, scale: true, finger: finger).equatable()
             }
             .frame(height: first ? 110 : 210)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 value(shown)
                 if !first { ValueChange(change: change, stacked: false) }
-                chart(shown, scale: false).frame(height: first ? 48 : typeSize.isAccessibilitySize ? 76 : 104)
+                ValueChart(graph: graph, scale: false, finger: finger).equatable().frame(height: first ? 48 : typeSize.isAccessibilitySize ? 76 : 104)
                 choice
             }
         }
@@ -64,10 +63,6 @@ private struct ValueContent: View {
         } else {
             ValueSummary(totals: totals, font: .largeTitle.bold(), counted: Text("\(totals.cards) cards"))
         }
-    }
-
-    private func chart(_ shown: ValueGraph.Point?, scale: Bool) -> some View {
-        ValueChart(graph: graph, shown: shown, scale: scale, touched: $touched)
     }
 
     @ViewBuilder private var choice: some View {
@@ -134,13 +129,18 @@ private struct ValueChange: View {
     }
 }
 
+/// Where a finger is on the graph, as the number of a day. An object, so that the graph itself isn't drawn again each time it moves.
+@Observable
+private final class Finger { var day: Double? }
+
 /// The value as a line. Under it, in grey, what it would be if no price had moved: the coloured part between them is what prices did.
-private struct ValueChart: View {
+private struct ValueChart: View, Equatable {
     let graph: ValueGraph
-    let shown: ValueGraph.Point?
     /// With amounts beside it, where there is room for them.
     let scale: Bool
-    @Binding var touched: Double?
+    let finger: Finger
+
+    static func == (a: ValueChart, b: ValueChart) -> Bool { a.graph == b.graph && a.scale == b.scale && a.finger === b.finger }
 
     /// VoiceOver gets a description of its own, so nothing here needs a name. A text of its own, or it would be one to translate.
     private let unnamed = ""
@@ -150,16 +150,31 @@ private struct ValueChart: View {
     /// A point in the currency that is shown.
     private struct Mark: Identifiable {
         let id: Int, value: Double, cards: Double
+        /// The bottom of the graph.
+        var floor = 0.0
+        /// Without a series each, the three areas are drawn as one.
+        let below = 0, risen = 1, fallen = 2
+        var top: Double { max(value, cards) }
+        var bottom: Double { min(value, cards) }
+
         init(_ point: ValueGraph.Point) {
             // Cards that had gone up and left again can have taken more with them than was ever put in.
             (id, value, cards) = (point.day.number, PriceText.shown(point.value), PriceText.shown(max(point.withoutPrices, 0)))
         }
     }
 
-    var body: some View {
-        let marks = graph.drawn().map(Mark.init), first = marks[0].id, last = marks.last!.id, alone = marks.count == 1
-        let low = marks.map { min($0.value, $0.cards) }.min()!, high = marks.map { max($0.value, $0.cards) }.max()!
+    /// What is drawn, and from which amount to which, with a little room above and below.
+    private var drawing: (marks: [Mark], range: ClosedRange<Double>) {
+        var marks = graph.drawn().map(Mark.init)
+        let low = marks.map(\.bottom).min()!, high = marks.map(\.top).max()!
         let margin = max((high - low) * 0.1, high * 0.01, 0.01), floor = max(low - margin, 0)
+        for index in marks.indices { marks[index].floor = floor }
+        return (marks, floor...(high + margin))
+    }
+
+    var body: some View {
+        let (marks, range) = drawing
+        let first = marks[0].id, last = marks.last!.id, alone = marks.count == 1
         let end = PriceText.euro(Double(graph.points.last!.value) / 100)
         Chart {
             if alone {
@@ -167,20 +182,16 @@ private struct ValueChart: View {
                 RuleMark(xStart: .value(unnamed, last - 1), xEnd: .value(unnamed, last), y: .value(unnamed, marks[0].value))
                     .foregroundStyle(.tertiary).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
             } else {
-                ForEach(marks) { mark in
-                    AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, floor), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "cards"))
-                        .foregroundStyle(.linearGradient(colors: [.gray.opacity(0.35), .gray.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                    AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, mark.cards), yEnd: .value(unnamed, max(mark.value, mark.cards)), series: .value(unnamed, "up"))
-                        .foregroundStyle(Self.color(rising: true).opacity(0.35))
-                    AreaMark(x: .value(unnamed, mark.id), yStart: .value(unnamed, min(mark.value, mark.cards)), yEnd: .value(unnamed, mark.cards), series: .value(unnamed, "down"))
-                        .foregroundStyle(Self.color(rising: false).opacity(0.35))
-                    LineMark(x: .value(unnamed, mark.id), y: .value(unnamed, mark.value))
-                        .foregroundStyle(.tint).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
-                }
+                // All points in one mark of each kind, which is much quicker than a mark for each point.
+                AreaPlot(marks, x: .value(unnamed, \.id), yStart: .value(unnamed, \.floor), yEnd: .value(unnamed, \.cards), series: .value(unnamed, \.below))
+                    .foregroundStyle(.linearGradient(colors: [.gray.opacity(0.35), .gray.opacity(0.08)], startPoint: .top, endPoint: .bottom))
+                AreaPlot(marks, x: .value(unnamed, \.id), yStart: .value(unnamed, \.cards), yEnd: .value(unnamed, \.top), series: .value(unnamed, \.risen))
+                    .foregroundStyle(Self.color(rising: true).opacity(0.35))
+                AreaPlot(marks, x: .value(unnamed, \.id), yStart: .value(unnamed, \.bottom), yEnd: .value(unnamed, \.cards), series: .value(unnamed, \.fallen))
+                    .foregroundStyle(Self.color(rising: false).opacity(0.35))
+                LinePlot(marks, x: .value(unnamed, \.id), y: .value(unnamed, \.value))
+                    .foregroundStyle(.tint).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
             }
-            if let shown { RuleMark(x: .value(unnamed, shown.day.number)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1)) }
-            let mark = shown.map(Mark.init) ?? marks.last!
-            PointMark(x: .value(unnamed, mark.id), y: .value(unnamed, mark.value)).foregroundStyle(.tint).symbolSize(70)
         }
         .chartXAxis {
             // The ends, and part of the chart so that they are under the ends of the line.
@@ -201,13 +212,35 @@ private struct ValueChart: View {
             }
         }
         .chartXScale(domain: (alone ? first - 1 : first)...last)
-        .chartYScale(domain: floor...(high + margin))
-        .chartXSelection(value: $touched)
+        .chartYScale(domain: range)
+        .chartOverlay { FingerMark(graph: graph, finger: finger, chart: $0) }
+        // Only told, never asked: to read it here would draw the graph again.
+        .chartXSelection(value: Binding { nil } set: { finger.day = $0 })
         .accessibilityElement()
         .accessibilityLabel("Value over time")
         .accessibilityValue(alone ? Text(verbatim: end)
             : Text("From \(PriceText.euro(Double(graph.points[0].value) / 100)) on \(PriceText.day(graph.points[0].day.date)) to \(end) today"))
         .accessibilityChartDescriptor(ValueDescription(graph: graph))
+    }
+}
+
+/// The dot at the value now, or at the day under the finger.
+private struct FingerMark: View {
+    let graph: ValueGraph
+    let finger: Finger
+    let chart: ChartProxy
+
+    var body: some View {
+        GeometryReader { space in
+            let point = finger.day.map(graph.point(closestTo:)) ?? graph.points.last!
+            if let plot = chart.plotFrame.map({ space[$0] }), let x = chart.position(forX: point.day.number), let y = chart.position(forY: PriceText.shown(point.value)) {
+                if finger.day != nil {
+                    Rectangle().fill(.secondary).frame(width: 1, height: plot.height).position(x: plot.minX + x, y: plot.midY)
+                }
+                Circle().fill(.tint).frame(width: 9, height: 9).position(x: plot.minX + x, y: plot.minY + y)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
