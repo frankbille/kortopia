@@ -81,9 +81,10 @@ meanwhile harms nothing. Only `pictures` and what a deletion that was cut off ha
 in the same folder, and the portfolio, what waits to be sent and the saved scans are elsewhere. `PictureDeletionTests` compares every other file before and after.
 On a Mac, 40,000 pictures take 1 second to count and 6 to delete. Neither makes a download or the scanner wait.
 
-**The sync** (`Sync/SyncEngine`): the portfolio, then the exchange rates, then the portfolio's value for each day, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
+**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, then cards, page by page. Each page is saved together with the cursor that says how far
 it came, so it can be cut off anywhere and goes on from there. **Another kind of data** is one more
-`Feed` with its table. The exchange rates aren't one: they are a single small answer, asked for with its ETag, and take the place of the ones before.
+`Feed` with its table. The exchange rates aren't one: they are a single small
+answer, asked for with its ETag, and take the place of the ones before. They are fetched beside all the rest, so a server that is slow with them, or fails, holds back neither changes nor prices.
 
 - `SyncModel` decides when: when the app opens or comes to the front (everything), a second after a change (the portfolio), when the connection
   is back, on pull to refresh, and again after 3, 15 and then every 60 seconds while it fails. Changes that wait are sent when the app is left.
@@ -205,11 +206,11 @@ makes the `PriceText` that everything shows prices with.
   a change is seen at once on every screen. Anything new that shows money, such as trade mode, adds up in euro and calls `euro` (an amount) or `change` (with a sign).
 - **Euro is what is left when there is no rate**, because the prices come in it, so nothing is made up. That is so before the first rates have come, for a region whose currency the bank has no rate for, such as Vietnam, and when
   a currency goes away, as when a country gets the euro. What the user chose is kept, and counts again when there is a rate.
-- **The rates** come from the server's `/rates`, early in a sync, and are kept with the prices (`Catalog`), so they are there without a connection and for the next user. The last ones are used however old they are:
+- **The rates** come from the server's `/rates`, each time everything is synced, and are kept with the prices (`Catalog`), so they are there without a connection and for the next user. The last ones are used however old they are:
   the list of currencies says which day they are from. When the server has none (404), the phone keeps those it has. Nothing waits for them: when they come, the amounts change where they are, and nothing else on the scanner does.
 - **The bank has to be named** as the source where rates are shown or in the settings. Both do it.
 - **All currencies that have a rate can be chosen**, about 30: kroner, euro and dollars first, which are always there, and the rest by name.
-- Amounts are written with the currency's code or the sign it has in the phone's language ("DKK 74.60" in English, "74,60 kr." in Danish). Not with the shortest sign: "kr" is also Swedish and Norwegian.
+- Amounts are written as the phone's language and region do it ("74,60 kr." with Denmark as the region, "DKK 74.60" on an American phone). Not with the shortest sign: "kr" is also Swedish and Norwegian.
 
 ## Recognising a card
 

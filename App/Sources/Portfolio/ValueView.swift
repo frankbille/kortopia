@@ -139,7 +139,7 @@ private struct ValueChange: View {
             Text(verbatim: priceText.change(cents)).fontWeight(.semibold).monospacedDigit()
             if let percent = PriceText.percent(share) { Text(verbatim: "(\(percent))").foregroundStyle(.secondary).monospacedDigit() }
         }
-        .lineLimit(1).minimumScaleFactor(0.6)
+        .lineLimit(1).minimumScaleFactor(0.45)
         .accessibilityElement()
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(name)

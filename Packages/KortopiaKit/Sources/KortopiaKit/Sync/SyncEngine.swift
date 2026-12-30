@@ -20,6 +20,7 @@ public actor SyncEngine {
     /// Something was asked for during this run: there may be a change to send.
     private var asked = false
     private var running: Task<Void, any Error>?
+    private var rates: Task<Void, any Error>?
     private var stopped = false
 
     /// - Parameters:
@@ -41,6 +42,15 @@ public actor SyncEngine {
         guard !stopped else { throw CancellationError() }
         if wanted != .everything { wanted = scope }
         asked = true
+        // Beside the rest and never in its way: neither a change nor the prices wait for a server that is slow with the rates.
+        if scope == .everything, rates == nil {
+            rates = Task {
+                defer { rates = nil }
+                try await fetchRates()
+            }
+        }
+        // Also when they are done before the rest: how it went is still to be told.
+        let rates = scope == .everything ? rates : nil
         if running == nil {
             running = Task {
                 defer { running = nil }
@@ -51,6 +61,7 @@ public actor SyncEngine {
             }
         }
         try await running?.value
+        try await rates?.value
     }
 
     /// For good, before the user is signed out.
@@ -58,13 +69,13 @@ public actor SyncEngine {
         stopped = true
         wanted = nil
         running?.cancel()
+        rates?.cancel()
     }
 
     private func run(_ scope: Scope) async throws {
         var failures = [try await failure { try await server.renewIfOld() }]
         if let portfolio { failures.append(try await failure { try await exchange(portfolio) }) }
         if scope == .everything {
-            failures.append(try await failure { try await fetchRates() })
             for feed in feeds { failures.append(try await failure { try await fetch(feed) }) }
         }
         if let first = failures.compactMap(\.self).first { throw first }
@@ -121,7 +132,7 @@ public actor SyncEngine {
         }
     }
 
-    /// A few numbers, so not a `Feed`. Before them: every price on the screen is shown with these.
+    /// One small answer, so not a `Feed`.
     private func fetchRates() async throws {
         let saved = try await catalog.ratesAndTag()
         var different = false
@@ -133,7 +144,6 @@ public actor SyncEngine {
             // The server has none, or is from before it had any. What the phone has is kept.
         }
         if different { await changed(.rates) }
-        try await sendWhatWasAsked()
     }
 
     private func fetch(_ feed: some Feed) async throws {
@@ -158,19 +168,16 @@ public actor SyncEngine {
                 restarted = true
                 try await feed.startOver()
             }
-            try await sendWhatWasAsked()
-        }
-    }
-
-    /// Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
-    private func sendWhatWasAsked() async throws {
-        guard asked, let portfolio else { return }
-        asked = false
-        if wanted == .portfolio {
-            wanted = nil
-            try await exchange(portfolio)
-        } else if try await portfolio.isBehind() {
-            try await exchange(portfolio)
+            // Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
+            if asked, let portfolio {
+                asked = false
+                if wanted == .portfolio {
+                    wanted = nil
+                    try await exchange(portfolio)
+                } else if try await portfolio.isBehind() {
+                    try await exchange(portfolio)
+                }
+            }
         }
     }
 

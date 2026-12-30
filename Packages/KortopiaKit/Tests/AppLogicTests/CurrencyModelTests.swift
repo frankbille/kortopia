@@ -38,7 +38,7 @@ struct ShownCurrencies {
         let currency = try model()
         #expect(currency.wanted(vietnam) == "VND" && currency.shown(vietnam) == .euro)
         #expect(currency.automatic(vietnam).code == "EUR")
-        #expect(currency.note(vietnam) == .missing(CurrencyModel.name("VND", vietnam)))
+        #expect(currency.note(Locale(identifier: "da_VN")) == .missing("vietnamesisk dong"))
     }
 
     @Test(arguments: ["da_DK", "en_US", "sv_SE", "de_DE"])
@@ -63,6 +63,20 @@ struct ShownCurrencies {
         next.choice = nil
         #expect(defaults.object(forKey: "currency") == nil)
         #expect(CurrencyModel(catalog: catalog, defaults: defaults).shown(danish).code == "DKK")
+    }
+
+    /// A launch argument is there to be read, but isn't the user's choice.
+    @Test func whatIsOnlyReadIsNotSaved() throws {
+        nonisolated final class Arguments: UserDefaults, @unchecked Sendable {
+            var saved = 0
+            override func string(forKey key: String) -> String? { "USD" }
+            override func set(_ value: Any?, forKey key: String) { saved += 1 }
+        }
+        let defaults = Arguments(suiteName: "CurrencyModelTests-\(UUID().uuidString)")!
+        let currency = CurrencyModel(catalog: try catalog(), defaults: defaults)
+        #expect(currency.choice == "USD" && defaults.saved == 0)
+        currency.choice = "SEK"
+        #expect(defaults.saved == 1)
     }
 
     @Test func aChosenCurrencyThatGoesAwayIsEuroUntilItIsBack() async throws {

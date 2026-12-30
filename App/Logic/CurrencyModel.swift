@@ -16,7 +16,7 @@ final class CurrencyModel {
     enum Note: Equatable {
         case from(Day)
         case waiting
-        /// No rate for the wanted currency, by its name.
+        /// No rate for the wanted currency, by its name as it is in a sentence.
         case missing(String)
     }
 
@@ -25,7 +25,8 @@ final class CurrencyModel {
     private(set) var rates: ExchangeRates?
     /// Nil: follows the phone's region.
     var choice: String? {
-        didSet { defaults?.set(choice, forKey: Self.key) }
+        // Not when it is only read: that would save a launch argument too.
+        didSet { if choice != defaults?.string(forKey: Self.key) { defaults?.set(choice, forKey: Self.key) } }
     }
     @ObservationIgnored private let catalog: Catalog
     @ObservationIgnored private let defaults: UserDefaults?
@@ -72,7 +73,7 @@ final class CurrencyModel {
         let wanted = wanted(locale)
         guard wanted != "EUR" else { return nil }
         guard let rates else { return .waiting }
-        return rates.perEuro(wanted) == nil ? .missing(Self.name(wanted, locale)) : .from(rates.day)
+        return rates.perEuro(wanted) == nil ? .missing(locale.localizedString(forCurrencyCode: wanted) ?? wanted) : .from(rates.day)
     }
 
     /// For the row in the settings: before there are rates, the currency that is waited for.

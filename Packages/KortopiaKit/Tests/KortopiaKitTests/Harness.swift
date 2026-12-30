@@ -12,6 +12,12 @@ func temporaryDirectory() -> URL {
     return url
 }
 
+/// For what happens in a task of its own, such as ending the session after signing out.
+func until(_ done: () -> Bool) async throws {
+    for _ in 0..<1000 where !done() { try await Task.sleep(for: .milliseconds(2)) }
+    #expect(done())
+}
+
 func fixture(_ name: String) throws -> Data {
     try Data(contentsOf: Bundle.module.url(forResource: "Fixtures/\(name)", withExtension: nil)!)
 }
@@ -59,8 +65,10 @@ final class PretendServer: Sendable {
         var shares: [String: Int]?
         /// The answer with the exchange rates and its tag. Nil: the server has none.
         var rates: (body: String, tag: String)?
-        /// The tag each time the rates were asked for.
+        /// The tag each time the rates were asked for. They aren't among `requests`, nor is `trouble` theirs: they are asked for beside the rest.
         var ratesTags: [String?] = []
+        /// What happens to every request for the rates.
+        var ratesTrouble: Trouble?
         var newKeys = 0
         var busy = 0, mostAtOnce = 0
     }
@@ -121,13 +129,15 @@ final class PretendServer: Sendable {
         { request in
             let path = String(request.url!.path(percentEncoded: true).dropFirst("/api/v1".count))
             let key = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "")
+            let isRates = path == "/rates"
             let trouble: Trouble? = self.change { state in
+                if isRates { return state.ratesTrouble }
                 state.busy += 1
                 state.mostAtOnce = max(state.mostAtOnce, state.busy)
                 state.requests.append((request.httpMethod!, path, key.flatMap { state.keys[$0] }, request.httpBody))
                 return state.trouble.isEmpty ? nil : state.trouble.removeFirst()
             }
-            defer { self.change { $0.busy -= 1 } }
+            defer { if !isRates { self.change { $0.busy -= 1 } } }
             switch trouble {
             case .answer(let status, let body):
                 return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)

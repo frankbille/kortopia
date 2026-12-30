@@ -48,7 +48,7 @@ import Testing
     func aServerWithoutThemKeepsTheOldAndIsNoError(code: String) async throws {
         try await sync()
         // "not_found" is a server from before it had rates.
-        server.change { $0.rates = nil; $0.trouble = [.slow(.zero), .status(404, code)] }
+        server.change { $0.rates = nil; $0.ratesTrouble = .status(404, code) }
         try await sync()
         #expect(kroner == 7.5 && told == 1)
     }
@@ -67,10 +67,9 @@ import Testing
     func anAnswerThatCannotBeReadKeepsTheOldAndTheRestStillComes(answer: String) async throws {
         try await sync()
         server.deliver(prices: ["en/sv01-001": 200])
-        server.change { $0.trouble = [.slow(.zero), .answer(200, answer)] }
+        server.change { $0.ratesTrouble = .answer(200, answer) }
         await #expect(throws: ServerError.unreadable) { try await sync() }
         #expect(kroner == 7.5 && told == 1 && priced == 2)
-        #expect(server.paths.suffix(2) == ["/changes/prices", "/changes/cards"])
     }
 
     @Test func ratesThatMakeNoSenseAreLeftOut() async throws {
@@ -82,7 +81,7 @@ import Testing
 
     @Test func offlineKeepsThem() async throws {
         try await sync()
-        server.change { $0.trouble = [.noAnswer] }
+        server.change { $0.trouble = [.noAnswer]; $0.ratesTrouble = .noAnswer }
         await #expect(throws: ServerError.noAnswer) { try await sync() }
         #expect(kroner == 7.5 && told == 1)
     }
@@ -124,23 +123,39 @@ import Testing
         #expect(again.rates() == SampleData.rates)
     }
 
-    @Test func theyAreAskedForAfterThePortfolioAndBeforeTheRest() async throws {
+    /// However the rates fail, also before the rest is done: all else comes, and it is told, so that they are asked for again.
+    @Test(arguments: [(PretendServer.Trouble.noAnswer, ServerError.noAnswer), (.status(500, "broken"), .refused(status: 500, code: "broken"))])
+    func troubleWithThemIsToldAndKeepsNothingBack(trouble: PretendServer.Trouble, error: ServerError) async throws {
+        server.change { $0.ratesTrouble = trouble }
+        try phone.portfolio.add(card(), version: "normal")
+        await #expect(throws: error) { try await sync() }
+        #expect(priced == 1 && catalog.card("en/sv01-001") != nil && server.copies("mira").count == 1)
+        server.change { $0.ratesTrouble = nil }
         try await sync()
-        #expect(server.paths == ["/portfolio/sync", "/rates", "/portfolio/values", "/changes/prices", "/changes/cards"])
+        #expect(kroner == 7.5)
     }
 
-    @Test func aChangeMadeWhileTheyComeIsSentBeforeTheRest() async throws {
+    /// A server that never answers about them: the prices come, and what is changed meanwhile is sent, as if there were none.
+    @Test func nothingWaitsForThem() async throws {
         let phone = phone
-        server.change {
-            $0.trouble = [.slow(.zero), .meanwhile {
-                try phone.portfolio.add(card(), version: "normal")
-                Task { try? await phone.engine.sync(.portfolio) }
-                try await Task.sleep(for: .milliseconds(200)) // until the engine has heard of it
-            }]
-        }
-        try await sync()
-        #expect(server.paths == ["/portfolio/sync", "/rates", "/portfolio/sync", "/portfolio/values", "/changes/prices", "/changes/cards"])
-        #expect(server.copies("mira").count == 1)
+        server.change { $0.ratesTrouble = .slow(.seconds(60)) }
+        let first = Task { try await phone.engine.sync(.everything) }
+        try await until { server.paths.contains("/changes/cards") && priced == 1 }
+        try phone.portfolio.add(card(), version: "normal")
+        try await phone.engine.sync(.portfolio)
+        #expect(server.copies("mira").count == 1 && catalog.rates() == nil)
+        // One question at a time, however often everything is asked for.
+        let second = Task { try await phone.engine.sync(.everything) }
+        try await until { server.paths.filter { $0 == "/changes/cards" }.count == 2 }
+        await phone.engine.stop()
+        await #expect(throws: CancellationError.self) { try await first.value }
+        await #expect(throws: CancellationError.self) { try await second.value }
+        #expect(told == 0)
+    }
+
+    @Test func onlyWithEverythingElseAndNotWithEachChange() async throws {
+        try await phone.engine.sync(.portfolio)
+        #expect(server.change { $0.ratesTags }.isEmpty)
     }
 
     /// They are with the server's prices, which stay when somebody signs out.

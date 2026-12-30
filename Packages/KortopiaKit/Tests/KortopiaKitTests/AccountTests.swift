@@ -15,12 +15,6 @@ import os
     private func exists(_ phone: Phone, _ path: String) -> Bool { FileManager.default.fileExists(atPath: phone.folder.appending(path: path).path) }
     private func restarted(_ phone: Phone) -> AccountStore { AccountStore(folder: phone.folder, keys: phone.keys, transport: server.transport) }
 
-    /// Signing out ends the session in a task of its own.
-    private func until(_ done: () -> Bool) async throws {
-        for _ in 0..<1000 where !done() { try await Task.sleep(for: .milliseconds(2)) }
-        #expect(done())
-    }
-
     /// The changes each request of the portfolio carried, and whose it was.
     private var sent: [(user: String?, copies: [String])] {
         server.change { $0.requests }.filter { $0.path == "/portfolio/sync" }.map { request in
@@ -201,7 +195,7 @@ import os
             try await group.waitForAll()
         }
         #expect(server.change { $0.mostAtOnce } == 1)
-        #expect(server.paths.count <= 10) // at most once more for those that came during the first
+        #expect(server.paths.count <= 8) // at most once more for those that came during the first
     }
 
     @Test func whatIsAskedForDuringARunIsDone() async throws {
@@ -219,8 +213,8 @@ import os
         #expect(server.change { $0.mostAtOnce } == 1)
     }
 
-    /// The portfolio is the first request, then the exchange rates, the days' values and the prices.
-    @Test(arguments: [0, 1, 2, 3]) func troubleWithOneKindDoesNotKeepTheOthersBack(broken: Int) async throws {
+    /// The portfolio is the first request, then the days' values, then the prices.
+    @Test(arguments: [0, 1, 2]) func troubleWithOneKindDoesNotKeepTheOthersBack(broken: Int) async throws {
         let phone = try Phone(server)
         try await phone.engine.sync(.portfolio) // from now on one request is all it takes
         server.deliver(cards: ["en/sv01-001": "Pineco"], prices: ["en/sv01-001": 100])
@@ -229,6 +223,6 @@ import os
         await #expect(throws: ServerError.refused(status: 503, code: "busy")) { try await phone.engine.sync(.everything) }
         #expect(phone.catalog.card("en/sv01-001") != nil)
         #expect(server.copies("mira").count == (broken == 0 ? 0 : 1))
-        #expect(phone.catalog.prices(["en/sv01-001"]).count == (broken == 3 ? 0 : 1))
+        #expect(phone.catalog.prices(["en/sv01-001"]).count == (broken == 2 ? 0 : 1))
     }
 }

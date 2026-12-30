@@ -31,7 +31,7 @@ import os
         server.change { $0.pageSize = 3 }
         #expect(!catalog.isComplete(.cards) && !catalog.isComplete(.prices))
         try await engine.sync(.everything)
-        #expect(server.paths == ["/rates"] + Array(repeating: "/changes/prices", count: 3) + Array(repeating: "/changes/cards", count: 3))
+        #expect(server.paths == Array(repeating: "/changes/prices", count: 3) + Array(repeating: "/changes/cards", count: 3))
         #expect(names.count == 7 && priced.count == 7)
         #expect(catalog.isComplete(.cards) && catalog.isComplete(.prices))
         #expect(changed == [.prices, .cards])
@@ -43,7 +43,7 @@ import os
         deliverSeven()
         try await engine.sync(.everything)
         try await engine.sync(.everything)
-        #expect(server.paths.count == 6)
+        #expect(server.paths.count == 4)
         #expect(changed == [.prices, .cards])
     }
 
@@ -59,17 +59,17 @@ import os
 
     @Test func aSyncThatIsCutOffGoesOnFromWhereItWas() async throws {
         deliverSeven()
-        server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .slow(.zero), .noAnswer] }
+        server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .noAnswer] }
         await #expect(throws: ServerError.noAnswer) { try await engine.sync(.everything) }
         #expect(priced.count == 3 && names.isEmpty && !catalog.isComplete(.prices))
         try await engine.sync(.everything)
-        #expect(server.paths.count == 3 + 3 + 3) // the rates each time, and not the first page again
+        #expect(server.paths.count == 2 + 2 + 3) // not the first page again
         #expect(priced.count == 7 && names.count == 7 && catalog.isComplete(.prices))
     }
 
     @Test func whatCameBeforeACutIsAnnounced() async throws {
         deliverSeven()
-        server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .slow(.zero), .noAnswer] }
+        server.change { $0.pageSize = 3; $0.trouble = [.slow(.zero), .noAnswer] }
         try? await engine.sync(.everything)
         #expect(changed == [.prices])
     }
@@ -81,16 +81,16 @@ import os
         let phone = phone
         server.change {
             $0.pageSize = 3
-            $0.trouble = [.slow(.zero), .slow(.zero), .slow(.zero), .meanwhile {
+            $0.trouble = [.slow(.zero), .slow(.zero), .meanwhile {
                 try phone.portfolio.add(card(), version: "normal")
                 Task { try? await phone.engine.sync(scope) }
                 try await Task.sleep(for: .milliseconds(200)) // until the engine has heard of it
             }]
         }
         try await phone.engine.sync(.everything)
-        #expect(server.paths == ["/portfolio/sync", "/rates", "/portfolio/values", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
+        #expect(server.paths == ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/portfolio/sync", "/changes/prices", "/changes/prices",
                                  "/changes/cards", "/changes/cards", "/changes/cards"]
-            + (scope == .everything ? ["/portfolio/sync", "/rates", "/portfolio/values", "/changes/prices", "/changes/cards"] : []))
+            + (scope == .everything ? ["/portfolio/sync", "/portfolio/values", "/changes/prices", "/changes/cards"] : []))
         #expect(server.copies("mira").count == 1)
     }
 
@@ -100,21 +100,21 @@ import os
         // The server is put back: 007 isn't there, and nothing says that it was removed.
         server.deliver(cards: ["en/sv01-001": "Forretress"], prices: ["en/sv01-001": 250])
         server.change { $0.epoch += 1; $0.pageSize = 3; $0.cards.removeAll { $0.id == ids[6] }; $0.prices.removeAll { $0.id == ids[6] } }
-        // The rates. Prices: 410 and two pages. Cards: 410, one page, and then nothing.
-        server.change { $0.trouble = Array(repeating: .slow(.zero), count: 6) + [.noAnswer] }
+        // Prices: 410 and two pages. Cards: 410, one page, and then nothing.
+        server.change { $0.trouble = Array(repeating: .slow(.zero), count: 5) + [.noAnswer] }
         await #expect(throws: ServerError.noAnswer) { try await engine.sync(.everything) }
         #expect(priced.count == 6 && priced[ids[6]] == nil)
         #expect(names.count == 7 && catalog.card(ids[6]) != nil && catalog.isComplete(.cards))
         let requests = server.paths.count
         try await engine.sync(.everything)
-        #expect(server.paths.count - requests == 3) // the rates, one of prices, the last page of cards
+        #expect(server.paths.count - requests == 2) // one of prices, the last page of cards
         #expect(names.count == 6 && catalog.card(ids[6]) == nil && catalog.card("en/sv01-001")?.name == "Forretress")
     }
 
     @Test func startingOverCanBeCutOffBeforeItsFirstPage() async throws {
         deliverSeven()
         try await engine.sync(.everything)
-        server.change { $0.epoch += 1; $0.prices.removeLast(); $0.trouble = [.slow(.zero), .slow(.zero), .noAnswer] }
+        server.change { $0.epoch += 1; $0.prices.removeLast(); $0.trouble = [.slow(.zero), .noAnswer] }
         await #expect(throws: ServerError.noAnswer) { try await engine.sync(.everything) }
         #expect(priced.count == 7 && names.count == 7)
         try await engine.sync(.everything)
@@ -138,13 +138,13 @@ import os
 
     @Test func aCardCanComeBeforeItsSet() async throws {
         let card = #"{"id": "en/sv01-001", "set": "en/sv01", "name": "Pineco", "number": "001", "versions": ["normal"], "images": {}}"#
-        server.change { $0.trouble = [.slow(.zero), .slow(.zero), cardPage("a", more: true, cards: card), .noAnswer] }
+        server.change { $0.trouble = [.slow(.zero), cardPage("a", more: true, cards: card), .noAnswer] }
         await #expect(throws: ServerError.noAnswer) { try await engine.sync(.everything) }
         #expect(catalog.card("en/sv01-001")?.setName == "sv01")
         #expect(catalog.card("en/sv01-001")?.number == "#001")
         #expect(catalog.set("en/sv01") == nil)
         let set = #"{"id": "en/sv01", "name": "Scarlet & Violet", "official": 198}"#
-        server.change { $0.trouble = [.slow(.zero), .slow(.zero), cardPage("b", more: false, sets: set)] }
+        server.change { $0.trouble = [.slow(.zero), cardPage("b", more: false, sets: set)] }
         try await engine.sync(.everything)
         #expect(catalog.card("en/sv01-001")?.setName == "Scarlet & Violet")
         #expect(catalog.card("en/sv01-001")?.number == "001/198")
@@ -154,7 +154,7 @@ import os
     @Test func unknownFieldsAreIgnoredAndOddIdsKept() async throws {
         let card = #"{"id": "en/odd-%3F", "set": "en/odd", "name": "Unown", "number": "?", "versions": ["holo", "new-kind"], "rarity": "?", "images": {"large": "L", "huge": "H"}}"#
         let set = #"{"id": "en/odd", "name": "Odd", "releaseDate": "2030-03-01", "official": null, "series": {"id": 1}}"#
-        server.change { $0.trouble = [.slow(.zero), pricePage([("en/odd-%3F", "cardmarket", "EUR", #", "market": 5"#)]), cardPage("a", more: false, sets: set, cards: card)] }
+        server.change { $0.trouble = [pricePage([("en/odd-%3F", "cardmarket", "EUR", #", "market": 5"#)]), cardPage("a", more: false, sets: set, cards: card)] }
         try await engine.sync(.everything)
         #expect(catalog.card("en/odd-%3F") == SavedCard(id: "en/odd-%3F", name: "Unown", number: "#?", setID: "odd", setName: "Odd", versions: ["holo", "new-kind"]))
         #expect(catalog.pictures("en/odd-%3F") == CardPictures(small: nil, large: "L"))
@@ -162,7 +162,7 @@ import os
     }
 
     @Test func onlyEuroIsShownCardmarketFirstAndAllIsKept() async throws {
-        server.change { $0.trouble = [.slow(.zero), pricePage([
+        server.change { $0.trouble = [pricePage([
             ("en/a", "other", "EUR", #", "market": 999"#), ("en/a", "cardmarket", "EUR", #", "market": 1250, "low": 7"#),
             ("en/a", "tcgplayer", "USD", #", "market": 1"#), ("en/b", "tcgplayer", "USD", #", "market": 300"#),
             ("en/c", "other", "EUR", #", "low": 40"#),
