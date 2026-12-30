@@ -65,7 +65,7 @@ struct Seesaw: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(heavier == .ours ? Text("Your cards are worth \(amount) more")
-                            : heavier == .theirs ? Text("The other person's cards are worth \(amount) more")
+                            : heavier == .theirs ? Text("Their cards are worth \(amount) more")
                             : Text("Both sides are worth the same"))
         .accessibilityHidden(empty)
     }

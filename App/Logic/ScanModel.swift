@@ -316,10 +316,20 @@ final class ScanModel {
     /// Into trade mode or out of it. A card in view counts in the mode that is on.
     func setTrading(_ on: Bool) {
         guard on != trade.isOn else { return }
+        changeMode { if on { trade.turnOn() } else { trade.turnOff() } }
+    }
+
+    /// Out of trade mode, and the trade is gone.
+    func cancelTrade() {
+        guard trade.isOn else { return }
+        changeMode(trade.cancel)
+    }
+
+    private func changeMode(_ change: () -> Void) {
         leaveChoices()
         previewed = nil
         current = nil
-        if on { trade.turnOn() } else { trade.turnOff() }
+        change()
         others = 0
         absences = 0
         discarded = false

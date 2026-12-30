@@ -524,6 +524,26 @@
         }
       }
     },
+    "Cancel the trade" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuller byttet"
+          }
+        }
+      }
+    },
+    "Cancel the trade?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuller byttet?"
+          }
+        }
+      }
+    },
     "Card data" : {
       "localizations" : {
         "da" : {
@@ -926,6 +946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan videre"
+          }
+        }
+      }
+    },
+    "Keep trading" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byt videre"
           }
         }
       }
@@ -1760,6 +1790,16 @@
         }
       }
     },
+    "The cards are removed from both sides. Your portfolio isn't changed." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kortene fjernes fra begge sider. Din portefølje ændres ikke."
+          }
+        }
+      }
+    },
     "The cards you add show up here." : {
       "localizations" : {
         "da" : {
@@ -1890,6 +1930,26 @@
         }
       }
     },
+    "Their cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den andens kort"
+          }
+        }
+      }
+    },
+    "Their cards are worth %@ more" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den andens kort er %@ mere værd"
+          }
+        }
+      }
+    },
     "There is no exchange rate for %@, so prices are shown in euros." : {
       "localizations" : {
         "da" : {
@@ -1966,6 +2026,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lommelygte"
+          }
+        }
+      }
+    },
+    "Trade cancelled" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byttet er annulleret"
           }
         }
       }
@@ -2360,16 +2430,6 @@
         }
       }
     },
-    "The other person's cards" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den andens kort"
-          }
-        }
-      }
-    },
     "Move to the other side" : {
       "localizations" : {
         "da" : {
@@ -2396,16 +2456,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dine kort er %@ mere værd"
-          }
-        }
-      }
-    },
-    "The other person's cards are worth %@ more" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den andens kort er %@ mere værd"
           }
         }
       }

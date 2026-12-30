@@ -35,6 +35,8 @@ struct LatestCard: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The undo also goes by itself.
+        .animation(animation, value: trade.lastRemoval == nil)
     }
 
     private func message(_ symbol: String, _ text: Text, detail: String? = nil) -> some View {
@@ -62,6 +64,8 @@ struct LatestCard: View {
                             .padding(2)
                     }
                 }
+                // Whose it is, also without telling the colours apart.
+                .overlay(alignment: .topLeading) { SideBadge(side: side, size: 22).offset(x: -5, y: -5) }
         }
         .buttonStyle(.plain)
         let name = Text.name(of: saved).font(.headline).lineLimit(1).minimumScaleFactor(0.7)

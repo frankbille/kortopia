@@ -261,6 +261,10 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **Both sides have the same prices and rate.** Sums are in whole cents of euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
   A card that is read in the middle of a sync, and has prices of a newer day, takes the others along (`PriceBook.load(_:with:)`).
 - **Nothing moves under a finger.** Amounts have fixed places, new prices and rates change only the text, and for half a second after the cards have changed places, taps on them do nothing (`ScanModel.pause`).
+- **Whose side is whose is said, not only coloured**: each side has its name, also while it is empty, ours has the user's picture or first letter (`UserBadge`) and theirs a person (`SideBadge`), and the latest card has the same mark.
+- **A removal can be undone for 5 seconds** (`Trade.undoTime`), and never past the next scan or closing the mode. It stays longer while VoiceOver or Switch Control is on (`Trade.undoStays`). When it goes, taps pause as above:
+  the latest card's buttons take its place.
+- **Done and the trash button** are there only with cards in the trade, and keep their places without them. The trash button cancels the trade, after asking: the cards go, the mode closes, and there is no undo. Closing the mode keeps the cards.
 - **Never say whether a trade is fair**, not with a colour either. Without words, the seesaw shows which side is worth more, and the weight on it by how much. Our side is always left and in the app's colour, theirs right and violet.
 - **Kept on this phone only**, in the table `tradeCard` of the user's own database: it goes when they sign out, nothing of it is sent, and a trade that is done changes it and the portfolio in one transaction. If it
   can't be saved, the comparison goes on in memory.
@@ -277,7 +281,7 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **Which copy goes out**: the one the card means, else one like it, else one of the same version in another condition, first one without any. The overview says which condition the portfolio has. All cards get their first choice before any gets a second
   one, and no copy is taken twice. **Never another version**: such a card, and one we don't have, is first in the overview, stays as it is, and the rest is done.
 - **All or nothing**: the portfolio, the queue and the emptied comparison are one transaction (`finishTrade`, `undoTrade`).
-- **The undo** lasts until the next card is scanned in trade mode or the app is closed, as for a card that was removed. So it can never meet a new trade, and the database refuses it if it does. It is offered in the sheet that says what was done, where nothing is scanned: with cards
+- **The undo** lasts until the next card is scanned in trade mode or the app is closed, much longer than for a removed card: it puts the portfolio back. So it can never meet a new trade, and the database refuses it if it does. It is offered in the sheet that says what was done, where nothing is scanned: with cards
   on the table the next one could otherwise be scanned at once and end it. After that it is on the panel.
 - **A copy that comes back is the same one**: whole rows are put back, with their id, condition, date and place in the order, also with columns that are added to the table later. The server gets a `restore`.
 - An undo also brings back a copy that another device removed in the meantime: the user asked for it back.
@@ -466,7 +470,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   real photos shrunk to that size gave the same result: none wrong.
 - When recognising fails ten frames in a row the panel says so, and scanning goes on by itself as soon as a frame works again.
 - **The settings** (`SettingsView`) open from the gear in the portfolio, and nowhere else: the scan screen has only what is needed while scanning. The account
-  is their first section, so that signing out and signing in again are one tap from there. The gear has a mark when the session has ended. When the line at the
+  is their first section, with the user's picture or letter and name at the top, so that signing out and signing in again are one tap from there. The gear has a mark when the session has ended. When the line at the
   top of the portfolio is used, the sheet opens on signing in at once.
   - The language is changed in iOS. `UIPrefersShowingLanguageSettings` makes iOS show the choice also on a phone with only one language.
   - The sizes are counted each time the screen opens, behind everything else, and the counting stops when it closes.
@@ -537,6 +541,7 @@ GitHub starts the app.
   `condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
   `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set.
+- DEBUG: `-avatar YES` gives the sample user a picture, drawn in code; without it they have their letter.
 - DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
