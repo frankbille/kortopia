@@ -2066,6 +2066,86 @@
           }
         }
       }
+    },
+    "Trade" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byt"
+          }
+        }
+      }
+    },
+    "Your cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kort"
+          }
+        }
+      }
+    },
+    "The other person's cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den andens kort"
+          }
+        }
+      }
+    },
+    "Move to the other side" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flyt til den anden side"
+          }
+        }
+      }
+    },
+    "Price" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris"
+          }
+        }
+      }
+    },
+    "Your cards are worth %@ more" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kort er %@ mere værd"
+          }
+        }
+      }
+    },
+    "The other person's cards are worth %@ more" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den andens kort er %@ mere værd"
+          }
+        }
+      }
+    },
+    "Both sides are worth the same" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De to sider er lige meget værd"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

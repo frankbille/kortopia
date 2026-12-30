@@ -83,18 +83,20 @@ enum DebugScreens {
 
     /// Whole sets for the sample cards, from the scanner's own files, as the server isn't there to ask.
     private static func sampleSets() -> [CatalogSet] {
+        let ids = Set(sampleCards().map(\.setID) + SampleData.otherCards.map(\.setID) + [DebugLaunch.set].compactMap(\.self)).subtracting(DebugLaunch.screen == "set-unknown" ? [DebugLaunch.set ?? "sv03.5"] : [])
+        return ids.sorted().compactMap(sampleSet)
+    }
+
+    private static func sampleSet(_ id: String) -> CatalogSet? {
         struct File: Decodable {
             struct Entry: Decodable { var id, name, number: String, versions: [String] }
             var id, name, releaseDate: String, official: Int, cards: [Entry]
         }
-        let ids = Set(sampleCards().map(\.setID) + [DebugLaunch.set].compactMap(\.self)).subtracting(DebugLaunch.screen == "set-unknown" ? [DebugLaunch.set ?? "sv03.5"] : [])
-        return ids.sorted().compactMap { id in
-            guard let url = Bundle.main.resourceURL?.appending(path: "CardData/en/\(id).json"), let data = try? Data(contentsOf: url),
-                  let set = try? JSONDecoder().decode(File.self, from: data) else { return nil }
-            return CatalogSet(id: "en/\(set.id)", name: set.name, releaseDate: set.releaseDate, official: set.official, cards: set.cards.map {
-                SavedCard(Card(id: "en/\($0.id)", name: $0.name, number: $0.number, setID: set.id, setName: set.name, official: set.official, refs: [], printed: nil, versions: $0.versions))
-            })
-        }
+        guard let url = Bundle.main.resourceURL?.appending(path: "CardData/en/\(id).json"), let data = try? Data(contentsOf: url),
+              let set = try? JSONDecoder().decode(File.self, from: data) else { return nil }
+        return CatalogSet(id: "en/\(set.id)", name: set.name, releaseDate: set.releaseDate, official: set.official, cards: set.cards.map {
+            SavedCard(Card(id: "en/\($0.id)", name: $0.name, number: $0.number, setID: set.id, setName: set.name, official: set.official, refs: [], printed: nil, versions: $0.versions))
+        })
     }
 
     /// Also for a user who is signed in, whose portfolio is then the real one.
@@ -165,18 +167,77 @@ enum DebugScreens {
         case nil, "scan":
             found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
+        case "trade", "trade-list", "trade-card", "trade-choose", "trade-removed":
+            trade(portfolio: portfolio, model: model, choices: choices)
         default: break
         }
+    }
+
+    /// Trade mode, with cards scanned as the recogniser would.
+    private static func trade(portfolio: Portfolio, model: ScanModel, choices: [Card]) {
+        let trade = model.trade
+        model.setTrading(true)
+        func scan(_ card: Card) { model.receive(ScanUpdate(event: .accept(card, how: .number), present: true)) }
+        guard DebugLaunch.preview else {
+            for id in DebugLaunch.card?.split(separator: ",") ?? [] {
+                if let card = bundled(String(id)) { scan(card) }
+            }
+            return
+        }
+        var seen = Set<String>()
+        var ours = sampleCards().filter { seen.insert($0.id).inserted }
+        // The most valuable on top.
+        if let index = ours.firstIndex(where: { $0.name == "Umbreon ex" }) { ours.insert(ours.remove(at: index), at: 0) }
+        let theirs = SampleData.otherCards.map(card)
+        let count = DebugLaunch.trade
+        var scanned: [String: Int] = [:]
+        for index in 0..<count {
+            let card = ours[index % ours.count]
+            scanned[card.id, default: 0] += 1
+            if scanned[card.id]! > portfolio.owned(card.id).values.reduce(0, +) {
+                portfolio.add(card, version: card.versions.first ?? "")
+            }
+        }
+        for index in (0..<count).reversed() {
+            scan(ours[index % ours.count])
+            scan(theirs[index % theirs.count])
+        }
+        switch DebugLaunch.screen {
+        case "trade-list": trade.list = .theirs
+        case "trade-card":
+            let comparison = trade.comparison
+            let wanted = comparison.ours.rows.first { $0.card.card.id == "en/\(DebugLaunch.card ?? "")" }
+            trade.opened = (wanted ?? comparison.ours.rows.first)?.id
+        case "trade-choose": model.receive(ScanUpdate(event: .choose(choices), present: true))
+        case "trade-removed":
+            // Past the pause after a change.
+            Task {
+                try? await Task.sleep(for: .seconds(ScanModel.pause + 0.2))
+                if let id = trade.latestID { trade.remove(id) }
+            }
+        default: break
+        }
+    }
+
+    private static func card(_ saved: SavedCard) -> Card {
+        let number = saved.number.drop { $0 == "#" }.split(separator: "/")
+        return Card(id: saved.id, name: saved.name, number: String(number[0]), setID: saved.setID, setName: saved.setName,
+                    official: number.count > 1 ? Int(number[1]) ?? 0 : 0, refs: [String(saved.id.dropFirst(3))], printed: nil,
+                    versions: saved.versions)
+    }
+
+    /// A card by the id after the language, as the scanner's own files have it.
+    private static func bundled(_ id: String) -> Card? {
+        let setID = String(id.prefix { $0 != "-" })
+        guard let set = sampleSet(setID), let saved = set.cards.first(where: { $0.id == "en/\(id)" }) else { return nil }
+        return card(saved)
     }
 
     /// The cards of the sample portfolio.
     static func sampleCards() -> [Card] {
         let entries = (try? SampleData.database().entries()) ?? []
         return entries.map { entry in
-            let saved = entry.card, number = saved.number.split(separator: "/")
-            return Card(id: saved.id, name: saved.name, number: String(number[0]), setID: saved.setID, setName: saved.setName,
-                        official: number.count > 1 ? Int(number[1]) ?? 0 : 0, refs: [String(saved.id.dropFirst(3))], printed: nil,
-                        versions: saved.versions)
+            card(entry.card)
         }
     }
 }
