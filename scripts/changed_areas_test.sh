@@ -17,12 +17,10 @@ check() {
   [ "$got" = "$expected" ] || { echo "$*: expected '$expected', got '$got'"; failed=1; }
   git checkout -q .; git clean -qfd
 }
-all="scanner cards kit logic app strings"
+all="scanner kit logic app strings"
 
-check "" README.md CardData/README.md docs/notes.md
-check "cards" CardData/sets.json
+check "" README.md App/README.md docs/notes.md
 check "scanner" Packages/CardScanner/Tests/CardScannerTests/A.swift
-check "cards" scripts/check_card_ids.sh
 check "strings" scripts/check_strings.sh
 check "scanner logic app" Packages/CardScanner/Package.swift
 check "scanner" Packages/CardScanner/Sources/cardtool/main.swift
@@ -40,13 +38,13 @@ check "app strings" App/Resources/Localizable.xcstrings
 check "$all" .github/workflows/pull-request.yml
 check "$all" scripts/changed_areas.sh
 check "$all" scripts/test_areas.sh
-check "cards logic app" CardData/sets.json "App/Logic/Ny fil æ.swift"
+check "logic app" "App/Logic/Ny fil æ.swift"
 
 # Committed, staged and moved files count too.
-mkdir CardData; echo a >CardData/a; git add .; git -c user.name=test -c user.email=test@example.invalid commit -qm card
-[ "$(scripts/changed_areas.sh HEAD~1)" = cards ] || { echo "committed: not found"; failed=1; }
-git mv CardData/a moved
-[ "$(scripts/changed_areas.sh HEAD)" = cards ] || { echo "moved: not found"; failed=1; }
+mkdir -p App; echo a >App/a; git add .; git -c user.name=test -c user.email=test@example.invalid commit -qm file
+[ "$(scripts/changed_areas.sh HEAD~1)" = app ] || { echo "committed: not found"; failed=1; }
+git mv App/a moved
+[ "$(scripts/changed_areas.sh HEAD)" = app ] || { echo "moved: not found"; failed=1; }
 
 [ $failed = 0 ] && echo "changed_areas.sh: all cases pass"
 exit $failed

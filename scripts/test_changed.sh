@@ -9,7 +9,7 @@ areas=$(scripts/changed_areas.sh "$base")
 echo "Changed:" ${areas:-nothing to test}
 has() { printf '%s\n' "$areas" | grep -qx "$1"; }
 mkdir -p .build; log=.build/tests.log
-if ! BASE=$base scripts/test_areas.sh $areas >"$log" 2>&1; then status=1; tail -30 "$log"; fi
+if ! scripts/test_areas.sh $areas >"$log" 2>&1; then status=1; tail -30 "$log"; fi
 grep -E "error:|✘|Test run with" "$log" || true
 if has strings; then scripts/check_strings.sh || status=1; fi
 has app || exit $status

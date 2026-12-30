@@ -89,7 +89,6 @@
 		F680CEB902C8A3FA34226253 /* PriceText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3D507A47AB77B5AE4145C95 /* PriceText.swift */; };
 		F6BA04154A967F8BAEBC37B1 /* Trade.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD8A67930D99A9C951EA317 /* Trade.swift */; };
 		F7A2004B87972A04795351B0 /* KortopiaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E09ED707A0E4246199082F35 /* KortopiaApp.swift */; };
-		FD71328F7BF160067220296C /* CardData in Resources */ = {isa = PBXBuildFile; fileRef = 79F3C29FE8496CF8DFAAB42F /* CardData */; };
 		FDF47BB3CF4121E2384C8261 /* TradeSide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16100BFCEB6E0FB45A9DC839 /* TradeSide.swift */; };
 		FE09F4DE0850677A42018057 /* ScanPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F506CE51759196A46BE34C45 /* ScanPreview.swift */; };
 		FF090DD63D68A75AC0463ACC /* SideList.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3E230683EB4F992AD29E9D1 /* SideList.swift */; };
@@ -159,7 +158,6 @@
 		73F29EB02106C0D6FF6DD1C1 /* FrameFeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameFeeder.swift; sourceTree = "<group>"; };
 		743BB528E11E230C616FCC50 /* FoundPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundPanel.swift; sourceTree = "<group>"; };
 		7870E0605B8B2E19A1D53D7A /* RecentRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentRow.swift; sourceTree = "<group>"; };
-		79F3C29FE8496CF8DFAAB42F /* CardData */ = {isa = PBXFileReference; lastKnownFileType = folder; path = CardData; sourceTree = SOURCE_ROOT; };
 		7A7F3AE50AAACDB4E1E0C85C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		7EAF7902F7836C51279B7A9E /* CardImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardImages.swift; sourceTree = "<group>"; };
 		82FBBFE3FD281054F8344431 /* SignInWindow.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = SignInWindow.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -226,7 +224,6 @@
 		02476D7AC7DCAC7881B43AED = {
 			isa = PBXGroup;
 			children = (
-				79F3C29FE8496CF8DFAAB42F /* CardData */,
 				413E3B595150CD02E3415ADA /* App */,
 				1596A69DC6FD1A8D3028FF16 /* Packages */,
 				3F84542872BBDB3872CC0A98 /* Products */,
@@ -513,7 +510,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				5483086986B97BF692ED0D74 /* Assets.xcassets in Resources */,
-				FD71328F7BF160067220296C /* CardData in Resources */,
 				143DD24C10162D6DB8BE059A /* InfoPlist.xcstrings in Resources */,
 				9FB0B9B05C39FB47B627B75C /* Localizable.xcstrings in Resources */,
 			);
