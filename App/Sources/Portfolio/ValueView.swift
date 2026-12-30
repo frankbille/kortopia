@@ -124,13 +124,13 @@ private struct ValueChange: View {
             Image(systemName: symbol).imageScale(.small).fontWeight(.semibold).foregroundStyle(color).accessibilityHidden(true)
             name.foregroundStyle(.secondary)
             Text(verbatim: PriceText.change(cents)).fontWeight(.semibold).monospacedDigit()
-            if let share, cents != 0 { Text(verbatim: "(\(PriceText.percent(share)))").foregroundStyle(.secondary).monospacedDigit() }
+            if let percent = PriceText.percent(share) { Text(verbatim: "(\(percent))").foregroundStyle(.secondary).monospacedDigit() }
         }
         .lineLimit(1).minimumScaleFactor(0.6)
         .accessibilityElement()
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(name)
-        .accessibilityValue(Text(verbatim: ([PriceText.spokenChange(cents)] + (cents == 0 ? [] : [share].compactMap(\.self).map { PriceText.percent($0) })).joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: [PriceText.spokenChange(cents), PriceText.percent(share)].compactMap(\.self).joined(separator: ", ")))
     }
 }
 

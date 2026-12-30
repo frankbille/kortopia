@@ -102,12 +102,16 @@ struct ChangeTexts {
     }
 
     @Test(arguments: [
-        (0.0, "0.0%", "0,0"), (0.05, "5.0%", "5,0"), (-0.05, "5.0%", "5,0"), (0.0994, "9.9%", "9,9"), (0.0996, "10%", "10"),
+        (0.0006, "0.1%", "0,1"), (0.05, "5.0%", "5,0"), (-0.05, "5.0%", "5,0"), (0.0994, "9.9%", "9,9"), (0.0996, "10%", "10"),
         (-0.256, "26%", "26"), (9, "900%", "900"),
     ])
     func aPercentHasNoSignAndOneDecimalBelowTen(share: Double, inEnglish: String, inDanish: String) {
         #expect(PriceText.percent(share, locale: english) == inEnglish)
         #expect(PriceText.percent(share, locale: danish) == inDanish + "\u{a0}%")
+    }
+
+    @Test func noPercentThatWouldBeZero() {
+        #expect(PriceText.percent(nil) == nil && PriceText.percent(0) == nil && PriceText.percent(-0.0005) == nil)
     }
 
     @Test func voiceOverSaysTheSignInWords() {

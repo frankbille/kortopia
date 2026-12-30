@@ -58,9 +58,10 @@ enum PriceText {
         return cents == 0 ? amount : cents > 0 ? String(localized: "plus \(amount)") : String(localized: "minus \(amount)")
     }
 
-    /// The part of the value that prices were behind, without a sign: the amount beside it has one.
-    static func percent(_ share: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        abs(share).formatted(.percent.precision(.fractionLength(abs(share) < 0.0995 ? 1 : 0)).locale(locale))
+    /// The part of the value that prices were behind, without a sign: the amount beside it has one. Nil when it is too small to be anything but 0.
+    static func percent(_ share: Double?, locale: Locale = .autoupdatingCurrent) -> String? {
+        guard let share, abs(share) > 0.0005 else { return nil }
+        return abs(share).formatted(.percent.precision(.fractionLength(abs(share) < 0.0995 ? 1 : 0)).locale(locale))
     }
 
     /// What copies are worth, marked when it is worked out from their condition and so isn't the price as it is.

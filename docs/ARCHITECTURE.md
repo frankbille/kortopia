@@ -102,7 +102,7 @@ it came, so it can be cut off anywhere and goes on from there. **Another kind of
 - A new user on the server with the same name is another user. When a server has been set up from nothing, the phone has the only copy, and the app says so.
 
 **How long it takes** (on a Mac, the app's own code, a server with 25,000 invented cards, 40,000 prices and 2,000 copies): the first sync is 52
-requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 3 requests and less than 1 KB, and a day's
+requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 4 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
 
@@ -175,6 +175,7 @@ database (`portfolioDay`), so they belong to the user and go when they sign out.
 - **The days have come, but not the prices**: the days that are newer than the phone's prices are left out, or the graph would go up and down again.
 - **The prices have come, but not the days**: the copies added after the last day are cards, and the rest is prices. A copy that was removed meanwhile counts as prices until the days come. It
   is seldom so and doesn't last: the days are asked for before the prices, and again after 3, 15 and 60 seconds when they are behind (`SyncModel.behind`).
+- **What the phone can't tell**: when prices for the same day are delivered twice and only the prices or only the days have come, the difference is in "Cards" until the other has. The line is right all the while.
 - **No days until all have come once**, and no graph until all prices have: half of either shows changes that never were.
 - **A day is the server's**, from midnight to midnight in Central Europe, wherever the phone is (`Day`). If the phone's clock is behind, today is the newest day there is.
 - **A missing day is never zero.** The line goes on to the next one, and a period that begins on such a day begins with the last value before it.
@@ -191,7 +192,7 @@ had moved since the period began, so a card that is bought lifts both, and only 
 **One rate for the whole graph**, the one the value now is shown with. With the rate of each day, a change of the exchange rate would look like prices going up or down, and the two amounts
 wouldn't add up to the change. #32 should do the same with its newest rate.
 
-**Quick with years of days**: they are read in the background after the start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the highest and lowest. A finger finds every day all the same.
+**Quick with years of days**: 1,500 of them are 4 pages and about 50 KB the first time, and then one request of less than 100 bytes. They are read in the background after the start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the highest and lowest. A finger finds every day all the same.
 
 ## Recognising a card
 

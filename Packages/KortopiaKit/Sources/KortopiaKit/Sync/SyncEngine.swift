@@ -16,6 +16,8 @@ public actor SyncEngine {
     private let feeds: [any Feed]
     private let changed: @Sendable (SyncedData) async -> Void
     private var wanted: Scope?
+    /// Something was asked for during this run: there may be a change to send.
+    private var asked = false
     private var running: Task<Void, any Error>?
     private var stopped = false
 
@@ -36,11 +38,12 @@ public actor SyncEngine {
     public func sync(_ scope: Scope) async throws {
         guard !stopped else { throw CancellationError() }
         if wanted != .everything { wanted = scope }
+        asked = true
         if running == nil {
             running = Task {
                 defer { running = nil }
                 while let scope = wanted {
-                    wanted = nil
+                    (wanted, asked) = (nil, false)
                     try await run(scope)
                 }
             }
@@ -137,9 +140,10 @@ public actor SyncEngine {
                 restarted = true
                 try await feed.startOver()
             }
-            // Something was changed here meanwhile: it isn't kept back by 25,000 cards.
-            if wanted == .portfolio, let portfolio {
-                wanted = nil
+            // Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
+            if asked, let portfolio {
+                asked = false
+                if wanted == .portfolio { wanted = nil }
                 try await exchange(portfolio)
             }
         }
