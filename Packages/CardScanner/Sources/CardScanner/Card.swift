@@ -10,9 +10,9 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
     public let setName: String
     /// Printed set size, or 0 for promos and energies, which don't print one.
     public let official: Int
-    /// Reference images. Empty: only recognisable by its printed number.
-    public let refs: [String]
-    /// "12/198", "TG1/TG30", "SL1" or "SVP 45", as the text reader reports it. Nil if unknown.
+    /// There are fingerprints of it. If not, it is only recognisable by its printed number.
+    public let pictured: Bool
+    /// "12/198", "TG1/TG30", "SL1", "SVP 45" or "12/SV-P", as the text reader reports it. Nil if unknown.
     public let printed: String?
     /// E.g. ["normal", "reverse", "reverse-pokeball"], most common first. May be empty.
     public let versions: [String]
@@ -32,7 +32,7 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
     }
 
     public init(id: String, name: String, number: String, setID: String, setName: String, official: Int,
-                refs: [String], printed: String?, versions: [String] = [],
+                pictured: Bool = true, printed: String?, versions: [String] = [],
                 reprinted: Bool = false, stamped: Bool = false, illustrator: String? = nil, numberOnRight: Bool = false) {
         self.id = id
         self.name = name
@@ -40,7 +40,7 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
         self.setID = setID
         self.setName = setName
         self.official = official
-        self.refs = refs
+        self.pictured = pictured
         self.printed = printed
         self.versions = versions
         self.reprinted = reprinted

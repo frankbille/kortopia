@@ -15,7 +15,8 @@ struct Catalog: Decodable {
 }
 
 func referenceImage(_ ref: String) throws -> CIImage {
-    let url = shared.appendingPathComponent("images/\(ref).high.webp")
+    let linked = shared.appendingPathComponent("scanner/pictures/\(ref)")
+    let url = FileManager.default.fileExists(atPath: linked.path) ? linked : shared.appendingPathComponent("images/\(ref).high.webp")
     guard let image = CIImage(contentsOf: url) else { throw CardDataError(file: url.path, reason: "cannot be read") }
     return image
 }

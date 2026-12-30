@@ -37,6 +37,8 @@ func waitForTurn() {
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
+/// "--language=ja": the ones with a value.
+let options = Dictionary(arguments.filter { $0.hasPrefix("--") && $0.contains("=") }.map { ($0.prefix { $0 != "=" }.description, String($0.drop { $0 != "=" }.dropFirst())) }) { $1 }
 let flags = Set(arguments.filter { $0.hasPrefix("-") }), values = arguments.filter { !$0.hasPrefix("-") }
 
 do {
@@ -45,8 +47,10 @@ do {
     case "index": try index(allowRemoval: flags.contains("--allow-removal"), force: flags.contains("--force"))
     case "photos": try photos(values.count > 1 ? URL(fileURLWithPath: values[1]) : shared.appendingPathComponent("scan-photos"), verbose: flags.contains("-v"))
     case "scan":
-        try scan(values.count > 1 ? Int(values[1]) ?? 100 : 100, prefix: values.count > 2 ? values[2] : "",
-                 noArt: flags.contains("--no-art"), each: flags.contains("--each"), unknown: flags.contains("--unknown"))
+        try scan(values.count > 1 ? Int(values[1]) ?? 100 : 100, prefix: values.count > 2 ? values[2] : "", flags: flags,
+                 languages: options["--language"].map { $0.split(separator: ",").map(String.init) } ?? [], out: options["--out"])
+    case "numbers": try numberTrial(Int(values[1])!)
+    case "trial": try trial(Int(values[1])!, verbose: flags.contains("-v"))
     case "bench": try bench()
     default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] | scan [n] [prefix] [--no-art] [--each] [--unknown] | bench")
     }
