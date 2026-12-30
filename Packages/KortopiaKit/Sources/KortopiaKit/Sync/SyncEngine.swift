@@ -143,8 +143,12 @@ public actor SyncEngine {
             // Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
             if asked, let portfolio {
                 asked = false
-                if wanted == .portfolio { wanted = nil }
-                try await exchange(portfolio)
+                if wanted == .portfolio {
+                    wanted = nil
+                    try await exchange(portfolio)
+                } else if try await portfolio.isBehind() {
+                    try await exchange(portfolio)
+                }
             }
         }
     }
