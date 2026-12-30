@@ -54,13 +54,17 @@ final class CardCopies {
         return !paused && line.count > 1 && came(of: portfolio.change(line, .one, .remove))
     }
 
-    // Menus and questions are about the line they were opened with, so they are not paused.
-
+    /// From the menu of the line. It is drawn anew while it is open, so another choice may have come under the finger too: that is said.
     @discardableResult
     func change(_ line: CopyLine, _ which: Portfolio.Which, _ change: CopyChange) -> Bool {
-        came(of: portfolio.change(line, which, change))
+        if paused {
+            changedElsewhere = true
+            return false
+        }
+        return came(of: portfolio.change(line, which, change))
     }
 
+    /// After a question, which is about the lines it was asked with, so it doesn't wait.
     @discardableResult
     func remove(_ lines: [CopyLine]) -> Bool { came(of: portfolio.remove(lines)) }
 

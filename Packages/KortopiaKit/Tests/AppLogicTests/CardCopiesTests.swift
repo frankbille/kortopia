@@ -126,11 +126,15 @@ struct CardPage {
         rig.page.changed(before, rig.page.lines)
         #expect(!rig.page.addOne(to: rig.line) && !rig.page.removeOne(from: rig.line))
         #expect(rig.line.count == 4)
-        // A menu or a question is about the line it was opened with.
+        // Neither does a choice in an open menu, and that is said.
+        #expect(!rig.page.changedElsewhere && !rig.page.change(rig.line, .all, .condition("good")))
+        #expect(rig.page.changedElsewhere && text(rig.page) == ["4 normal "])
+        // A question is about the lines it was asked with.
         #expect(rig.page.add(version: "holo"))
-        #expect(rig.page.change(rig.line, .one, .condition("good")))
         #expect(rig.page.remove([rig.page.lines[1]]))
         rig.clock.time += ScanModel.pause
+        #expect(rig.page.change(rig.line, .one, .condition("good")))
+        #expect(!rig.page.changedElsewhere)
         #expect(rig.page.addOne(to: rig.line))
         #expect(rig.page.removeOne(from: rig.page.lines[0]))
     }

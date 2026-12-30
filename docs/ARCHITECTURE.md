@@ -132,7 +132,8 @@ The card's page (`CardDetailView`, `CopiesSection`, `CardCopies`) belongs to the
   nothing at all is changed, no other copy is taken instead, and the page says so in one line for a few seconds. So it doesn't matter what a sync did while a menu or a question was open.
 - **Changing all of a line is all or nothing**, with its place in the queue, and goes to the server in one request: what has the same time in the queue isn't split over two (`nextRequest`), unless it fills more than one by itself.
 - **"+" adds one like the line**, condition included, since the user says so on a line that says what it is. A copy added by scanning, or by "Add another version", has no condition.
-- **"−" takes the newest**, and asks before the last one of a line. After another device has changed the lines, or they have moved, taps on the count do nothing for half a second: another line may have come under the finger.
+- **"−" takes the newest**, and asks before the last one of a line. After another device has changed the lines, or they have moved, taps on the count and choices in a menu do nothing for half a second: another line may have come under the finger, and
+  iOS draws an open menu anew, so that it is always about the copies it shows.
 - **A line is the same one as long as its oldest copy is in it**, so it stays in its place while the count or all of it changes.
 - **Without any copy left**, as when another device has removed them or the portfolio was moved to another user, the page keeps its card and says that it isn't in the portfolio. It only closes when the user removed the last one there.
 - The versions to choose from are the card list's, those saved with our copies, and those our copies have. So one that has gone from the list is still shown, kept and possible to choose.
