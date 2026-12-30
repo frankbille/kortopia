@@ -44,7 +44,7 @@ private struct ValueContent: View {
             VStack(alignment: .leading, spacing: 8) {
                 value(shown)
                 if !first { ValueChange(change: change, stacked: false) }
-                chart(shown, scale: false).frame(height: first ? 48 : typeSize.isAccessibilitySize ? 80 : 104)
+                chart(shown, scale: false).frame(height: first ? 48 : typeSize.isAccessibilitySize ? 76 : 104)
                 choice
             }
         }
@@ -109,6 +109,8 @@ private struct ValueChange: View {
             }
         }
         .font(.subheadline)
+        // Larger than this, the graph and these two would leave no room for the cards on a small phone.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     @ViewBuilder private var parts: some View {
@@ -124,7 +126,7 @@ private struct ValueChange: View {
             Text(verbatim: PriceText.change(cents)).fontWeight(.semibold).monospacedDigit()
             if let share, cents != 0 { Text(verbatim: "(\(PriceText.percent(share)))").foregroundStyle(.secondary).monospacedDigit() }
         }
-        .lineLimit(1)
+        .lineLimit(1).minimumScaleFactor(0.6)
         .accessibilityElement(children: .combine)
     }
 }
@@ -196,6 +198,7 @@ private struct ValueChart: View {
                 Text("Today")
             }
             .font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 }

@@ -6,7 +6,7 @@ import Foundation
 /// `found-preview` is the larger view of the card that `scan` shows, with `-add YES` after adding it once.
 /// `set` opens a set of the portfolio, `-set <id after the language>` (without it sv03.5); `set-card` also the preview of a card
 /// that is missing from it, `-card <id>` (without it sv03.5-151); `set-unknown` the set as if the card list didn't have it.
-/// `-history <days>` is how many days the sample portfolio is old, 365 without it: 1 is the first day, 0 without any day from the server.
+/// `-history <days>` is how many days the server has values for, 500 without it: 1 is only today, 0 none.
 /// `conditions` is the conditions of a sample card with several copies, `condition-help` the card screen with the help about them.
 /// `sign-in-again` is the portfolio when the session has ended, `first-sync` before the cards have come, and `no-answer` when they can't.
 /// Screens: scan, found-preview, choose, choose-preview, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
@@ -18,7 +18,7 @@ enum DebugLaunch {
     static let set = value("set")
     static let frames = value("frames")
     static let pictures = value("pictures")
-    static let history = value("history").flatMap { Int($0) } ?? 365
+    static let history = value("history").flatMap { Int($0) } ?? 500
     static let add = value("add") != nil
 
     private static func value(_ name: String) -> String? {
