@@ -19,7 +19,7 @@ struct LatestCard: View {
             case .unknownSet(let number):
                 message("questionmark.square.dashed", Text("\(ResultPanel.padded(number)): that set isn't in Kortopia yet"))
             case .otherLanguage(let script, let coming):
-                message("character.book.closed", ResultPanel.otherLanguage(script, coming: coming))
+                message("questionmark.square.dashed", ResultPanel.otherLanguage(script, coming: coming))
             case .fetching(let fetching) where trade.latestID == nil && trade.lastRemoval == nil && trade.finished == nil:
                 FetchingCards(fetching: fetching, trouble: model.known.trouble(), small: true)
             default:

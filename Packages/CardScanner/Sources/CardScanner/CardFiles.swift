@@ -45,7 +45,7 @@ package struct CardEntry: Codable, Equatable, Sendable {
 /// Length of one fingerprint from Vision revision 2.
 package let fingerprintLength = 768
 
-/// `CardData/<language>/<setID>.json`, next to `<setID>.prints`.
+/// `<language>/<setID>.json`, next to `<setID>.prints`.
 package struct CardSet: Codable, Equatable, Sendable {
     package var id: String
     package var name: String

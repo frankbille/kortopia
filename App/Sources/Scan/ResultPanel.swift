@@ -13,7 +13,7 @@ struct ResultPanel: View {
         case .unknownSet(let number):
             message("questionmark.square.dashed", Text("\(Self.padded(number)): that set isn't in Kortopia yet"))
         case .otherLanguage(let script, let coming):
-            message("character.book.closed", Self.otherLanguage(script, coming: coming))
+            message("questionmark.square.dashed", Self.otherLanguage(script, coming: coming))
         case .fetching(let fetching):
             FetchingCards(fetching: fetching, trouble: model.known.trouble())
         case .failed(let reason):
