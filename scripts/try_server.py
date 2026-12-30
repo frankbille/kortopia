@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """A Kortopia server to try the app against, on this Mac: invented cards, a pretend sign-in provider, and https that can misbehave.
 
-    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--pictures 200] [--history DAYS] [--group] [--no-rates]
+    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--asian-cards 40] [--pictures 200] [--scan] [--history DAYS] [--group] [--no-rates]
 
 It needs Docker: the server's database is PostgreSQL in a container of its own, and with --image the server runs in one too.
 The app uses https://localhost:<port> (trust the CA that is printed: xcrun simctl keychain <udid> add-root-cert <path>).
 <port>+1 is the server, +2 the provider, +4 the database, and +3 the control (plain http, GET, answers JSON):
 /log /log/clear /person?name=mira|otto|nova|cancel| /mode?offline=1 | lose=N | cut=N | delay=MS | status=503&count=N (all with &path=) /mode/clear
+/fingerprints/none (the server answers that it has none of the app's method, until /mode/clear)
 /next-day?count= /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
 /portfolio/remove?person=&count= /portfolio/fill?person=&copies=&spread=
 /portfolio/condition?person=&card=&condition=&count=
@@ -18,6 +19,11 @@ delivered before READY, about 2% of the prices moving each day, and all of them 
 evenly over that many days, ending there.
 The exchange rates are invented, for today, and the server fetches none. With --no-rates there are none until /rates makes some. /rates saves the newest day's
 rates with these changed, for that day or the one in day=, and answers what the app now gets. An empty rate, as in DKK=, removes it; /rates/none removes all.
+The cards: --sets of --cards in English, and of --asian-cards 3 sets in Japanese, 2 in traditional and 1 in simplified Chinese. Some Japanese cards have
+the artwork and number of a Chinese one, and some the artwork of an English one. The first --pictures English cards have a picture, and nearly all the
+others. Prices are only for English and Japanese cards. The scanner's fingerprints are invented, so the app can fetch them, but recognises nothing.
+With --scan the pictures look like cards, and the fingerprints are made from them with this checkout's cardtool, so that they can be scanned. That needs
+Xcode, and takes a minute or so longer.
 Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
 """
 import argparse, base64, colorsys, datetime, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
@@ -25,11 +31,19 @@ import subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, u
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PEOPLE = ("mira", "otto", "nova")  # nova has no user on the server
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+METHOD = "vision2-crop1"  # how the app makes fingerprints
+# Sets of each language beside English, and what their ids begin with.
+ASIAN = (("ja", 3, "TR"), ("zh-tw", 2, "TR"), ("zh-cn", 1, "CTR"))
+SHARED_ART = 10  # English cards with the artwork of Japanese ones
 SYLLABLES = "ba be bi bo da de du fa fe go ka ki ko la le li lo ma me mi mo na ne no pa pe pi ra re ri ro sa se so ta te ti to va ve".split()
 # What one euro is worth, invented, in the bank's currencies. Text, so that a number is written just as it is here. In alphabetical order, as the server has them.
 RATES = dict(part.split("=") for part in ("AUD=1.7643 BRL=6.3418 CAD=1.6127 CHF=0.9342 CNY=8.2764 CZK=24.318 DKK=7.4612 EUR=1 GBP=0.8712 HKD=9.1267 HUF=389.45 "
     "IDR=19504.5 ILS=3.8124 INR=104.213 ISK=146.3 JPY=184.02 KRW=1689.34 MXN=21.0875 MYR=4.8231 NOK=11.803 NZD=2.0214 PHP=69.184 PLN=4.2278 RON=5.0913 SEK=10.921 "
     "SGD=1.5103 THB=37.862 TRY=49.876 USD=1.1734 ZAR=19.8345").split())
+# What names and texts are made of.
+LETTERS = {"ja": "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロ",
+    "zh-tw": "龍鳳雲電風樂靈寶劍鐵馬鳥魚葉華陽陰飛戰愛夢樹島灣聲氣發", "zh-cn": "龙凤云电风乐灵宝剑铁马鸟鱼叶华阳阴飞战爱梦树岛湾声气发"}
 
 
 def b64(data): return base64.urlsafe_b64encode(data).decode().rstrip("=")
@@ -192,7 +206,7 @@ def java25(given):
 
 
 # Invented cards, much as the server's own scripts/measure.py makes them.
-def catalog(set_count, card_count):
+def catalog(set_count, card_count, asian_count):
     pick = random.Random(1)
     word = lambda: "".join(pick.choice(SYLLABLES) for _ in range(pick.randint(2, 4))).capitalize()
     people = [f"{word()} {word()}" for _ in range(300)]
@@ -210,19 +224,53 @@ def catalog(set_count, card_count):
     del sets[-1]["official"]
     for card in cards[-card_count:]: card["printed"] = card["number"]
     amounts = {(c["id"], v): int(pick.lognormvariate(4, 1.6)) + 2 for c in cards for v in c.get("versions", []) if c is not cards[5]}
-    return pick, sets, cards, amounts
+    art = {c["id"]: c["id"] for c in cards}  # cards with the same artwork have the same here
+    more_sets, more_cards, more_amounts = asian(asian_count)
+    for card in more_cards:
+        language, rest = card["id"].split("/")
+        art[card["id"]] = "ja/" + rest if language == "zh-tw" and card["position"] <= asian_count // 2 else card["id"]
+    for english, japanese in zip(cards[:min(SHARED_ART, card_count)], (c for c in more_cards if c["set"] == "ja/TR1a")):
+        art[english["id"]] = japanese["id"]
+    return pick, sets + more_sets, cards + more_cards, {**amounts, **more_amounts}, art
 
 
-def picture(number, total):
-    """A PNG of 480 x 670: a gradient with its own colour, and the card's number in blocks."""
+def asian(card_count):
+    """Sets, cards and prices in the other languages. Their random numbers are their own, so that the English cards are the same however many there are."""
+    pick = random.Random(2)
+    sets, cards, amounts = [], [], {}
+    for language, set_count, code in ASIAN if card_count else ():
+        word = lambda: "".join(pick.choice(LETTERS[language]) for _ in range(pick.randint(3, 5) if language == "ja" else pick.randint(2, 3)))
+        for s in range(set_count):
+            set_id = f"{language}/{code}{s + 1}a"
+            # Printed set sizes differ, as they mostly do, so that a number says which set it is. Japanese and Chinese ones of the same set are alike.
+            official = card_count + 2 * s + (7 if language == "zh-cn" else 0)
+            sets.append({"id": set_id, "name": word() + word(), "series": word(), "releaseDate": day(today() - 40 - 30 * s), "official": official})
+            for n in range(1, card_count + 1):
+                card = {"id": f"{set_id}-{n:03}", "set": set_id, "name": word(), "number": f"{n:03}", "position": n,
+                        "versions": pick.choice([["normal"], ["holo"], ["normal", "reverse"]]), "rarity": pick.choice(["Common", "Uncommon", "Rare"])}
+                cards.append(card)
+                if language == "ja":
+                    card["references"] = [{"source": "cardmarket", "id": str(pick.randint(100000, 999999))}]
+                    amounts.update({(card["id"], version): int(pick.lognormvariate(4, 1.6)) + 2 for version in card["versions"]})
+    return sets, cards, amounts
+
+
+def picture(art, number, language):
+    """A PNG of 480 x 670: a gradient and patches in the artwork's colours, the card's number in blocks, and a stripe in the language's colour."""
     wide, high, block = 480, 670, 30
-    hue = number / max(total, 1)
+    pick = random.Random(art)
+    hue = pick.random()
+    patches = [(pick.randrange(20, 300), pick.randrange(20, 180), pick.randrange(60, 160), pick.randrange(40, 100),
+                bytes(pick.randrange(256) for _ in range(3))) for _ in range(5)]
+    stripe = bytes(int(c * 255) for c in colorsys.hsv_to_rgb({"en": 0, "ja": 0.25, "zh-tw": 0.5, "zh-cn": 0.75}[language], 0.3, 1))
     font = "111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001001001 111101111101111 111101111001111".split()
-    digits = f"{number:03}"
+    digits = number[-3:]
     rows = []
     for y in range(high):
         colour = bytes(int(c * 255) for c in colorsys.hsv_to_rgb(hue, 0.7, 0.95 - 0.5 * y / high))
-        row = bytearray(colour * wide)
+        row = bytearray((stripe if 560 <= y < 590 else colour) * wide)
+        for left, top, across, down, own in patches:
+            if top <= y < top + down: row[left * 3:(left + across) * 3] = own * across
         line = (y - 260) // block
         if 0 <= line < 5:
             for i, digit in enumerate(digits):
@@ -233,6 +281,67 @@ def picture(number, total):
         rows.append(b"\0" + bytes(row))
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+
+
+def invented_fingerprint(art, card):
+    """Not of any picture: 768 numbers for the artwork and 768 for the whole card, each with the length 1, in half precision."""
+    def half(seed):
+        pick = random.Random(seed)
+        values = [pick.gauss(0, 1) for _ in range(768)]
+        length = sum(v * v for v in values) ** 0.5
+        return [v / length for v in values]
+    return struct.pack("<1536e", *half("art " + art), *half("card " + card))
+
+
+def drawn_pictures(folder, sets, cards, art):
+    """card id -> PNG, drawn by try_pictures.swift."""
+    wanted, official = [], {s["id"]: s.get("official") for s in sets}
+    for number, card in enumerate(cards):
+        language, pick = card["id"].split("/")[0], random.Random("text " + card["id"])
+        if language == "en": text = lambda: " ".join("".join(pick.choice(SYLLABLES) for _ in range(pick.randint(1, 3))) for _ in range(4))
+        else: text = lambda: "".join(pick.choice(LETTERS[language]) for _ in range(13))
+        wanted.append({"file": f"{folder}/{number}.png", "language": language, "name": card["name"][:30], "lines": [text() for _ in range(4)],
+                       "art": int.from_bytes(hashlib.sha256(art[card["id"]].encode()).digest()[:8], "big"),
+                       "number": f"{card['number']}/{official[card['set']]:03}" if official[card["set"]] else card["number"]})
+    os.mkdir(folder)
+    with open(folder + "/cards.json", "w") as f: json.dump(wanted, f)
+    run("swift", ROOT + "/scripts/try_pictures.swift", folder + "/cards.json", timeout=600)
+    pictures = {}
+    for card, one in zip(cards, wanted):
+        with open(one["file"], "rb") as f: pictures[card["id"]] = f.read()
+    return pictures
+
+
+def build_cardtool():
+    package = ROOT + "/Packages/CardScanner"
+    print("Building cardtool...", flush=True)
+    run("swift", "build", "-c", "release", "--package-path", package, "--product", "cardtool", timeout=900)
+    return package + "/.build/release/cardtool"
+
+
+def made_fingerprints(folder, cardtool, pictures):
+    """checksum -> fingerprint of each picture, made by cardtool from these PNGs: checksum -> content. As scripts/scanner_data.py does it."""
+    shared = os.path.expanduser(os.environ.get("KORTOPIA_SHARED") or "~/Library/Application Support/Kortopia")
+    os.makedirs(shared, exist_ok=True)
+    made, checksums = {}, sorted(pictures)
+    # In lots, so that others that want to use Vision get their turn: cardtool holds the lock while it runs.
+    for start in range(0, len(checksums), 500):
+        work, lot = f"{folder}/{start}", checksums[start:start + 500]
+        for part in ("images", ".build/catalog", "CardData"): os.makedirs(f"{work}/{part}")
+        os.symlink(os.path.realpath(shared) + "/.lock", work + "/.lock")
+        for checksum in lot:
+            with open(f"{work}/images/{checksum}.high.webp", "wb") as f: f.write(pictures[checksum])  # a PNG, whatever the name says
+        # To the tool, a picture is a card of its own, and its checksum is the card's id.
+        with open(work + "/.build/catalog/pictures.json", "w") as f:
+            json.dump({"language": "pictures", "sets": [{"id": "0", "name": "", "releaseDate": "", "official": 0,
+                "cards": [{"id": c, "name": "", "number": "", "versions": [], "refs": [c]} for c in lot]}]}, f)
+        done = subprocess.run([cardtool, "index"], capture_output=True, text=True, timeout=1800,
+                              env={**os.environ, "KORTOPIA_SHARED": work, "KORTOPIA_CARDDATA": work + "/CardData"})
+        if done.returncode: sys.exit("cardtool index: " + done.stderr[-2000:])
+        with open(work + "/CardData/pictures/0.prints", "rb") as f: prints = f.read()[16:]
+        with open(work + "/CardData/pictures/0.json") as f: refs = [ref for card in json.load(f)["cards"] for ref in card["refs"]]
+        made.update({ref: prints[row * 3072:(row + 1) * 3072] for row, ref in enumerate(refs)})
+    return made
 
 
 class Kortopia:
@@ -289,14 +398,15 @@ class Kortopia:
     def send_prices(self, lines, source="cardmarket", currency="EUR"):
         return self.deliver(f"/ingest/prices?source={source}&currency={currency}&day={day(self.day)}", lines)
 
-    def fill(self, pictures):
+    def fill(self, pictures, art, folder, cardtool=None):
         for name in ("mira", "otto"):
             self.users[name] = self.as_user("keeper", "POST", "/admin/users", {"username": name, "email": name + "@example.org", "password": self.passwords[name]})["id"]
         self.sync_key = self.as_user("keeper", "POST", "/admin/sync-keys", {"name": "try"})["key"]
         cards = list(self.cards.values())
         self.deliver("/ingest/sets", self.sets)
         self.deliver("/ingest/cards", cards)
-        other = [{"card": c["id"], "version": c["versions"][0], "market": 199, "low": 120} for c in cards[6:40] if c.get("versions")]
+        english = [c for c in cards if c["id"].startswith("en/")]
+        other = [{"card": c["id"], "version": c["versions"][0], "market": 199, "low": 120} for c in english[6:40] if c.get("versions")]
         self.send_prices(self.price_lines())
         self.send_prices(other, "tcgplayer", "USD")
         while self.history is not None and self.day < today():  # only prices, and few of them, so that years are quick
@@ -305,15 +415,25 @@ class Kortopia:
             last = self.day == today()
             self.send_prices(self.price_lines(None if last else moved))
             if last: self.send_prices(other, "tcgplayer", "USD")
-        chosen = cards[:pictures]
+        # A few of the others have none.
+        chosen = english[:pictures] + [c for c in cards if not c["id"].startswith("en/") and c["position"] % 13 != 7]
+        if cardtool: drawn = drawn_pictures(folder + "/drawn", self.sets, chosen, art)
+        else: drawn = {c["id"]: picture(art[c["id"]], c["number"], c["id"].split("/")[0]) for c in chosen}
+        checksums = {card: hashlib.sha256(content).hexdigest() for card, content in drawn.items()}
         for start in range(0, len(chosen), 100):
             boundary, body = secrets.token_hex(16), bytearray()
             for number, card in enumerate(chosen[start:start + 100], start + 1):
                 body += f'--{boundary}\r\nContent-Disposition: form-data; name="large:{card["id"]}"; filename="{number}.png"\r\nContent-Type: image/png\r\n\r\n'.encode()
-                body += picture(number, len(chosen)) + b"\r\n"
+                body += drawn[card["id"]] + b"\r\n"
             body += f"--{boundary}--\r\n".encode()
             answer = self.call("POST", "/ingest/images", bytes(body), self.sync_key, "multipart/form-data; boundary=" + boundary)
             if answer["refusedCount"]: sys.exit(f"Pictures: {answer['refused'][:3]}")
+        if cardtool: made = made_fingerprints(folder + "/scanner", cardtool, {checksums[card]: content for card, content in drawn.items()})
+        prints = {c["id"]: made[checksums[c["id"]]] if cardtool else invented_fingerprint(art[c["id"]], c["id"]) for c in chosen}
+        for start in range(0, len(chosen), 2000):
+            self.deliver("/ingest/fingerprints?method=" + METHOD, [{"card": c["id"], "fingerprints": [
+                {"picture": checksums[c["id"]], "data": base64.b64encode(prints[c["id"]]).decode()}]} for c in chosen[start:start + 2000]])
+        return len(chosen)
 
     def move(self, keys):
         for key in keys: self.amounts[key] = max(2, int(self.amounts[key] * self.pick.uniform(0.9, 1.12)) + 1)
@@ -362,7 +482,7 @@ class Kortopia:
         card = self.cards.get(card_id)
         if not card: raise Refused(404, "There is no such card")
         versions = card.get("versions", [])
-        saved = {"id": card_id, "name": card["name"], "number": card["printed"], "setID": card["set"][3:],
+        saved = {"id": card_id, "name": card["name"], "number": card.get("printed", card["number"]), "setID": card["set"].split("/", 1)[1],
                  "setName": next(s["name"] for s in self.sets if s["id"] == card["set"]), "versions": versions}
         return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": version if version is not None else (versions or [""])[0], "card": saved, "at": now(ago)}
 
@@ -458,6 +578,9 @@ def proxy_and_control(port, server, kortopia, context):
                 entry.update(status=status, sent=sent, ms=round((time.perf_counter() - start) * 1000), **more)
                 with lock: log.append(entry)
 
+            if path.endswith("/changes/fingerprints") and take("no-fingerprints", path):
+                # A method that no server has, so that the answer is the server's own.
+                self.path = re.sub(r"method=[^&]*", "method=none", self.path)
             delay = take("delay", path)
             if delay: time.sleep(delay["value"] / 1000)
             answer_with = take("status", path)
@@ -511,6 +634,9 @@ def proxy_and_control(port, server, kortopia, context):
             if path in ("/log/clear", "/mode/clear"):
                 with lock: (log if path == "/log/clear" else modes).clear()
                 return {"ok": True}
+            if path == "/fingerprints/none":
+                with lock: modes["no-fingerprints"] = {"count": -1, "path": ""}
+                return {"ok": True}
             if path == "/mode":
                 with lock:
                     where = q.get("path", "")
@@ -552,7 +678,8 @@ def main():
     what.add_argument("--image")
     what.add_argument("--provider-only", help=argparse.SUPPRESS)
     parser.add_argument("--java")
-    for name, default in (("port", 18443), ("sets", 250), ("cards", 100), ("pictures", 200)): parser.add_argument("--" + name, type=int, default=default)
+    for name, default in (("port", 18443), ("sets", 250), ("cards", 100), ("asian-cards", 40), ("pictures", 200)): parser.add_argument("--" + name, type=int, default=default)
+    parser.add_argument("--scan", action="store_true", help="pictures that can be scanned, with fingerprints made from them")
     parser.add_argument("--history", type=int, metavar="DAYS", help="deliver the prices of every day from this long ago to today")
     parser.add_argument("--group", action="store_true", help="a group at the provider decides who may use the server")
     parser.add_argument("--no-rates", action="store_true", help="start without exchange rates")
@@ -562,6 +689,7 @@ def main():
         provider(config, config["port"], "0.0.0.0")
         threading.Event().wait()
     if args.sets < 1 or args.cards < 6: parser.error("at least 1 set and 6 cards")
+    if args.asian_cards < 0: parser.error("--asian-cards can't be negative")
     if (args.history or 0) < 0: parser.error("--history can't be negative")
     port = args.port
     for used in range(port, port + 5):
@@ -576,7 +704,8 @@ def main():
     try:
         config = {"client": "kortopia-try", "secret": secrets.token_hex(24), "group": args.group, "port": port + 2, "key": certificates(folder)}
         print(f"CA {folder}/ca.pem", flush=True)
-        pick, sets, cards, amounts = catalog(args.sets, args.cards)
+        cardtool = build_cardtool() if args.scan else None  # before anything is started, as it is what can fail
+        pick, sets, cards, amounts, art = catalog(args.sets, args.cards, args.asian_cards)
         kortopia = Kortopia(port + 1, sets, cards, amounts, pick, args.history)
         settings = {"ADMIN_USERNAME": "keeper", "ADMIN_PASSWORD": kortopia.passwords["keeper"], "PUBLIC_URL": f"https://localhost:{port}",
                     "OIDC_MAIN_ISSUER": f"http://localhost:{port + 2}", "OIDC_MAIN_CLIENTID": config["client"], "OIDC_MAIN_CLIENTSECRET": config["secret"],
@@ -612,13 +741,13 @@ def main():
                     log = open(folder + "/server.log", errors="replace").read() if process else logs(name)
                     sys.exit("The server didn't start:\n" + log[-4000:])
                 time.sleep(0.2)
-        print("Delivering cards, prices and pictures...", flush=True)
-        kortopia.fill(args.pictures)
+        print("Delivering cards, prices, pictures and fingerprints...", flush=True)
+        pictured = kortopia.fill(args.pictures, art, folder, cardtool)
         if not args.no_rates: kortopia.save_rates(today(), RATES)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(folder + "/tls.pem", folder + "/tls.key")
         proxy_and_control(port, port + 1, kortopia, context)
-        print(f"{len(sets)} sets, {len(cards):,} cards, {len(amounts):,} prices, {min(args.pictures, len(cards))} pictures. Control http://localhost:{port + 3}\n"
+        print(f"{len(sets)} sets, {len(cards):,} cards, {len(amounts):,} prices, {pictured} pictures with fingerprints. Control http://localhost:{port + 3}\n"
               f"READY https://localhost:{port}", flush=True)
         while not process or process.poll() is None: time.sleep(0.5)
         sys.exit("The server stopped, see " + folder + "/server.log:\n" + open(folder + "/server.log", errors="replace").read()[-4000:])
