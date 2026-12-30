@@ -88,6 +88,8 @@ struct VersionChips: View {
     let select: (String) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.priceText) private var priceText
+    /// Of the row, which no chip is wider than: a price that is cut reads as another price.
+    @State private var width = CGFloat.infinity
 
     var body: some View {
         let names = VersionName.names(versions)
@@ -95,7 +97,9 @@ struct VersionChips: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     if versions.isEmpty {
-                        Text(verbatim: priceText.text(prices, version: "")).font(.headline)
+                        AtMostWide(width: width) {
+                            Text(verbatim: priceText.text(prices, version: "")).font(.headline).lineLimit(1).minimumScaleFactor(0.3)
+                        }
                     }
                     ForEach(versions, id: \.self) { version in
                         chip(version, name: names[version] ?? version).id(version)
@@ -104,6 +108,7 @@ struct VersionChips: View {
             }
             .scrollIndicators(.hidden)
             .onChange(of: version, initial: true) { scroll.scrollTo(version) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
         .frame(height: height)
     }
@@ -111,16 +116,18 @@ struct VersionChips: View {
     private func chip(_ chip: String, name: String) -> some View {
         let selected = chip == version
         return Button { select(chip) } label: {
-            VStack(spacing: 1) {
-                HStack(spacing: 3) {
-                    if added.contains(chip) { Image(systemName: "checkmark").font(.caption2.bold()).accessibilityHidden(true) }
-                    Text(verbatim: name).font(.caption)
+            AtMostWide(width: width) {
+                VStack(spacing: 1) {
+                    HStack(spacing: 3) {
+                        if added.contains(chip) { Image(systemName: "checkmark").font(.caption2.bold()).accessibilityHidden(true) }
+                        Text(verbatim: name).font(.caption)
+                    }
+                    Text(verbatim: priceText.text(prices, version: chip)).font(.subheadline.bold()).monospacedDigit()
                 }
-                Text(verbatim: priceText.text(prices, version: chip)).font(.subheadline.bold()).monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.3)
+                .padding(.horizontal, 12)
             }
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 12)
             .frame(height: height)
             // The tint is light on a dark screen and dark on a light one.
             .foregroundStyle(selected ? AnyShapeStyle(colorScheme == .dark ? .black : .white) : AnyShapeStyle(.primary))
@@ -129,5 +136,22 @@ struct VersionChips: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue(added.contains(chip) ? Text("Added") : Text(verbatim: ""))
+    }
+}
+
+/// As wide as its content, but no wider than this, so that the texts shrink rather than being cut.
+private struct AtMostWide: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        subviews.first?.sizeThatFits(offer(subviews)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        subviews.first?.place(at: bounds.origin, proposal: offer(subviews))
+    }
+
+    private func offer(_ subviews: Subviews) -> ProposedViewSize {
+        ProposedViewSize(width: min(subviews.first?.sizeThatFits(.unspecified).width ?? 0, width), height: nil)
     }
 }

@@ -23,7 +23,8 @@ struct CardPreview<Footer: View>: View {
             // The footer has a place of its own: nothing scrolls under it.
             VStack(spacing: 0) {
                 GeometryReader { geometry in
-                    if geometry.size.width > geometry.size.height {
+                    // Side by side only where both sides are wide enough: not on a phone with a tall footer.
+                    if geometry.size.width > max(geometry.size.height, 500) {
                         HStack(spacing: 0) {
                             picture.padding(20).frame(width: geometry.size.width * 0.45)
                             ScrollView { details.padding(20) }

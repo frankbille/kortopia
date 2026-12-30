@@ -40,9 +40,12 @@ struct TradeCardView: View {
                     Text(verbatim: CardCell.value(row.worth, known: row.known, priceText)).monospacedDigit()
                         .foregroundStyle(row.worth == nil ? .secondary : .primary)
                         .fontWeight(row.worth == nil ? .regular : .bold)
-                        .accessibilityLabel(Text(verbatim: CardCell.spoken(row.worth, known: row.known, priceText)))
                 }
                 .frame(minHeight: 44)
+                // One element: the label is otherwise also read by itself.
+                .accessibilityRepresentation {
+                    Text(verbatim: "\(String(localized: "Price")), \(CardCell.spoken(row.worth, known: row.known, priceText))")
+                }
             }
             .padding(.horizontal, 16)
             .background(Color(.secondarySystemFill), in: .rect(cornerRadius: 14))
@@ -52,13 +55,10 @@ struct TradeCardView: View {
                     moveButton(row)
                     removeButton.fixedSize()
                 }
+                // Else the words of the move button shrink.
                 HStack(spacing: 10) {
                     moveButton(row)
                     removeButton.labelStyle(.iconOnly).fixedSize()
-                }
-                VStack(spacing: 10) {
-                    moveButton(row)
-                    removeButton
                 }
             }
         }
@@ -69,8 +69,7 @@ struct TradeCardView: View {
             if trade.move(id) { trade.opened = nil }
         } label: {
             Label("Move to the other side", systemImage: row.card.side.arrow)
-                // Under each other rather than on two lines.
-                .font(.headline).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 30)
+                .font(.headline).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)

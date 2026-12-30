@@ -591,6 +591,16 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luk"
+          }
+        }
+      }
+    },
     "Condition" : {
       "localizations" : {
         "da" : {

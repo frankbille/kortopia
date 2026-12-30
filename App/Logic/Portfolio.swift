@@ -58,6 +58,8 @@ final class Portfolio {
     let prices: PriceBook
     /// Called after every change that was made here.
     @ObservationIgnored var changed: () -> Void = {}
+    /// Called when `entries` have changed, here or by a sync.
+    @ObservationIgnored var shown: () -> Void = {}
     @ObservationIgnored let database: PortfolioDatabase?
     @ObservationIgnored private let catalog: Catalog
     /// What entries became when their version was changed.
@@ -187,6 +189,7 @@ final class Portfolio {
 
     private func show(_ new: [PortfolioEntry]) {
         entries = new
+        defer { shown() }
         // An entry that is there again stands for itself.
         if !moved.isEmpty { for entry in new { moved[entry.id] = nil } }
         guard !additions.isEmpty else { return }

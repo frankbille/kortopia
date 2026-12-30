@@ -57,6 +57,7 @@ final class Trade {
     init(portfolio: Portfolio, now: @escaping () -> Date = Date.init) {
         self.portfolio = portfolio
         self.now = now
+        portfolio.shown = { [weak self] in self?.follow() }
     }
 
     /// Something is in front of the camera.
@@ -67,6 +68,7 @@ final class Trade {
         guard !loaded else { return }
         loaded = true
         cards = (try? portfolio.database?.tradeCards()) ?? []
+        follow()
         portfolio.prices.load(cards.map(\.card.id))
     }
 
@@ -167,7 +169,6 @@ final class Trade {
             for var card in back.sorted(by: { $0.place < $1.place }) {
                 // Another card may mean its copy by now.
                 if card.side == .ours, let copy = card.copy, cards.contains(where: { $0.side == .ours && $0.copy == copy }) {
-                    card = current([card])[0]
                     settle(&card)
                 }
                 cards.append(card)
@@ -189,7 +190,7 @@ final class Trade {
     @discardableResult
     private func update(_ id: UUID, _ work: (inout TradeCard) -> Void) -> Bool {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return false }
-        var card = current([cards[index]])[0]
+        var card = cards[index]
         work(&card)
         settle(&card)
         change { cards[index] = card }
@@ -234,6 +235,27 @@ final class Trade {
         card.condition = meant?.copy.condition ?? condition ?? ""
     }
 
+    /// Gives our cards the version and condition that their copy in the portfolio has now, so that they are worth the same as there. They keep
+    /// them if the copy goes.
+    private func follow() {
+        let ours = (cards + removals.joined()).filter { $0.side == .ours && $0.copy != nil }
+        guard !ours.isEmpty else { return }
+        let ids = Set(ours.map(\.card.id)), copies = Set(ours.compactMap(\.copy))
+        var found: [String: (version: String, condition: String)] = [:]
+        for entry in portfolio.entries where ids.contains(entry.card.id) {
+            for copy in entry.copies where copies.contains(copy.id) { found[copy.id] = (entry.version, copy.condition) }
+        }
+        func current(_ card: TradeCard) -> TradeCard {
+            guard card.side == .ours, let now = card.copy.flatMap({ found[$0] }) else { return card }
+            var card = card
+            (card.version, card.condition) = now
+            return card
+        }
+        let new = cards.map(current)
+        if new != cards { change { cards = new } }
+        removals = removals.map { $0.map(current) }
+    }
+
     /// Those of the largest group, in their order. Of groups as large, the one that comes first.
     private static func most<T>(_ list: [T], by key: (T) -> String) -> [T] {
         let counts = list.reduce(into: [String: Int]()) { $0[key($1), default: 0] += 1 }
@@ -244,25 +266,8 @@ final class Trade {
 
     // MARK: Reading
 
-    /// The cards with the version and condition that their copy in the portfolio has now, so that they are worth the same as there.
-    private func current(_ cards: [TradeCard]) -> [TradeCard] {
-        let meant = cards.filter { $0.side == .ours && $0.copy != nil }
-        guard !meant.isEmpty else { return cards }
-        let ids = Set(meant.map(\.card.id)), copies = Set(meant.compactMap(\.copy))
-        var found: [String: (version: String, condition: String)] = [:]
-        for entry in portfolio.entries where ids.contains(entry.card.id) {
-            for copy in entry.copies where copies.contains(copy.id) { found[copy.id] = (entry.version, copy.condition) }
-        }
-        return cards.map { card in
-            guard card.side == .ours, let now = card.copy.flatMap({ found[$0] }) else { return card }
-            var card = card
-            (card.version, card.condition) = now
-            return card
-        }
-    }
-
     private func rows(_ cards: [TradeCard]) -> [Comparison.Row] {
-        current(cards).map {
+        cards.map {
             Comparison.Row(card: $0, worth: portfolio.worth(of: $0.card.id, version: $0.version, condition: $0.condition),
                            known: portfolio.prices[$0.card.id] != nil)
         }

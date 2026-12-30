@@ -15,7 +15,7 @@ struct TradeBoard: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .placed(layout.balance)
             LatestCard(model: model, tall: layout.kind == .stacked)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .background(Self.card, in: .rect(cornerRadius: 24))
                 .placed(layout.latest)
             ForEach(TradeCard.Side.allCases, id: \.self) { side in

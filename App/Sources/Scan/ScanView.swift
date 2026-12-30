@@ -86,7 +86,7 @@ struct ScanView: View {
                     // The same views in both modes and however the iPad is turned, so that the camera picture is never made anew.
                     ZStack {
                         picture(guide: guide)
-                        GuideOverlay(rect: guide, found: outline)
+                        GuideOverlay(rect: guide, found: outline, outlined: !(layout?.kind == .phone && trade.list != nil))
                         if trade.isOn, scanner.model.state == .looking { looking(guide) }
                     }
                     .frame(width: camera.width, height: camera.height)
@@ -180,10 +180,17 @@ struct ScanView: View {
         .buttonStyle(.glass(on ? .regular.tint(.accentColor).interactive() : .regular.interactive()))
         .buttonBorderShape(.capsule)
         .accessibilityLabel(Text("Trade"))
-        .accessibilityValue(on ? Text("On") : Text("Off"))
+        .accessibilityValue(tradeState)
         .accessibilityAddTraits(.isToggle)
         // Clear of the buttons of a window on an iPad.
         .containerCornerOffset(.leading)
+    }
+
+    /// For VoiceOver: also the number, when it is shown.
+    private var tradeState: String {
+        if trade.isOn { return String(localized: "On") }
+        let off = String(localized: "Off")
+        return trade.cards.isEmpty ? off : off + ", " + String(localized: "\(trade.cards.count) cards")
     }
 
     private var controls: some View {

@@ -249,7 +249,28 @@ struct TradeCopies {
         #expect(trading.trade.latest == row.card && trading.trade.comparison.ours.rows == [row])
         trading.owned.remove(trading.owned.entries[0])
         let gone = try #require(trading.trade.row(trading.top.id))
-        #expect(gone.card.version == "normal" && gone.card.condition == "" && gone.card.side == .ours && gone.worth?.cents == 1000)
+        #expect(gone.card.version == "reverse" && gone.card.condition == "good" && gone.card.side == .ours && gone.worth?.cents == 1500)
+    }
+
+    @Test func followsItsCopyThroughASyncAlsoWhileRemoved() async throws {
+        let trading = try Trading(prices: [pineco.id: [euro(10)]])
+        let copy = trading.own(pineco, "normal", "played")
+        trading.scan(pineco)
+        let id = trading.top.id
+        trading.trade.remove(id)
+        trading.wait()
+        // Straight to the database, as a sync does.
+        try trading.database.change([copy], condition: "excellent")
+        await trading.owned.reload()
+        trading.trade.undoRemoval()
+        #expect(trading.trade.row(id)?.card.condition == "excellent" && trading.trade.row(id)?.worth?.cents == 900)
+        try trading.database.change([copy], condition: "good")
+        await trading.owned.reload()
+        #expect(trading.trade.comparison.ours.cents == 750)
+        #expect(try trading.database.tradeCards() == trading.trade.cards)
+        try trading.database.remove([copy])
+        await trading.owned.reload()
+        #expect(trading.owned.entries.isEmpty && trading.top.condition == "good" && trading.trade.comparison.ours.cents == 750)
     }
 }
 

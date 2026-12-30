@@ -10,22 +10,36 @@ struct TradePanel: View {
 
     private var trade: Trade { model.trade }
 
+    /// Of the seesaw and the totals, with the room under them.
+    private let bottomHeight: CGFloat = 116
+
     var body: some View {
         let comparison = trade.comparison
         let open = trade.list
         let frame = open == nil ? layout.panel : layout.drawer
-        content(comparison, open)
-            .frame(width: frame.width, height: frame.height)
-            // Over a bright picture the list must still be read.
-            .background(Color(white: 0.08).opacity(open == nil ? 0 : 0.85), in: .rect(cornerRadius: 28))
-            .glassEffect(.regular, in: .rect(cornerRadius: 28))
-            .position(x: frame.midX, y: frame.midY)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: open == nil)
-            .accessibilityAction(.escape) { trade.list = nil }
+        let choosing = if case .choose = model.state { true } else { false }
+        ZStack {
+            upper(comparison, open, choosing: choosing)
+                .frame(width: frame.width, height: frame.height)
+                // A list that grows or shrinks never shows over the seesaw and the totals.
+                .mask { Rectangle().padding(.bottom, choosing ? 0 : bottomHeight) }
+                // Over a bright picture the list must still be read.
+                .background(Color(white: 0.08).opacity(open == nil ? 0 : 0.85), in: .rect(cornerRadius: 28))
+                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                .position(x: frame.midX, y: frame.midY)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: open == nil)
+            // Not a part of what grows, so that the seesaw and the totals stand completely still.
+            if !choosing {
+                bottom(comparison)
+                    .frame(width: layout.panel.width, height: bottomHeight, alignment: .top)
+                    .position(x: layout.panel.midX, y: layout.panel.maxY - bottomHeight / 2)
+            }
+        }
+        .accessibilityAction(.escape) { trade.list = nil }
     }
 
-    @ViewBuilder private func content(_ comparison: Trade.Comparison, _ open: TradeCard.Side?) -> some View {
-        if case .choose = model.state {
+    @ViewBuilder private func upper(_ comparison: Trade.Comparison, _ open: TradeCard.Side?, choosing: Bool) -> some View {
+        if choosing {
             ResultPanel(model: model).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         } else {
             VStack(spacing: 0) {
@@ -35,36 +49,44 @@ struct TradePanel: View {
                         .contentShape(.rect)
                         .gesture(swipe)
                         .accessibilityElement()
-                        .accessibilityLabel(Text(verbatim: open.name))
+                        .accessibilityLabel(Text("Close"))
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { trade.list = nil }
                     SideList(trade: trade, side: open, rows: comparison[open].rows)
                         .id(open)
+                        // With larger text not even one row and its price would show on a small phone.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
                         .frame(maxHeight: .infinity)
+                        .transition(.identity)
                     // The seesaw's weight must not seem to lie on the last row.
                     Divider().padding(.horizontal, 16).padding(.bottom, 8)
                 } else {
                     LatestCard(model: model)
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .contentShape(.rect)
                         .highPriorityGesture(swipe)
+                        .transition(.identity)
                 }
-                VStack(spacing: 6) {
-                    Seesaw(ours: comparison.ours, theirs: comparison.theirs, flat: true).frame(height: 40)
-                    HStack(spacing: 8) {
-                        total(.ours, comparison.ours)
-                        total(.theirs, comparison.theirs)
-                    }
-                    .frame(height: 60)
-                }
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
-                .contentShape(.rect)
-                .highPriorityGesture(swipe)
             }
+            .padding(.bottom, bottomHeight)
         }
+    }
+
+    private func bottom(_ comparison: Trade.Comparison) -> some View {
+        VStack(spacing: 6) {
+            Seesaw(ours: comparison.ours, theirs: comparison.theirs, flat: true).frame(height: 40)
+            HStack(spacing: 8) {
+                total(.ours, comparison.ours)
+                total(.theirs, comparison.theirs)
+            }
+            .frame(height: 60)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 10)
+        .contentShape(.rect)
+        .highPriorityGesture(swipe)
     }
 
     private func total(_ side: TradeCard.Side, _ half: Trade.Comparison.Half) -> some View {

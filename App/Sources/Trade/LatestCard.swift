@@ -104,12 +104,13 @@ struct LatestCard: View {
                 }
                 .padding(16)
             } else {
-                HStack(spacing: 12) {
-                    picture
+                HStack(spacing: 10) {
+                    // The texts need the width.
+                    picture.frame(maxWidth: 52)
                     texts
                     buttons
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 10)
             }
         }

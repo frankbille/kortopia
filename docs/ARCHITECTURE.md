@@ -222,7 +222,7 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **One item is one physical card** (`TradeCard`), as in the portfolio. Nothing here ever changes the portfolio.
 - **The side is guessed once**, when the card is scanned: ours if we own more copies of it, in any version, than there are on our side already. A guess never moves a card that is there.
 - **Our card means a certain copy**, so that it is worth the same as in the portfolio: of the copies that no other card means, the version we have most of, then the condition we have most of, and else the newest. It has
-  the version and condition that its copy has now. A version or condition that the user chooses finds another copy, or none. When a card is moved, what was chosen stays, and what was guessed is guessed anew.
+  the version and condition that its copy has now, and keeps them if the copy goes. A version or condition that the user chooses finds another copy, or none. When a card is moved, what was chosen stays, and what was guessed is guessed anew.
 - **The same card or another copy**: the recogniser reports a card again when it has been gone for 5 frames, about 0.4 seconds, which a hand or a reflection can do to a card that is held still. In trade mode it counts
   only after 0.8 seconds without a card (`Trade.away`). So two copies need a moment between them, and never lie on top of each other.
 - **Both sides have the same prices and rate.** Sums are in whole cents of euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
