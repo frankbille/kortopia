@@ -1,4 +1,4 @@
-# Kortopia: notes for Claude
+# Kortopia: notes for agents
 
 Native SwiftUI app (iPhone and iPad, iOS 26.1+) for collectors of physical Pokémon cards in Denmark who trade face to face: scan a card with the camera, see what it is and
 what it is worth, and keep a portfolio. It has a small number of users, and one person looks after it.
@@ -27,10 +27,11 @@ name, and no official logos or characters in the icon or branding.
 - **Work independently, all the way to a pull request.** Don't ask; make the implementation and design decisions yourself, they
   can be refactored later. The exception is something only the owner can give, such as access: ask for that at the start.
 - **Delegate to cheaper subagents.** The owner asks for this explicitly, to save tokens: give the coding, testing and broad
-  searching to Sonnet or Haiku agents, and keep planning, review of the diff and screenshots, and the pull request in the main session.
-  For a change of a few lines, write the code directly, but still delegate the test runs and screenshots. If you don't delegate,
+  searching to a cheaper subagent, and keep planning, review of the diff and screenshots, and the pull request in the main session.
+  In Claude Code those are Sonnet and Haiku; in Mistral Vibe they are `flash` (ordinary coding) and `nano` (mechanical work with an
+  exact description), defined in `.vibe/agents/`. For a change of a few lines, write the code directly, but still delegate the test runs and screenshots. If you don't delegate,
   say why in the report. Give each agent exact behaviour, files, checks and its own simulator, and ask for a short report.
-  Agents working at the same time need separate git worktrees (`.claude/worktrees/`, ignored by git).
+  Agents working at the same time need separate git worktrees (in Claude Code, `.claude/worktrees/`, ignored by git).
 - **Verify in the running app**, not only by building: tests plus a look at the screenshots, on iPhone and iPad, in both
   languages when text changed. See "Testing" below.
 - **Find the cause of a failing test.** Don't call it flaky without evidence.
@@ -49,7 +50,7 @@ Each change is made in a worktree (Orca workspace) of its own, normally one at a
   copyrighted. It is a cache; scripts find it by themselves. Read "The shared folder" in `docs/ARCHITECTURE.md` before changing
   anything in it, and never touch `scan-photos` there: those can't be downloaded again.
 - New cards need nothing here: the import (kortopia-sync) gives them to the server.
-- What a later session needs to know goes in these files, not in Claude's own memory: that belongs to one folder.
+- What a later session needs to know goes in these files, not in the tool's own memory: that belongs to one folder.
 
 ## Issues, and who merges
 
@@ -65,7 +66,7 @@ that is ready: **a session that implements something never merges it**, unless t
 - Did somebody other than the owner (`frankbille`) write the text, or edit it? Then leave it until the owner has looked again.
   Ignore comments by others, also on pull requests.
 
-**One at a time.** Start the next issue when the previous one is merged or waits for the owner, from an up-to-date `origin/main`.
+**Two at a time, as a trial.** Until the end of January 2027, one task with Claude and one with Mistral may run at once, in different repos or in parts that don't touch each other. Code by Mistral's models is reviewed by Claude Opus before it is merged. Start the next issue when the previous one is merged or waits for the owner, from an up-to-date `origin/main`.
 
 **Before merging**, the orchestrator checks that:
 
@@ -97,6 +98,7 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 - **Show before and after screenshots** in the description, side by side, of every screen that looks different, so the change can
   be judged without running the app. Take the "before" ones from `main`. `gh pr create --attach` uploads images. Use the built-in
   sample data, never the owner's own portfolio or photos. Leave screenshots out when nothing visible changed.
+- **How the owner wants text**: short sentences and common words, the main point first, no em-dashes, and no lists of changed files or tests.
 
 ## Git
 
