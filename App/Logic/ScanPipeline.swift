@@ -151,6 +151,16 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         }
     }
 
+    /// Forgets what was reported, so that the card in view is reported again.
+    func restart() {
+        queue.async { [self] in
+            tracker = ScanTracker()
+            unreported = tracker
+            lastSeen = nil
+            asking = false
+        }
+    }
+
     private func send(_ update: ScanUpdate) {
         // In order, which tasks don't promise.
         DispatchQueue.main.async { [deliver] in MainActor.assumeIsolated { deliver?(update) } }

@@ -82,6 +82,7 @@ final class Home {
         if active { sync.opened() }
         // Ready for when the portfolio is opened.
         Task {
+            scanner.model.trade.load()
             await portfolio.prices.prepare(portfolio.entries.map(\.card.id))
             await history.reload()
         }

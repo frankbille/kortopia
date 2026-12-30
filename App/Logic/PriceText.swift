@@ -41,6 +41,18 @@ struct PriceText: Equatable {
     /// Cents in euro as an amount in the currency it is shown in, to draw with.
     func shown(_ cents: Int) -> Double { Double(cents) / 100 * currency.perEuro }
 
+    /// What is between two sums in cents, as they are shown: each is rounded to the currency's decimals first, so that the numbers on the
+    /// screen add up.
+    func difference(_ a: Int, _ b: Int) -> Double {
+        let english = Locale(identifier: "en_US_POSIX")
+        // As many as the currency is written with: a yen has none.
+        let digits = 0.0.formatted(.currency(code: currency.code).locale(english)).split(separator: ".").dropFirst().first?.count(where: \.isNumber) ?? 0
+        // Rounded as the text is.
+        let style = FloatingPointFormatStyle<Double>(locale: english).precision(.fractionLength(digits)).grouping(.never)
+        func rounded(_ cents: Int) -> Double { Double(shown(cents).formatted(style)) ?? shown(cents) }
+        return rounded(a) - rounded(b)
+    }
+
     /// How much a value has changed, in cents: "+€312" or "-€0.45". Large amounts are whole.
     func change(_ cents: Int) -> String {
         let amount = shown(cents)

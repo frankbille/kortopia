@@ -98,6 +98,29 @@ struct PriceTexts {
     }
 }
 
+struct DifferenceTexts {
+    private func text(_ code: String, _ perEuro: Double, _ a: Int, _ b: Int) -> String {
+        let text = PriceText(currency: ShownCurrency(code: code, perEuro: perEuro), locale: Locale(identifier: "en_US"))
+        return text.inShownCurrency(text.difference(a, b))
+    }
+
+    /// Each sum is rounded as it is shown, and then subtracted.
+    @Test func theNumbersOnTheScreenAddUp() {
+        // DKK 7.47 and DKK 7.55: a cent apart in euro.
+        #expect(text("DKK", 7.47, 101, 100) == "DKK\u{a0}0.07")
+        #expect(text("DKK", 7.47, 100, 101) == "-DKK\u{a0}0.07")
+        #expect(text("EUR", 1, 1000, 999) == "€0.01")
+        #expect(text("EUR", 1, 1234, 1234) == "€0.00")
+        // ¥2 and ¥2, although the sums are ¥1.84 apart.
+        #expect(text("JPY", 184, 1, 0) == "¥2")
+        let yen = PriceText(currency: ShownCurrency(code: "JPY", perEuro: 184), locale: Locale(identifier: "da_DK"))
+        #expect(yen.difference(101, 100) == 2 && yen.difference(1, 1) == 0)
+        // 7.5447 and 7.47 are shown as 7.54 and 7.47.
+        let krone = PriceText(currency: AppLogicTests.krone, locale: Locale(identifier: "da_DK"))
+        #expect((krone.difference(101, 100) * 100).rounded() == 7)
+    }
+}
+
 struct ChangeTexts {
     let english = inEuro("en_US"), danish = inKroner("da_DK")
 

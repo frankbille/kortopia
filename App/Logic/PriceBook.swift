@@ -18,10 +18,18 @@ final class PriceBook {
     /// Without prices in it: the server has none. Nil: we don't know yet, as the prices haven't all come.
     subscript(cardID: String) -> CardPrices? { prices[cardID] }
 
-    func load(_ cardIDs: [String]) {
+    /// - Parameter others: cards that are compared with these. When the new ones have prices of another day, these are read again with them,
+    ///   so that all are from the same day.
+    func load(_ cardIDs: [String], with others: [String] = []) {
         let new = cardIDs.filter { !loaded.contains($0) }
         guard !new.isEmpty else { return }
-        put(new, catalog.prices(new), complete: catalog.isComplete(.prices))
+        var cards = new, found = catalog.prices(new)
+        let again = !others.isEmpty && found.values.first?.day.flatMap({ Day($0) }).map({ $0 != day }) == true
+        if again {
+            cards = Array(Set(new + others))
+            found = catalog.prices(cards)
+        }
+        put(cards, found, complete: catalog.isComplete(.prices), all: again)
     }
 
     /// The same in the background, for many cards.

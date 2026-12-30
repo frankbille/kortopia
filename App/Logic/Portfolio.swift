@@ -239,12 +239,23 @@ final class Portfolio {
         let shares = shares
         var worth = Worth(cents: 0, calculated: false)
         for copy in entry.copies {
-            // Most have no condition, and nothing is looked up for them.
-            let cents = copy.condition.isEmpty ? full : shares.cents(of: price, condition: copy.condition) ?? full
+            let cents = Self.cents(of: price, full: full, condition: copy.condition, shares)
             worth.cents += cents
             if cents != full { worth.calculated = true }
         }
         return worth
+    }
+
+    /// What one copy is worth, by the same rule.
+    func worth(of cardID: String, version: String, condition: String) -> Worth? {
+        guard let price = prices[cardID]?.price(for: version), let full = price.cents else { return nil }
+        let cents = Self.cents(of: price, full: full, condition: condition, shares)
+        return Worth(cents: cents, calculated: cents != full)
+    }
+
+    private static func cents(of price: VersionPrice, full: Int, condition: String, _ shares: ConditionShares) -> Int {
+        // Most have no condition, and nothing is looked up for them.
+        condition.isEmpty ? full : shares.cents(of: price, condition: condition) ?? full
     }
 
     /// What `worth(of:)` is made of, one part for each condition. Empty when it is the price as it is: there is nothing to show then.

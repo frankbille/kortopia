@@ -18,6 +18,7 @@
 		143DD24C10162D6DB8BE059A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1B75F1078139DD508FA5BFB /* InfoPlist.xcstrings */; };
 		19ED4255657A535D7EAA44E2 /* AddControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1671B5BE07E9655DA058878B /* AddControls.swift */; };
 		1B07E52B9CBE7A40D50D4EC1 /* SyncNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAF3B873D0286BFD99DBE66 /* SyncNotice.swift */; };
+		260334DEFE360868309A2D29 /* ScanLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2208103C38D5E294EE53809 /* ScanLayout.swift */; };
 		36711A52F352CD52FE3AA383 /* ValueGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1B8249B9F692732FB0C882 /* ValueGraph.swift */; };
 		36D8ACE0EE765A092EEB4B52 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 848A9B74D937E1449C946BF1 /* SettingsModel.swift */; };
 		38F4E1CED95043E58E00551F /* ValueSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2489C05F0456CAC83098656D /* ValueSummary.swift */; };
@@ -36,6 +37,7 @@
 		77378B11FF7B52C30EC8A32C /* FoundPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743BB528E11E230C616FCC50 /* FoundPanel.swift */; };
 		7A48F7EC87DB426CC0B9616E /* PriceBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647D21C8E46BD447551F6B84 /* PriceBook.swift */; };
 		7F79BD61004FEA70EBEF4A43 /* SignInWindowOpener.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8009E46470AC8276FCFBB6 /* SignInWindowOpener.swift */; };
+		91B81F1DDB47A1CA4BA0A8F9 /* TradeLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCF34B5882FB8D59030FBD4 /* TradeLayout.swift */; };
 		94E5E7910029F4EB6AB05065 /* PortfolioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7F5285908C668B43F374819 /* PortfolioView.swift */; };
 		9528D5D01AB3A9F728C6F5AE /* SetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A76F395E96F1DAA105831B26 /* SetModel.swift */; };
 		97C5F66C0D1A4F4A693820F2 /* FrameFeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73F29EB02106C0D6FF6DD1C1 /* FrameFeeder.swift */; };
@@ -72,6 +74,7 @@
 		EEBB2E6968119EE78D620225 /* Portfolio.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBDCCA36BC6717197C3CF46E /* Portfolio.swift */; };
 		F4F416ACB24C6736CD856F85 /* SortMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C17A9C2BD5C61854156A48B /* SortMenu.swift */; };
 		F680CEB902C8A3FA34226253 /* PriceText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3D507A47AB77B5AE4145C95 /* PriceText.swift */; };
+		F6BA04154A967F8BAEBC37B1 /* Trade.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD8A67930D99A9C951EA317 /* Trade.swift */; };
 		F7A2004B87972A04795351B0 /* KortopiaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E09ED707A0E4246199082F35 /* KortopiaApp.swift */; };
 		FD71328F7BF160067220296C /* CardData in Resources */ = {isa = PBXBuildFile; fileRef = 79F3C29FE8496CF8DFAAB42F /* CardData */; };
 		FE09F4DE0850677A42018057 /* ScanPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F506CE51759196A46BE34C45 /* ScanPreview.swift */; };
@@ -123,6 +126,7 @@
 		469A5D738B21B95982633DA6 /* ScanModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanModel.swift; sourceTree = "<group>"; };
 		4ABD4FD79542420F08B621E6 /* RecentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentView.swift; sourceTree = "<group>"; };
 		4B0000622D6C094CE4F220C9 /* CurrencyModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyModel.swift; sourceTree = "<group>"; };
+		4DCF34B5882FB8D59030FBD4 /* TradeLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeLayout.swift; sourceTree = "<group>"; };
 		5D40DB9F7B32845E3B485FD9 /* DebugScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugScreens.swift; sourceTree = "<group>"; };
 		5E59C0B2A1426AB2D6A2E901 /* SetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetView.swift; sourceTree = "<group>"; };
 		61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnToScanner.swift; sourceTree = "<group>"; };
@@ -143,6 +147,7 @@
 		9D3450508062B02A3EA392E9 /* CardScanner */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CardScanner; path = Packages/CardScanner; sourceTree = SOURCE_ROOT; };
 		9E0F867106757F6EF910FA74 /* ValueHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValueHistory.swift; sourceTree = "<group>"; };
 		9EF5879CD7C6021A5F7AFBBB /* PriceByCondition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceByCondition.swift; sourceTree = "<group>"; };
+		A2208103C38D5E294EE53809 /* ScanLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanLayout.swift; sourceTree = "<group>"; };
 		A22D0729FB84D4D674C3B6BC /* KortopiaKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = KortopiaKit; path = Packages/KortopiaKit; sourceTree = SOURCE_ROOT; };
 		A6C249FB2970EA190693AD1D /* VersionName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionName.swift; sourceTree = "<group>"; };
 		A76F395E96F1DAA105831B26 /* SetModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetModel.swift; sourceTree = "<group>"; };
@@ -152,6 +157,7 @@
 		AF9C5B42872CA84D23E783EA /* ShownPrices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShownPrices.swift; sourceTree = "<group>"; };
 		B1B75F1078139DD508FA5BFB /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		B1F3DB239B1BFBA69031EC09 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		BBD8A67930D99A9C951EA317 /* Trade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trade.swift; sourceTree = "<group>"; };
 		BE560A75ADAF8D6D8F69F613 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		C3213242DFCD2E72A253D068 /* GuideOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideOverlay.swift; sourceTree = "<group>"; };
 		D293EA832E2EBF8465752317 /* PortfolioOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioOrder.swift; sourceTree = "<group>"; };
@@ -314,6 +320,7 @@
 				647D21C8E46BD447551F6B84 /* PriceBook.swift */,
 				E3D507A47AB77B5AE4145C95 /* PriceText.swift */,
 				61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */,
+				A2208103C38D5E294EE53809 /* ScanLayout.swift */,
 				0D691D027158A80096A123D4 /* ScanLog.swift */,
 				469A5D738B21B95982633DA6 /* ScanModel.swift */,
 				020021FF1F06128DC0C47805 /* ScannerUse.swift */,
@@ -322,6 +329,8 @@
 				848A9B74D937E1449C946BF1 /* SettingsModel.swift */,
 				F1DD29936D349F26D629E6C5 /* SignInModel.swift */,
 				2DDADBB3153B665CC4BA5085 /* SyncModel.swift */,
+				BBD8A67930D99A9C951EA317 /* Trade.swift */,
+				4DCF34B5882FB8D59030FBD4 /* TradeLayout.swift */,
 				AB1B8249B9F692732FB0C882 /* ValueGraph.swift */,
 				9E0F867106757F6EF910FA74 /* ValueHistory.swift */,
 				A6C249FB2970EA190693AD1D /* VersionName.swift */,
@@ -495,6 +504,7 @@
 				A4B1EA688C649A4BE49ACBDD /* ReturnToScanner.swift in Sources */,
 				0B4A142A02926CC09472C872 /* RootView.swift in Sources */,
 				732C82E956BC6BE78C4A9A05 /* SaveFailedAlert.swift in Sources */,
+				260334DEFE360868309A2D29 /* ScanLayout.swift in Sources */,
 				C922F04E20BF1EF5F43C6DB1 /* ScanLog.swift in Sources */,
 				4005A84DC8CDEBDC2CC65F8C /* ScanModel.swift in Sources */,
 				AFB54A2F777BCFC54E34E59A /* ScanPipeline.swift in Sources */,
@@ -515,6 +525,8 @@
 				F4F416ACB24C6736CD856F85 /* SortMenu.swift in Sources */,
 				0CE0A2894D1C7B2454A28C62 /* SyncModel.swift in Sources */,
 				1B07E52B9CBE7A40D50D4EC1 /* SyncNotice.swift in Sources */,
+				F6BA04154A967F8BAEBC37B1 /* Trade.swift in Sources */,
+				91B81F1DDB47A1CA4BA0A8F9 /* TradeLayout.swift in Sources */,
 				36711A52F352CD52FE3AA383 /* ValueGraph.swift in Sources */,
 				9B45B6656B62CCA3D1B63DB6 /* ValueHistory.swift in Sources */,
 				38F4E1CED95043E58E00551F /* ValueSummary.swift in Sources */,

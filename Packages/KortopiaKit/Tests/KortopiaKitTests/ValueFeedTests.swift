@@ -198,6 +198,24 @@ import Testing
         #expect(request.cursor == "1.8.~" && request.changes.map(\.type) == [.add, .change, .remove])
     }
 
+    @Test func opensAVersion4Database() async throws {
+        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
+        try fixture("v4.sqlite").write(to: url)
+        try Data().write(to: URL(filePath: url.path + "-wal")) // as the app leaves it
+        let database = try PortfolioDatabase(url: url, owner: "mira")
+        #expect(try database.entries().map(\.card.id) == ["en/sv01-004", "en/sv01-003", "en/sv01-001"])
+        #expect(try database.days().map(\.value) == [900, 1250, 1810])
+        #expect(try database.unsent() == 3)
+        let cards = try database.tradeCards()
+        #expect(cards.map(\.card.id) == ["en/sv08.5-074", "en/sv01-001"] && cards.map(\.side) == [.theirs, .ours])
+        #expect(cards.map(\.version) == ["normal", "normal"] && cards.map(\.condition) == ["", "played"])
+        #expect(cards.map(\.versionChosen) == [false, true] && cards.map(\.numberOnly) == [true, false] && cards.map(\.place) == [2, 1])
+        let played = try database.entries()[2].copies[0].id
+        #expect(cards.map(\.copy) == [nil, played])
+        let request = try await database.nextRequest()
+        #expect(request.cursor == "1.8.~" && request.changes.map(\.type) == [.add, .change, .remove])
+    }
+
     // MARK: The sample
 
     @Test(arguments: [1, 3, 30, 365, 2000]) func theSampleHistoryAddsUp(count: Int) throws {

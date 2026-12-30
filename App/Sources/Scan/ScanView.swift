@@ -53,7 +53,8 @@ struct ScanView: View {
         GeometryReader { safe in
             let insets = safe.safeAreaInsets
             GeometryReader { full in
-                let layout = ScanLayout(size: full.size, insets: insets, panelHeight: min(panelHeight, 264))
+                let edges = Insets(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing)
+                let layout = ScanLayout(size: full.size, insets: edges, panelHeight: min(panelHeight, 264))
                 let frame = full.size.width > full.size.height ? CGSize(width: 1920, height: 1080) : CGSize(width: 1080, height: 1920)
                 let guide = CardGeometry.viewRect(for: layout.area.guide(in: frame), frame: frame, view: full.size)
                 ZStack {
@@ -125,28 +126,5 @@ struct ScanView: View {
     private func announceAdded() {
         guard case .found(let result) = scanner.model.state else { return }
         AccessibilityNotification.Announcement("\(String(localized: "Added (\(result.addedCount))")), \(result.card.name)").post()
-    }
-}
-
-/// Where the panel goes and what is left for the card: below on a tall screen, beside on a wide one.
-/// Fixed by the screen, so that the guide never moves while scanning.
-struct ScanLayout {
-    let panel: CGRect
-    let area: GuideArea
-
-    init(size: CGSize, insets: EdgeInsets, panelHeight: CGFloat) {
-        let top = insets.top + 58
-        if size.width > size.height {
-            let width = min(440, size.width * 0.4)
-            panel = CGRect(x: size.width - insets.trailing - 16 - width, y: (size.height - panelHeight) / 2,
-                           width: width, height: panelHeight)
-            area = GuideArea(view: size, clear: CGRect(x: insets.leading, y: top, width: panel.minX - 12 - insets.leading,
-                                                       height: size.height - top - max(insets.bottom, 16)))
-        } else {
-            let width = min(size.width - 24, 560)
-            panel = CGRect(x: (size.width - width) / 2, y: size.height - max(insets.bottom, 12) - 8 - panelHeight,
-                           width: width, height: panelHeight)
-            area = GuideArea(view: size, clear: CGRect(x: 0, y: top, width: size.width, height: panel.minY - 6 - top))
-        }
     }
 }

@@ -14,5 +14,8 @@ removal that wait in the queue.
 `v3.sqlite` is the same for schema version "v3", which added the value of each day, and `opensAVersion3Database` opens a copy of it: the same as in `v2.sqlite`,
 and three days saved as a sync saves them.
 
-Each new migration adds a new fixture (`v4.sqlite`, ...) with its own test. The old ones are never regenerated,
+`v4.sqlite` is the same for schema version "v4", which added the comparison of a trade, and `opensAVersion4Database` opens a copy of it: the same as in `v3.sqlite`,
+and two cards in the comparison, one of ours and one of theirs.
+
+Each new migration adds a new fixture (`v5.sqlite`, ...) with its own test. The old ones are never regenerated,
 edited or removed: they stand for databases that are on someone's phone.
