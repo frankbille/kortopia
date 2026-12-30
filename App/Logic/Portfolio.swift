@@ -3,6 +3,15 @@ import Foundation
 import KortopiaKit
 import Observation
 
+/// What came of finishing a trade.
+enum TradeResult {
+    case done(FinishedTrade)
+    /// A copy isn't as it was shown. Nothing was changed, and what is saved is shown now.
+    case changed
+    /// It was not saved.
+    case failed
+}
+
 /// The owner's cards. Every change goes to the database first: what is shown is what is saved.
 @Observable
 final class Portfolio {
@@ -66,6 +75,8 @@ final class Portfolio {
     @ObservationIgnored private var moved: [PortfolioEntry.ID: PortfolioEntry.ID] = [:]
     /// Rises with every change made here.
     @ObservationIgnored private var changes = 0
+    /// The additions as they were before the last trade, for when it is undone.
+    @ObservationIgnored private var additionsBeforeTrade: [Addition] = []
 
     init(catalog: Catalog, open: () throws -> PortfolioDatabase) {
         var database: PortfolioDatabase?
@@ -94,7 +105,7 @@ final class Portfolio {
     /// False if the card was not saved. `scan`: the scanned card it is added from, so that it can be undone there.
     @discardableResult
     func add(_ card: Card, version: String, scan: UUID? = nil) -> Bool {
-        guard let copy = save(card.id, { try $0.add(SavedCard(card), version: version)[0] }) else { return false }
+        guard let copy = save([card.id], { try $0.add(SavedCard(card), version: version)[0] }) else { return false }
         if let scan { additions.append(Addition(scan: scan, copy: copy, cardID: card.id, version: version)) }
         prices.load([card.id])
         return true
@@ -104,7 +115,7 @@ final class Portfolio {
     @discardableResult
     func undo(scan: UUID, version: String) -> Bool {
         guard let addition = additions.last(where: { $0.scan == scan && $0.version == version }) else { return false }
-        return save(addition.cardID) { try $0.remove([addition.copy]) } != nil
+        return save([addition.cardID]) { try $0.remove([addition.copy]) } != nil
     }
 
     // What an entry had when the user looked at it is what they changed: one more or less, or these copies. So nothing is undone that another
@@ -117,7 +128,7 @@ final class Portfolio {
         if more == 0 { return true }
         // One less is the newest there is now: with two quick taps the second one is still about the first one's quantity.
         let copies = quantity > 0 ? self.entry(entry.id)?.copies ?? [] : entry.copies
-        return save(entry.card.id) { database in
+        return save([entry.card.id]) { database in
             if more > 0 { try database.add(entry.card, version: entry.version, count: more) } else { try database.remove(copies.prefix(-more).map(\.id)) }
         } != nil
     }
@@ -125,7 +136,7 @@ final class Portfolio {
     /// The entry that now holds the cards: another one, if there already was one of that version.
     func changeVersion(of entry: PortfolioEntry, to version: String) -> PortfolioEntry? {
         guard version != entry.version else { return self.entry(entry.id) }
-        guard save(entry.card.id, { try $0.change(entry.copies.map(\.id), to: version) }) != nil else { return nil }
+        guard save([entry.card.id], { try $0.change(entry.copies.map(\.id), to: version) }) != nil else { return nil }
         let id = PortfolioEntry.ID(cardID: entry.card.id, version: version)
         moved[entry.id] = id
         moved[id] = nil
@@ -138,36 +149,72 @@ final class Portfolio {
     /// "" removes it.
     @discardableResult
     func setCondition(_ condition: String, of copies: [PortfolioCopy], in entry: PortfolioEntry) -> Bool {
-        save(entry.card.id) { try $0.change(copies.map(\.id), condition: condition) } != nil
+        save([entry.card.id]) { try $0.change(copies.map(\.id), condition: condition) } != nil
     }
 
     /// Takes away the newest of the copies in this condition. False, and nothing changed, if there is none or it was not saved.
     @discardableResult
     func removeOne(of entry: PortfolioEntry, condition: String) -> Bool {
         guard let copy = self.entry(entry.id)?.copies.first(where: { $0.condition == condition }) else { return false }
-        return save(entry.card.id) { try $0.remove([copy.id]) } != nil
+        return save([entry.card.id]) { try $0.remove([copy.id]) } != nil
     }
 
-    /// The change and what the card then has. Nil if it wasn't saved.
-    private func save<T>(_ cardID: String, _ change: (PortfolioDatabase) throws -> T) -> T? {
-        guard let database else {
+    // MARK: Trades
+
+    /// Takes our copies out and puts the cards we get in, and empties the comparison, all of it or nothing.
+    func finishTrade(_ cards: [TradeCard], taking: [TradedCopy]) -> TradeResult {
+        let ids = Set(cards.map(\.card.id) + taking.map(\.cardID)), before = additions
+        do {
+            let trade = try commit(ids) { try $0.finishTrade(cards, taking: taking) }
+            additionsBeforeTrade = before
+            return .done(trade)
+        } catch TradeError.changed {
+            // A sync may have saved something that hasn't been read yet.
+            changes += 1
+            read(ids)
+            return .changed
+        } catch {
+            saveFailed = true
+            return .failed
+        }
+    }
+
+    /// False, and nothing changed, if it was not saved.
+    func undoTrade(_ trade: FinishedTrade) -> Bool {
+        let kept = additions, back = Set(trade.removedCopies)
+        // The scanned cards whose copies come back have added them again, in their old place. What was added since comes after.
+        let now = Dictionary(uniqueKeysWithValues: additions.map { ($0.copy, $0) }), old = Set(additionsBeforeTrade.map(\.copy))
+        additions = additionsBeforeTrade.compactMap { now[$0.copy] ?? (back.contains($0.copy) ? $0 : nil) } + additions.filter { !old.contains($0.copy) }
+        if save(trade.cardIDs, { try $0.undoTrade(trade) }) != nil { return true }
+        additions = kept
+        return false
+    }
+
+    /// The change and what the cards then have. Nil if it wasn't saved.
+    private func save<T>(_ cardIDs: Set<String>, _ change: (PortfolioDatabase) throws -> T) -> T? {
+        do { return try commit(cardIDs, change) } catch {
             saveFailed = true
             return nil
         }
-        let result: T
-        do { result = try change(database) } catch {
-            saveFailed = true
-            return nil
-        }
+    }
+
+    private func commit<T>(_ cardIDs: Set<String>, _ change: (PortfolioDatabase) throws -> T) throws -> T {
+        guard let database else { throw CocoaError(.fileNoSuchFile) }
+        let result = try change(database)
         // From here on it is saved, whatever happens: saying otherwise would make the user do it once more.
         changes += 1
-        if let now = try? database.entries(of: [cardID]) {
-            show((entries.filter { $0.card.id != cardID } + now).sorted(by: PortfolioEntry.isNewer))
+        read(cardIDs)
+        changed()
+        return result
+    }
+
+    /// Shows what is saved of these cards.
+    private func read(_ cardIDs: Set<String>) {
+        if let now = try? database?.entries(of: cardIDs) {
+            show((entries.filter { !cardIDs.contains($0.card.id) } + now).sorted(by: PortfolioEntry.isNewer))
         } else {
             Task { await reload() }
         }
-        changed()
-        return result
     }
 
     /// After a sync. Read in the background, because it can be thousands of cards.

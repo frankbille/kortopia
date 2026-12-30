@@ -21,6 +21,8 @@ struct LatestCard: View {
             default:
                 if let removed = trade.lastRemoval {
                     removal(removed)
+                } else if trade.finished != nil, trade.cards.isEmpty {
+                    finished
                 } else if let id = trade.latestID, let row = trade.row(id) {
                     card(row)
                 } else {
@@ -143,7 +145,18 @@ struct LatestCard: View {
             if removed.count == 1, let one = removed.first { CardImageView(one.card).opacity(0.5) }
             Text("\(removed.count) cards removed from the list").font(.subheadline).lineLimit(3).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            UndoButton(trade: trade)
+            UndoButton(undo: trade.undoRemoval)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    /// After a finished trade, until the next card.
+    private var finished: some View {
+        HStack(spacing: 12) {
+            Text("Portfolio updated").font(.subheadline).lineLimit(3).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            UndoButton(undo: trade.undoFinished)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -153,11 +166,11 @@ struct LatestCard: View {
 }
 
 struct UndoButton: View {
-    let trade: Trade
+    let undo: () -> Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button { _ = withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { trade.undoRemoval() } } label: {
+        Button { _ = withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { undo() } } label: {
             Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.titleAndIcon).font(.headline).lineLimit(1).fixedSize()
                 .frame(minHeight: 30)
         }

@@ -20,6 +20,7 @@
 		19ED4255657A535D7EAA44E2 /* AddControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1671B5BE07E9655DA058878B /* AddControls.swift */; };
 		1B07E52B9CBE7A40D50D4EC1 /* SyncNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAF3B873D0286BFD99DBE66 /* SyncNotice.swift */; };
 		260334DEFE360868309A2D29 /* ScanLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2208103C38D5E294EE53809 /* ScanLayout.swift */; };
+		2CDFFC42D03F4EC1BFDC086F /* TradeReviewColumn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AC54C45E9D70A09B4C66F9B /* TradeReviewColumn.swift */; };
 		36711A52F352CD52FE3AA383 /* ValueGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1B8249B9F692732FB0C882 /* ValueGraph.swift */; };
 		36D8ACE0EE765A092EEB4B52 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 848A9B74D937E1449C946BF1 /* SettingsModel.swift */; };
 		38F4E1CED95043E58E00551F /* ValueSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2489C05F0456CAC83098656D /* ValueSummary.swift */; };
@@ -46,11 +47,14 @@
 		94E5E7910029F4EB6AB05065 /* PortfolioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7F5285908C668B43F374819 /* PortfolioView.swift */; };
 		9528D5D01AB3A9F728C6F5AE /* SetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A76F395E96F1DAA105831B26 /* SetModel.swift */; };
 		97C5F66C0D1A4F4A693820F2 /* FrameFeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73F29EB02106C0D6FF6DD1C1 /* FrameFeeder.swift */; };
+		99DA8346412B48367F1AB9FF /* TradeDone.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA021F46B29BD216DBE1A0E /* TradeDone.swift */; };
 		9A77DA5E7E3A4C011F744CC3 /* CardList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CEDCE2971206642954C7561 /* CardList.swift */; };
 		9B15AF7E821D95C5C3CBD159 /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59C1776FC4FF84BAE70F670 /* Home.swift */; };
 		9B45B6656B62CCA3D1B63DB6 /* ValueHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E0F867106757F6EF910FA74 /* ValueHistory.swift */; };
+		9DACB9EFB83E6F62684A541B /* TradePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA4EB9E3A9B845D66B1837F /* TradePlan.swift */; };
 		9FB0B9B05C39FB47B627B75C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 01A24C876A6759C9404634FE /* Localizable.xcstrings */; };
 		A3757F77DE42DAB5F0624705 /* SignInWindowLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A26F4A257036B661BBE10EF /* SignInWindowLoader.swift */; };
+		A4A5C52E4B59AFAD91F11893 /* TradeReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A4E91AABC50D19A5E47089 /* TradeReview.swift */; };
 		A4B1EA688C649A4BE49ACBDD /* ReturnToScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */; };
 		AFB54A2F777BCFC54E34E59A /* ScanPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B4A5469ADE4B2FB6614E0B3 /* ScanPipeline.swift */; };
 		B350BBD9D839F6AEC0E27EC9 /* SignInWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D97D12F1B20F912C57E48CD /* SignInWindow.swift */; };
@@ -143,8 +147,10 @@
 		5D40DB9F7B32845E3B485FD9 /* DebugScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugScreens.swift; sourceTree = "<group>"; };
 		5E59C0B2A1426AB2D6A2E901 /* SetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetView.swift; sourceTree = "<group>"; };
 		60B3F811114FDF4DAD8946EF /* TradeBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeBoard.swift; sourceTree = "<group>"; };
+		61A4E91AABC50D19A5E47089 /* TradeReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeReview.swift; sourceTree = "<group>"; };
 		61C9D3B149B142E1FE33F4EC /* ReturnToScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnToScanner.swift; sourceTree = "<group>"; };
 		647D21C8E46BD447551F6B84 /* PriceBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceBook.swift; sourceTree = "<group>"; };
+		6AA4EB9E3A9B845D66B1837F /* TradePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradePlan.swift; sourceTree = "<group>"; };
 		6F9DE409F4AA54AC2263F824 /* CardCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardCell.swift; sourceTree = "<group>"; };
 		73F29EB02106C0D6FF6DD1C1 /* FrameFeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameFeeder.swift; sourceTree = "<group>"; };
 		743BB528E11E230C616FCC50 /* FoundPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundPanel.swift; sourceTree = "<group>"; };
@@ -157,6 +163,7 @@
 		8AAF3B873D0286BFD99DBE66 /* SyncNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncNotice.swift; sourceTree = "<group>"; };
 		8DA1146BB72D35415C2961F4 /* SetHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetHeader.swift; sourceTree = "<group>"; };
 		8F510D3A08912BCDBFC2FC07 /* ConditionHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConditionHelp.swift; sourceTree = "<group>"; };
+		9AC54C45E9D70A09B4C66F9B /* TradeReviewColumn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeReviewColumn.swift; sourceTree = "<group>"; };
 		9CEDCE2971206642954C7561 /* CardList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardList.swift; sourceTree = "<group>"; };
 		9D3450508062B02A3EA392E9 /* CardScanner */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CardScanner; path = Packages/CardScanner; sourceTree = SOURCE_ROOT; };
 		9E0F867106757F6EF910FA74 /* ValueHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValueHistory.swift; sourceTree = "<group>"; };
@@ -167,6 +174,7 @@
 		A76F395E96F1DAA105831B26 /* SetModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetModel.swift; sourceTree = "<group>"; };
 		AA28EF0243659B28F51BD7D5 /* ResultPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultPanel.swift; sourceTree = "<group>"; };
 		AB1B8249B9F692732FB0C882 /* ValueGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValueGraph.swift; sourceTree = "<group>"; };
+		ACA021F46B29BD216DBE1A0E /* TradeDone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeDone.swift; sourceTree = "<group>"; };
 		AD313D153A14B5F44A37C59A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AF9C5B42872CA84D23E783EA /* ShownPrices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShownPrices.swift; sourceTree = "<group>"; };
 		B1B75F1078139DD508FA5BFB /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -236,8 +244,11 @@
 				F3E230683EB4F992AD29E9D1 /* SideList.swift */,
 				60B3F811114FDF4DAD8946EF /* TradeBoard.swift */,
 				D533758294093C92C951D55B /* TradeCardView.swift */,
+				ACA021F46B29BD216DBE1A0E /* TradeDone.swift */,
 				4A7ADE55154CAFA29B25F659 /* TradeFeedback.swift */,
 				DFA2C0E7107215C8D31D9D48 /* TradePanel.swift */,
+				61A4E91AABC50D19A5E47089 /* TradeReview.swift */,
+				9AC54C45E9D70A09B4C66F9B /* TradeReviewColumn.swift */,
 				CC3F2A70EEB0657642CDF8D5 /* TradeRow.swift */,
 				16100BFCEB6E0FB45A9DC839 /* TradeSide.swift */,
 			);
@@ -366,6 +377,7 @@
 				2DDADBB3153B665CC4BA5085 /* SyncModel.swift */,
 				BBD8A67930D99A9C951EA317 /* Trade.swift */,
 				4DCF34B5882FB8D59030FBD4 /* TradeLayout.swift */,
+				6AA4EB9E3A9B845D66B1837F /* TradePlan.swift */,
 				AB1B8249B9F692732FB0C882 /* ValueGraph.swift */,
 				9E0F867106757F6EF910FA74 /* ValueHistory.swift */,
 				A6C249FB2970EA190693AD1D /* VersionName.swift */,
@@ -566,9 +578,13 @@
 				F6BA04154A967F8BAEBC37B1 /* Trade.swift in Sources */,
 				52D5DECE5F435F6AD5D9F66B /* TradeBoard.swift in Sources */,
 				8BA9808560F420AB2CC9B5E1 /* TradeCardView.swift in Sources */,
+				99DA8346412B48367F1AB9FF /* TradeDone.swift in Sources */,
 				01E7342AA075ABB74E8153B8 /* TradeFeedback.swift in Sources */,
 				91B81F1DDB47A1CA4BA0A8F9 /* TradeLayout.swift in Sources */,
 				3BA76A082FE94911749529A7 /* TradePanel.swift in Sources */,
+				9DACB9EFB83E6F62684A541B /* TradePlan.swift in Sources */,
+				A4A5C52E4B59AFAD91F11893 /* TradeReview.swift in Sources */,
+				2CDFFC42D03F4EC1BFDC086F /* TradeReviewColumn.swift in Sources */,
 				C8C1901CF7AB608CD3EE806D /* TradeRow.swift in Sources */,
 				FDF47BB3CF4121E2384C8261 /* TradeSide.swift in Sources */,
 				36711A52F352CD52FE3AA383 /* ValueGraph.swift in Sources */,

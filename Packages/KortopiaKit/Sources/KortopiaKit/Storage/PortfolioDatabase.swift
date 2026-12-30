@@ -299,15 +299,15 @@ public final class PortfolioDatabase: Sendable {
         }
     }
 
-    private static func newID() -> String { UUID().uuidString.lowercased() }
+    static func newID() -> String { UUID().uuidString.lowercased() }
 
-    private static func queue(_ db: Database, _ change: PortfolioChange) throws {
+    static func queue(_ db: Database, _ change: PortfolioChange) throws {
         let card = try change.card.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
         try db.execute(sql: "INSERT INTO change (id, type, copy, card, version, condition, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                        arguments: [change.id, change.type.rawValue, change.copy, card, change.version, change.condition, change.at])
     }
 
-    private static func save(_ db: Database, _ copy: PortfolioAnswer.Copy, onServer: Bool, round: Int) throws {
+    static func save(_ db: Database, _ copy: PortfolioAnswer.Copy, onServer: Bool, round: Int) throws {
         let card = copy.card
         // An update, not a replacement: a copy keeps its row, and so its place among those from the same moment.
         try db.execute(sql: """
@@ -335,7 +335,16 @@ public final class PortfolioDatabase: Sendable {
                     try db.execute(sql: "UPDATE change SET id = ? WHERE place = ?", arguments: [Self.newID(), place])
                 }
             }
-            let changes = position.fetchingAll ? [] : try Self.changes(db, where: "ORDER BY place LIMIT \(Self.mostChanges)")
+            var changes = position.fetchingAll ? [] : try Self.changes(db, where: "ORDER BY place LIMIT \(Self.mostChanges)")
+            // A "restore" is never in the same request as the removal it undoes. The server sends a copy that ends as it began to nobody, and
+            // what it has to say about this one may have come while the copy was gone here, and been passed over.
+            var removals: Set<String> = []
+            if let cut = changes.firstIndex(where: { change in
+                if change.type == .remove { removals.insert(change.copy) }
+                return change.type == .restore && removals.contains(change.copy)
+            }) {
+                changes.removeSubrange(cut...)
+            }
             return PortfolioRequest(cursor: position.cursor, limit: Self.mostCopies, changes: changes)
         }
     }
@@ -369,27 +378,34 @@ public final class PortfolioDatabase: Sendable {
             let round = try FeedPosition.read(db, Self.feed).round
             for copy in answer.copies {
                 let id = copy.id.lowercased()
-                var now: PortfolioAnswer.Copy? = copy
+                var now = copy, gone = false
                 for change in try Self.changes(db, where: "WHERE copy = ? ORDER BY place", [id]) {
                     switch change.type {
                     case .add: break // it is there
                     case .change:
-                        if let version = change.version { now?.version = version }
-                        if let condition = change.condition { now?.condition = condition }
-                    case .remove: now = nil
+                        if let version = change.version { now.version = version }
+                        if let condition = change.condition { now.condition = condition }
+                    case .remove: gone = true
+                    case .restore: gone = false
                     }
                 }
-                if let now { try Self.save(db, now, onServer: true, round: round) }
+                if !gone { try Self.save(db, now, onServer: true, round: round) }
             }
-            // Gone for good: what waits in the queue for such a copy changes nothing on the server either.
-            for id in answer.removed { try db.execute(sql: "DELETE FROM copy WHERE id = ?", arguments: [id.lowercased()]) }
+            // Gone, unless a "restore" waits: it was made while the removal was on its way, and brings the copy back on the server too. Anything
+            // else that waits for such a copy changes nothing there.
+            for id in answer.removed {
+                try db.execute(sql: "DELETE FROM copy WHERE id = ? AND NOT EXISTS (SELECT 1 FROM change WHERE copy = copy.id AND type = 'restore')",
+                               arguments: [id.lowercased()])
+            }
             let changed = db.totalChangesCount - before > queueOnly
 
             try FeedPosition.advance(db, Self.feed, cursor: answer.cursor, more: answer.more) { round in
                 // The server doesn't have these. Each is added as it is now, with the id it had. What was changed about it is sent after that all
-                // the same: another device can have added the copy first, and then the "add" does nothing.
+                // the same: another device can have added the copy first, and then the "add" does nothing. The server may also have it as
+                // removed, and then only the "restore" brings it back. A removal that waits for a copy that is here was undone by such a
+                // "restore", and is sent before it, so that the server has something to tell about the copy.
                 for copy in try Self.copies(db, where: "WHERE round <> ? OR NOT onServer", [round]) {
-                    let waiting = try Self.changes(db, where: "WHERE copy = ? AND type = 'change' ORDER BY place", [copy.id])
+                    let waiting = try Self.changes(db, where: "WHERE copy = ? AND type <> 'add' ORDER BY place", [copy.id])
                     try db.execute(sql: "DELETE FROM change WHERE copy = ?", arguments: [copy.id])
                     try Self.queue(db, PortfolioChange(id: Self.newID(), type: .add, copy: copy.id, card: copy.card, version: copy.version,
                                                        condition: copy.condition.isEmpty ? nil : copy.condition, at: copy.addedAt))
@@ -408,7 +424,7 @@ public final class PortfolioDatabase: Sendable {
         }
     }
 
-    private static func exists(_ db: Database, _ copy: String) throws -> Bool {
+    static func exists(_ db: Database, _ copy: String) throws -> Bool {
         try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM copy WHERE id = ?)", arguments: [copy])!
     }
 

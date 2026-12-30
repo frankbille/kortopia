@@ -125,7 +125,7 @@ struct TradePanel: View {
             HStack(spacing: 12) {
                 Text("\(removed.count) cards removed from the list").font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                UndoButton(trade: trade)
+                UndoButton(undo: trade.undoRemoval)
             }
             .padding(.leading, 16)
             .padding([.vertical, .trailing], 8)

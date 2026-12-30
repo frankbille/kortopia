@@ -3,7 +3,8 @@ import Foundation
 import KortopiaKit
 import Observation
 
-/// The two sides of a trade between two people: what is scanned in trade mode. One item is one physical card. The portfolio is only read.
+/// The two sides of a trade between two people: what is scanned in trade mode. One item is one physical card. The portfolio is only read, until
+/// the user finishes the trade, or undoes that.
 @Observable
 final class Trade {
     /// What the two sides are, and what they are worth.
@@ -28,6 +29,12 @@ final class Trade {
         subscript(side: TradeCard.Side) -> Half { side == .ours ? ours : theirs }
     }
 
+    /// A trade that was finished, as it was shown, and what undoes it.
+    struct Finished {
+        let plan: TradePlan
+        let trade: FinishedTrade
+    }
+
     /// A card that has been out of view this long is another one when it is seen again. The recogniser reports a card again after 0.4 s,
     /// which also happens to one that is held still, by a hand or a reflection.
     static let away: TimeInterval = 0.8
@@ -42,13 +49,23 @@ final class Trade {
     var opened: UUID?
     /// The list that is in front of the camera on an iPhone.
     var list: TradeCard.Side?
+    /// The overview is open: what finishing does, as shown. It follows the portfolio.
+    private(set) var plan: TradePlan?
+    /// The plan has become another one while the user looked at it.
+    private(set) var planChanged = false
+    /// The last trade, while it can be undone: until the next card is scanned in trade mode. Only in memory, like what was removed.
+    private(set) var finished: Finished?
+    /// The sheet with the overview, or after confirming what was done.
+    private(set) var reviewing = false
 
     /// What was removed, the latest last, until the next card is scanned.
     private var removals: [[TradeCard]] = []
     /// The card that was scanned last and hasn't been away since.
     @ObservationIgnored private(set) var inView: String?
     @ObservationIgnored private var gone: Date?
-    /// When a card was last added, moved or removed here.
+    /// While the portfolio is being changed here: what it shows then isn't something to follow.
+    @ObservationIgnored private var finishing = false
+    /// When a card was last added, moved or removed here, or the overview became another one.
     @ObservationIgnored private var changed: Date?
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private let portfolio: Portfolio
@@ -61,7 +78,7 @@ final class Trade {
     }
 
     /// Something is in front of the camera.
-    var covered: Bool { opened != nil || list != nil }
+    var covered: Bool { opened != nil || list != nil || reviewing }
 
     /// Reads the saved cards, once. Without them, or a database, the comparison is only in memory: scanning goes on.
     func load() {
@@ -82,6 +99,7 @@ final class Trade {
         isOn = false
         opened = nil
         list = nil
+        closeReview()
     }
 
     /// Called for every update of the scanner, to tell if the last card has been away.
@@ -107,6 +125,9 @@ final class Trade {
                             numberOnly: numberOnly, place: top)
         settle(&new)
         removals = []
+        finished = nil
+        // What was shown as done is over.
+        if plan == nil { reviewing = false }
         change { cards.append(new) }
         changed = now()
         latestID = new.id
@@ -156,7 +177,9 @@ final class Trade {
     }
 
     func clear() {
-        if !cards.isEmpty { take(cards) }
+        guard !cards.isEmpty else { return }
+        take(cards)
+        closeReview()
     }
 
     /// The latest removal, while it can be undone.
@@ -174,6 +197,85 @@ final class Trade {
                 cards.append(card)
             }
         }
+        changed = now()
+        return true
+    }
+
+    // MARK: Finishing
+
+    /// Opens the overview. False without cards, and right after another change.
+    @discardableResult
+    func review() -> Bool {
+        guard !paused, !cards.isEmpty else { return false }
+        plan = TradePlan(cards: cards, entries: portfolio.entries)
+        planChanged = false
+        reviewing = true
+        changed = now()
+        return true
+    }
+
+    /// The trade that was finished can still be undone.
+    func closeReview() {
+        plan = nil
+        planChanged = false
+        reviewing = false
+    }
+
+    /// The portfolio has never come and a card is missing: finishing would leave it in.
+    var waiting: Bool { !portfolio.complete && (plan?.missing ?? 0) > 0 }
+
+    /// Does what was shown, all of it or nothing. False, and nothing changed, if that isn't what it would do any more.
+    @discardableResult
+    func finish(_ shown: TradePlan) -> Bool {
+        guard !paused, let plan, shown == plan, !waiting, !plan.changesNothing, !remake() else { return false }
+        finishing = true
+        let result = portfolio.finishTrade(cards, taking: plan.taking)
+        finishing = false
+        switch result {
+        case .done(let trade):
+            // The database has emptied the comparison already.
+            cards = []
+            removals = []
+            opened = nil
+            list = nil
+            finished = Finished(plan: plan, trade: trade)
+            self.plan = nil
+            planChanged = false
+            changed = now()
+            return true
+        case .changed:
+            follow()
+            planChanged = true
+            changed = now()
+            return false
+        case .failed:
+            return false
+        }
+    }
+
+    /// Takes the last trade back: the portfolio and the comparison as they were. Never when there are cards of a new one.
+    @discardableResult
+    func undoFinished() -> Bool {
+        guard !paused, let finished, cards.isEmpty else { return false }
+        finishing = true
+        let undone = portfolio.undoTrade(finished.trade)
+        finishing = false
+        guard undone else { return false }
+        cards = finished.trade.cards.sorted { $0.place > $1.place }
+        self.finished = nil
+        closeReview()
+        changed = now()
+        follow()
+        return true
+    }
+
+    /// Makes the plan anew from the portfolio as it is now. True if it became another one: a tap that was on its way then does nothing.
+    @discardableResult
+    private func remake() -> Bool {
+        let new = TradePlan(cards: cards, entries: portfolio.entries)
+        guard new != plan else { return false }
+        plan = new
+        planChanged = true
         changed = now()
         return true
     }
@@ -235,9 +337,16 @@ final class Trade {
         card.condition = meant?.copy.condition ?? condition ?? ""
     }
 
+    /// After the portfolio has changed.
+    private func follow() {
+        guard !finishing else { return }
+        followCopies()
+        if plan != nil { remake() }
+    }
+
     /// Gives our cards the version and condition that their copy in the portfolio has now, so that they are worth the same as there. They keep
     /// them if the copy goes.
-    private func follow() {
+    private func followCopies() {
         let ours = (cards + removals.joined()).filter { $0.side == .ours && $0.copy != nil }
         guard !ours.isEmpty else { return }
         let ids = Set(ours.map(\.card.id)), copies = Set(ours.compactMap(\.copy))

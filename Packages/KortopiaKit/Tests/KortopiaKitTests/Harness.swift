@@ -259,6 +259,7 @@ final class PretendServer: Sendable {
                 } else {
                     guard mine.copies[copy] != nil else { refuse("unknown_copy"); continue }
                     if type == "remove" { mine.copies[copy]!.removed = true }
+                    if type == "restore" { mine.copies[copy]!.removed = false }
                     if type == "change" {
                         if let version = change["version"] as? String { mine.copies[copy]!.version = version }
                         if let condition = change["condition"] as? String { mine.copies[copy]!.condition = condition }
@@ -266,6 +267,8 @@ final class PretendServer: Sendable {
                 }
                 mine.seen.insert(id)
             }
+            // Those that a later change restored are there.
+            stillRemoved = stillRemoved.filter { mine.copies[$0]!.removed }
             // What ends as it began isn't sent to anybody.
             for (id, copy) in mine.copies {
                 let old = before[id]

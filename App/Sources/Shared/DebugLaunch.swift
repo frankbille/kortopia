@@ -6,7 +6,9 @@ import Foundation
 /// `found-preview` is the larger view of the card that `scan` shows, with `-add YES` after adding it once.
 /// `trade` is trade mode with `-trade <n>` cards on each side (without it 4, 0 none), scanned as the recogniser would, the last one on the
 /// other side. `trade-list` is a phone's list of that side, `trade-card` our first card opened (`-card <id>` another), `trade-choose` the
-/// question in trade mode, `trade-removed` right after a card was removed. Without `-preview` it turns the mode on with the user's own
+/// question in trade mode, `trade-removed` right after a card was removed. `trade-done` is the overview of what finishing does,
+/// `trade-attention` the same with cards of ours that aren't in the portfolio, in another version and in another condition, `trade-finished`
+/// after confirming, `trade-undo` that closed again, and `trade-changed` the overview after the portfolio changed behind it. Without `-preview` it turns the mode on with the user's own
 /// comparison, and `-card <id,id>` scans those cards.
 /// `set` opens a set of the portfolio, `-set <id after the language>` (without it sv03.5); `set-card` also the preview of a card
 /// that is missing from it, `-card <id>` (without it sv03.5-151); `set-unknown` the set as if the card list didn't have it.
@@ -15,7 +17,8 @@ import Foundation
 /// `-history <days>` is how many days the server has values for, 500 without it: 1 is only today, 0 none.
 /// `conditions` is the conditions of a sample card with several copies, `condition-help` the card screen with the help about them.
 /// `sign-in-again` is the portfolio when the session has ended, `first-sync` before the cards have come, and `no-answer` when they can't.
-/// Screens: scan, trade, trade-list, trade-card, trade-choose, trade-removed, found-preview, choose, choose-preview, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
+/// Screens: scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
+/// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, choose, choose-preview, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
 /// set-unknown, card, conditions, condition-help, portfolio-empty, database-error, address, providers, no-user, settings, currency, sign-in-again, first-sync,
 /// no-answer.
 enum DebugLaunch {

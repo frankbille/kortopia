@@ -29,14 +29,18 @@ struct ScanView: View {
             scanner.model.closePreview()
         }
         .sheet(item: previewed) { ScanPreview(model: scanner.model, card: $0) }
-        .saveFailedAlert(scanner.model.portfolio, active: !showRecent && scanner.model.previewed == nil)
+        .saveFailedAlert(scanner.model.portfolio, active: !showRecent && scanner.model.previewed == nil && !trade.reviewing)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)
         .onChange(of: scanner.model.foundCount) { announce() }
         // In trade mode that is a card like any scanned one.
         .sensoryFeedback(trigger: scanner.model.chosenCount) { _, _ in trade.isOn ? nil : .success }
         .onChange(of: scanner.model.chosenCount) { announceAdded() }
         .sheet(item: opened) { TradeCardView(trade: trade, portfolio: scanner.model.portfolio, id: $0.id) }
-        .onChange(of: returns) { trade.opened = nil }
+        .sheet(isPresented: reviewing) { TradeReview(trade: trade, portfolio: scanner.model.portfolio, username: username) }
+        .onChange(of: returns) {
+            trade.opened = nil
+            trade.closeReview()
+        }
         .onChange(of: trade.list != nil, initial: true) { scanner.reading = trade.list != nil }
         .modifier(TradeFeedback(trade: trade))
     }
@@ -47,6 +51,10 @@ struct ScanView: View {
 
     private var opened: Binding<Opened?> {
         Binding(get: { trade.opened.map(Opened.init) }, set: { if $0 == nil { trade.opened = nil } })
+    }
+
+    private var reviewing: Binding<Bool> {
+        Binding(get: { trade.reviewing }, set: { if !$0 { trade.closeReview() } })
     }
 
     private var previewed: Binding<Card?> {
@@ -155,18 +163,29 @@ struct ScanView: View {
 
     private var buttons: some View {
         HStack(alignment: .top) {
-            tradeButton
+            // The done button gets what is left.
+            tradeButton.layoutPriority(1)
             Spacer(minLength: 8)
             controls
         }
+        // Clear of the buttons of a window on an iPad, within what is left of the width.
+        .containerCornerOffset(.leading, sizeToFit: true)
     }
 
+    /// Without the word in a narrow window on an iPad, where the window's own buttons take some of the width.
     private var tradeButton: some View {
+        ViewThatFits(in: .horizontal) {
+            tradeButton(word: true)
+            tradeButton(word: false)
+        }
+    }
+
+    private func tradeButton(word: Bool) -> some View {
         let on = trade.isOn
         return Button { scanner.model.setTrading(!on) } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.left.arrow.right")
-                Text("Trade").lineLimit(1)
+                if word { Text("Trade").lineLimit(1) }
                 if on {
                     Image(systemName: "xmark").font(.footnote.bold())
                 } else if !trade.cards.isEmpty {
@@ -182,8 +201,6 @@ struct ScanView: View {
         .accessibilityLabel(Text("Trade"))
         .accessibilityValue(tradeState)
         .accessibilityAddTraits(.isToggle)
-        // Clear of the buttons of a window on an iPad.
-        .containerCornerOffset(.leading)
     }
 
     /// For VoiceOver: also the number, when it is shown.
@@ -196,6 +213,7 @@ struct ScanView: View {
     private var controls: some View {
         GlassEffectContainer {
             HStack(spacing: 12) {
+                if trade.isOn { doneButton }
                 Button { scanner.toggleTorch() } label: {
                     Image(systemName: scanner.torch ? "flashlight.on.fill" : "flashlight.off.fill").frame(width: 30, height: 34)
                 }
@@ -214,6 +232,36 @@ struct ScanView: View {
             .foregroundStyle(.white)
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
+        }
+    }
+
+    /// Finishes the trade: opens what changes in the portfolio. Only the checkmark where the word doesn't fit.
+    private var doneButton: some View {
+        let choosing = if case .choose = scanner.model.state { true } else { false }
+        let disabled = trade.cards.isEmpty || choosing
+        return ViewThatFits(in: .horizontal) {
+            Button { _ = trade.review() } label: {
+                HStack(spacing: 6) {
+                    // Else VoiceOver takes it for a selected button.
+                    Image(systemName: "checkmark").accessibilityHidden(true)
+                    Text("Done").lineLimit(1)
+                }
+                .font(.headline)
+                .fixedSize()
+                .frame(height: 34)
+            }
+            .buttonBorderShape(.capsule)
+            .accessibilityLabel(Text("Done"))
+            .accessibilityRemoveTraits(.isSelected)
+            .accessibilityHint(Text("Shows what changes in your portfolio"))
+            .disabled(disabled)
+            Button { _ = trade.review() } label: {
+                Image(systemName: "checkmark").accessibilityHidden(true).frame(width: 30, height: 34)
+            }
+            .accessibilityLabel(Text("Done"))
+            .accessibilityRemoveTraits(.isSelected)
+            .accessibilityHint(Text("Shows what changes in your portfolio"))
+            .disabled(disabled)
         }
     }
 

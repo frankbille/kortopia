@@ -1,12 +1,25 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@" : {
+      "shouldTranslate" : false
+    },
     "%@ each" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ pr. stk."
+          }
+        }
+      }
+    },
+    "%@ in your portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ i din portefølje"
           }
         }
       }
@@ -164,6 +177,46 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld kort fjernet fra listen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld cards weren't taken out" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card wasn't taken out"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards weren't taken out"
+                }
+              }
+            }
+          }
+        },
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kort blev ikke taget ud"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kort blev ikke taget ud"
                 }
               }
             }
@@ -721,6 +774,16 @@
         }
       }
     },
+    "Done" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Færdig"
+          }
+        }
+      }
+    },
     "European Central Bank" : {
       "localizations" : {
         "da" : {
@@ -737,6 +800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valutakurser"
+          }
+        }
+      }
+    },
+    "Finish without changing it" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afslut uden at ændre den"
           }
         }
       }
@@ -793,6 +866,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sådan er prisen regnet ud"
+          }
+        }
+      }
+    },
+    "into your portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ind i din portefølje"
           }
         }
       }
@@ -1027,6 +1110,16 @@
         }
       }
     },
+    "No condition in your portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uden stand i din portefølje"
+          }
+        }
+      }
+    },
     "No price" : {
       "localizations" : {
         "da" : {
@@ -1057,6 +1150,16 @@
         }
       }
     },
+    "Not in your portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke i din portefølje"
+          }
+        }
+      }
+    },
     "Not saved" : {
       "localizations" : {
         "da" : {
@@ -1073,6 +1176,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ikke angivet"
+          }
+        }
+      }
+    },
+    "Not taken out" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tages ikke ud"
           }
         }
       }
@@ -1157,6 +1270,16 @@
         }
       }
     },
+    "out of your portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ud af din portefølje"
+          }
+        }
+      }
+    },
     "Perfect, even up close. Very few cards are." : {
       "localizations" : {
         "da" : {
@@ -1233,6 +1356,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Porteføljen kan ikke åbnes"
+          }
+        }
+      }
+    },
+    "Portfolio updated" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porteføljen er opdateret"
           }
         }
       }
@@ -1453,6 +1586,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Viser sættet"
+          }
+        }
+      }
+    },
+    "Shows what changes in your portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viser, hvad der ændres i din portefølje"
           }
         }
       }
@@ -1797,6 +1940,26 @@
         }
       }
     },
+    "Update portfolio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opdater porteføljen"
+          }
+        }
+      }
+    },
+    "Update portfolio?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opdater porteføljen?"
+          }
+        }
+      }
+    },
     "User" : {
       "localizations" : {
         "da" : {
@@ -1997,6 +2160,26 @@
         }
       }
     },
+    "You only have %lld in this version" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har kun %lld i den version"
+          }
+        }
+      }
+    },
+    "You only have it as %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har det kun som %@"
+          }
+        }
+      }
+    },
     "You were signed in as %@. Your cards are still here, and what you have changed is sent when you have signed in." : {
       "localizations" : {
         "da" : {
@@ -2053,6 +2236,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Din portefølje kan ikke åbnes"
+          }
+        }
+      }
+    },
+    "Your portfolio has just changed. Check again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din portefølje er lige blevet ændret. Se det igennem igen."
           }
         }
       }

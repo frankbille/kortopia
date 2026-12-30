@@ -91,11 +91,12 @@ struct TradeRow: View {
 /// Left out only when the card has none.
 struct VersionAndCondition: View {
     let card: TradeCard
+    var lines = 1
 
     var body: some View {
         HStack(spacing: 4) {
             if !card.version.isEmpty {
-                Text(verbatim: card.versionName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: card.versionName).font(.caption).foregroundStyle(.secondary).lineLimit(lines)
             }
             if !card.condition.isEmpty { ConditionTag(condition: CardCondition.short(card.condition)).fixedSize() }
         }
