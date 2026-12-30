@@ -65,7 +65,7 @@ extension Portfolio {
         if quantity <= 0 { return remove(entry) }
         if more > 0 { return (0..<more).allSatisfy { _ in add(entry.card, version: entry.version) } }
         let copies = self.entry(entry.id)?.copies ?? []
-        return remove(copies.prefix(-more).compactMap(line(of:))) == .done
+        return change(copies.prefix(-more).compactMap(line(of:)), .remove) == .done
     }
 
     /// The entry that now holds the cards.

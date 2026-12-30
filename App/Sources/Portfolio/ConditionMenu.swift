@@ -35,14 +35,15 @@ struct ConditionMenu: View {
 
 /// The steps in a menu, and the help about them.
 struct ConditionChoices: View {
-    let condition: String
+    /// Nil: the copies differ.
+    let condition: String?
     let help: () -> Void
     let choose: (String) -> Void
 
     var body: some View {
         choice("", Text("Not set"))
         ForEach(CardCondition.allCases, id: \.self) { choice($0.rawValue, Text(verbatim: "\($0.name) (\($0.short))")) }
-        if !condition.isEmpty, CardCondition(rawValue: condition) == nil {
+        if let condition, !condition.isEmpty, CardCondition(rawValue: condition) == nil {
             choice(condition, Text(verbatim: CardCondition.name(condition)))
         }
         Divider()

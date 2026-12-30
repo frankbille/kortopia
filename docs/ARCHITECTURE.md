@@ -138,7 +138,7 @@ The card's page (`CardDetailView`, `CopiesSection`, `CardCopies`) belongs to the
 - **Without any copy left**, as when another device has removed them or the portfolio was moved to another user, the page keeps its card and says that it isn't in the portfolio. It only closes when the user removed the last one there.
 - The versions to choose from are the card list's, those saved with our copies, and those our copies have. So one that has gone from the list is still shown, kept and possible to choose.
 - A version without a price says so, and is counted beside the total. Amounts are added up in euro and converted once, so in another currency the lines can differ from the total by the last decimal, as everywhere in the app.
-- The menu of a line is for all of the line, with "Only one of them" as a menu of its own, so that nothing takes more taps than when the page had one version. The number of taps was counted: one more copy is 1, another version or condition 2.
+- The menu of a line is for all of the line, with "Only one of them" as a menu of its own, and the heading "All 5 cards" is a menu for all lines, so that nothing takes more taps than when the page had one version. The number of taps was counted: one more copy is 1, another version or condition 2.
 - A tile of the set screen says how many we have of each version (`CopyText`), and opens the page at once.
 
 ## The condition of a card

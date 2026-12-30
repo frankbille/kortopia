@@ -54,6 +54,19 @@ struct CardPage {
         #expect(text(rig.page) == ["3 normal good"] && !rig.page.changedElsewhere)
     }
 
+    @Test func allCopiesOfTheCardInOneGo() throws {
+        let rig = try Rig()
+        #expect(rig.page.change(rig.line, .one, .condition("played")) && rig.page.add(version: "holo"))
+        let lines = rig.page.lines
+        #expect(rig.page.change(lines, .condition("good")))
+        #expect(text(rig.page) == ["3 normal good", "1 holo good"])
+        // As they were shown, or none of them.
+        #expect(!rig.page.change(lines, .version("reverse")))
+        #expect(rig.page.changedElsewhere && text(rig.page) == ["3 normal good", "1 holo good"])
+        #expect(rig.page.change(rig.page.lines, .version("reverse")))
+        #expect(text(rig.page) == ["4 reverse good"])
+    }
+
     @Test func addingOneLikeALineAndOneInAVersion() throws {
         let rig = try Rig(1)
         #expect(rig.page.change(rig.line, .all, .condition("played")))

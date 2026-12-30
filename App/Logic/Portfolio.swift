@@ -132,14 +132,14 @@ final class Portfolio {
 
     enum Which { case one, all }
 
-    /// One of the line's copies, the newest, or all of them. When that one is gone, no other one is taken instead.
-    func change(_ line: CopyLine, _ which: Which, _ change: CopyChange) -> CopyResult {
-        apply([line.cardID]) { try $0.change(which == .one ? [line.shown[0]] : line.shown, change) }
+    /// Every copy of these lines, or none.
+    func change(_ lines: [CopyLine], _ change: CopyChange) -> CopyResult {
+        apply(Set(lines.map(\.cardID))) { try $0.change(lines.flatMap(\.shown), change) }
     }
 
-    /// All copies of these lines, or none.
-    func remove(_ lines: [CopyLine]) -> CopyResult {
-        apply(Set(lines.map(\.cardID))) { try $0.change(lines.flatMap(\.shown), .remove) }
+    /// One of the line's copies, the newest, or all of them. When that one is gone, no other one is taken instead.
+    func change(_ line: CopyLine, _ which: Which, _ change: CopyChange) -> CopyResult {
+        which == .all ? self.change([line], change) : apply([line.cardID]) { try $0.change([line.shown[0]], change) }
     }
 
     /// One more in the line's version and condition. False if it was not saved.

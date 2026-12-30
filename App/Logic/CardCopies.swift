@@ -54,19 +54,30 @@ final class CardCopies {
         return !paused && line.count > 1 && came(of: portfolio.change(line, .one, .remove))
     }
 
-    /// From the menu of the line. It is drawn anew while it is open, so another choice may have come under the finger too: that is said.
+    // From a menu. It is drawn anew while it is open, so another choice may have come under the finger too: that is said.
+
     @discardableResult
     func change(_ line: CopyLine, _ which: Portfolio.Which, _ change: CopyChange) -> Bool {
+        chosen { portfolio.change(line, which, change) }
+    }
+
+    /// All copies of these lines.
+    @discardableResult
+    func change(_ lines: [CopyLine], _ change: CopyChange) -> Bool {
+        chosen { portfolio.change(lines, change) }
+    }
+
+    private func chosen(_ change: () -> Portfolio.CopyResult) -> Bool {
         if paused {
             changedElsewhere = true
             return false
         }
-        return came(of: portfolio.change(line, which, change))
+        return came(of: change())
     }
 
     /// After a question, which is about the lines it was asked with, so it doesn't wait.
     @discardableResult
-    func remove(_ lines: [CopyLine]) -> Bool { came(of: portfolio.remove(lines)) }
+    func remove(_ lines: [CopyLine]) -> Bool { came(of: portfolio.change(lines, .remove)) }
 
     @discardableResult
     func add(version: String) -> Bool { added(portfolio.add(card, version: version)) }

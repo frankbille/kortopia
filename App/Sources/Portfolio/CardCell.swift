@@ -68,7 +68,7 @@ struct CardCell: View {
 
     /// With the condition at its end, not by the price, which needs its line to itself.
     @ViewBuilder private var detailLine: some View {
-        let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).minimumScaleFactor(card.isEnglish ? 1 : 0.7)
+        let text = Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).minimumScaleFactor(0.75)
         let lines = typeSize.isAccessibilitySize ? 2 : 1
         if let condition {
             let tag = ConditionTag(condition: condition)

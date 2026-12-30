@@ -83,7 +83,7 @@ struct CopyLines {
         owned.add(pineco, version: "reverse")
         #expect(owned.several == [saved.id])
         #expect(portfolio(owned.database).several == [saved.id])
-        #expect(owned.remove(owned.lines(of: saved.id, first: "reverse").prefix(1).map { $0 }) == .done)
+        #expect(owned.change(owned.lines(of: saved.id, first: "reverse").prefix(1).map { $0 }, .remove) == .done)
         #expect(owned.several.isEmpty)
     }
 

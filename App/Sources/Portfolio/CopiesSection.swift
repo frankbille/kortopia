@@ -25,7 +25,7 @@ struct CopiesSection: View {
             }
             add(versions.filter { !$0.isEmpty }, names, prices)
         } header: {
-            header
+            header(versions, names)
         } footer: {
             if copies.changedElsewhere { Text("Your portfolio has just changed. Check again.") }
         }
@@ -38,12 +38,28 @@ struct CopiesSection: View {
     }
 
     /// With one line, the line says it all.
-    @ViewBuilder private var header: some View {
+    @ViewBuilder private func header(_ versions: [String], _ names: [String: String]) -> some View {
         let total = copies.portfolio.total(of: lines)
         let help = total.worth?.calculated == true
         if lines.count > 1 {
+            let count = lines.reduce(0) { $0 + $1.count }
             let title = HStack(spacing: 0) {
-                Text("All \(lines.reduce(0) { $0 + $1.count }) cards")
+                Menu {
+                    CopyChoices(count: count, versions: versions, names: names, version: Set(lines.map(\.version)), condition: Set(lines.map(\.condition)),
+                                help: conditionHelp) { copies.change(lines, $0) }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("All \(count) cards")
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                    }
+                    .fontWeight(.semibold)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .menuOrder(.fixed)
+                .tint(.secondary)
+                // Large enough to hit, without making the header taller.
+                .padding(.vertical, -13)
                 if help { PriceHelpButton(showHelp: priceHelp) }
             }
             let amount = VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
@@ -54,7 +70,7 @@ struct CopiesSection: View {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading) { title; amount }
             } else {
-                HStack(alignment: .firstTextBaseline) { title; Spacer(); amount }
+                HStack(alignment: total.unpriced > 0 ? .firstTextBaseline : .center) { title; Spacer(); amount }
             }
         } else if help {
             HStack(spacing: 0) {
@@ -107,7 +123,7 @@ private struct CopyLineRow<Choices: View>: View {
         Menu { menu } label: {
             Group {
                 if large {
-                    VStack(alignment: .leading, spacing: 4) { what; amount; count.hidden() }
+                    VStack(alignment: .leading, spacing: 4) { what; amount; explanation; count.hidden() }
                 } else {
                     HStack(alignment: .top, spacing: 12) {
                         what
@@ -142,11 +158,16 @@ private struct CopyLineRow<Choices: View>: View {
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
             }
             .font(.subheadline).foregroundStyle(.secondary)
-            if let part, let explanation = priceText.explanation(part) {
-                Text(verbatim: explanation).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
+            // Under the amount where that is in the same column: above it, it reads as the amount.
+            if !typeSize.isAccessibilitySize { explanation }
         }
         .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder private var explanation: some View {
+        if let part, let explanation = priceText.explanation(part) {
+            Text(verbatim: explanation).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
     }
 
     private var amount: some View {
@@ -199,20 +220,38 @@ private struct CopyMenu: View {
         }
     }
 
-    @ViewBuilder private func choices(_ which: Portfolio.Which) -> some View {
-        let several = which == .all && line.count > 1
-        let choices = versions.filter { !$0.isEmpty || line.version.isEmpty }
+    private func choices(_ which: Portfolio.Which) -> some View {
+        CopyChoices(count: which == .all ? line.count : 1, versions: versions, names: names, version: [line.version], condition: [line.condition], help: help) {
+            copies.change(line, which, $0)
+        }
+    }
+}
+
+/// The versions and conditions that copies can be given.
+private struct CopyChoices: View {
+    /// The copies that a choice is for.
+    let count: Int
+    let versions: [String]
+    let names: [String: String]
+    /// What they are now. Without a checkmark when they differ.
+    let version: Set<String>
+    let condition: Set<String>
+    let help: () -> Void
+    let choose: (CopyChange) -> Void
+
+    var body: some View {
+        let choices = versions.filter { !$0.isEmpty || version == [""] }
         if choices.count > 1 {
-            Section(several ? "Version of all \(line.count) cards" : "Version") {
-                ForEach(choices, id: \.self) { version in
-                    Toggle(isOn: Binding(get: { version == line.version }, set: { if $0 { copies.change(line, which, .version(version)) } })) {
-                        Text(verbatim: names[version].flatMap { $0.isEmpty ? nil : $0 } ?? CardCondition.name(""))
+            Section(count > 1 ? "Version of all \(count) cards" : "Version") {
+                ForEach(choices, id: \.self) { each in
+                    Toggle(isOn: Binding(get: { version == [each] }, set: { if $0 { choose(.version(each)) } })) {
+                        Text(verbatim: names[each].flatMap { $0.isEmpty ? nil : $0 } ?? CardCondition.name(""))
                     }
                 }
             }
         }
-        Section(several ? "Condition of all \(line.count) cards" : "Condition") {
-            ConditionChoices(condition: line.condition, help: help) { copies.change(line, which, .condition($0)) }
+        Section(count > 1 ? "Condition of all \(count) cards" : "Condition") {
+            ConditionChoices(condition: condition.count == 1 ? condition.first : nil, help: help) { choose(.condition($0)) }
         }
     }
 }
