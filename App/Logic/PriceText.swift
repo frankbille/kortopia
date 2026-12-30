@@ -29,8 +29,32 @@ enum PriceText {
 
     /// An amount in euro, in the currency it is shown in.
     static func euro(_ value: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        let currency = ShownCurrency.of(locale)
-        return (value * currency.perEuro).formatted(.currency(code: currency.code).locale(locale))
+        inShownCurrency(value * ShownCurrency.of(locale).perEuro, locale: locale)
+    }
+
+    /// An amount that is in the currency it is shown in already.
+    static func inShownCurrency(_ amount: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        amount.formatted(.currency(code: ShownCurrency.of(locale).code).locale(locale))
+    }
+
+    /// For the amounts beside a graph.
+    static var whole: FloatingPointFormatStyle<Double>.Currency {
+        .currency(code: ShownCurrency.of(.autoupdatingCurrent).code).precision(.fractionLength(0...2))
+    }
+
+    /// Cents in euro as an amount in the currency it is shown in, to draw with.
+    static func shown(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> Double { Double(cents) / 100 * ShownCurrency.of(locale).perEuro }
+
+    /// How much a value has changed, in cents: "+€312" or "−€0.45". Large amounts are whole.
+    static func change(_ cents: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        let amount = shown(cents, locale: locale)
+        return amount.formatted(.currency(code: ShownCurrency.of(locale).code).sign(strategy: .always(showZero: false))
+            .precision(.fractionLength(abs(amount) < 100 ? 2 : 0)).locale(locale))
+    }
+
+    /// The part of the value that prices were behind, without a sign: the amount beside it has one.
+    static func percent(_ share: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        abs(share).formatted(.percent.precision(.fractionLength(abs(share) < 0.0995 ? 1 : 0)).locale(locale))
     }
 
     /// What copies are worth, marked when it is worked out from their condition and so isn't the price as it is.

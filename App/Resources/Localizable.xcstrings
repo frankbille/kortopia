@@ -371,6 +371,16 @@
         }
       }
     },
+    "All" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alt"
+          }
+        }
+      }
+    },
     "All %lld cards" : {
       "localizations" : {
         "da" : {
@@ -621,6 +631,16 @@
         }
       }
     },
+    "Day" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dag"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "da" : {
@@ -667,6 +687,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forskellig"
+          }
+        }
+      }
+    },
+    "From %@ to %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fra %1$@ til %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %1$@ to %2$@"
           }
         }
       }
@@ -821,6 +857,16 @@
         }
       }
     },
+    "Month" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Måned"
+          }
+        }
+      }
+    },
     "More" : {
       "localizations" : {
         "da" : {
@@ -971,22 +1017,22 @@
         }
       }
     },
-    "OK" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        }
-      }
-    },
     "Off" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fra"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
@@ -1047,6 +1093,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Perfekt, også helt tæt på. Det er de færreste kort."
+          }
+        }
+      }
+    },
+    "Period" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periode"
           }
         }
       }
@@ -1571,6 +1627,16 @@
         }
       }
     },
+    "Today" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dag"
+          }
+        }
+      }
+    },
     "Too many tries. Wait a little and try again." : {
       "localizations" : {
         "da" : {
@@ -1641,6 +1707,16 @@
         }
       }
     },
+    "Value over time" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Værdi over tid"
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "da" : {
@@ -1667,6 +1743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Venter på at blive sendt"
+          }
+        }
+      }
+    },
+    "Week" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uge"
           }
         }
       }
@@ -1717,6 +1803,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forkert kort"
+          }
+        }
+      }
+    },
+    "Year" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "År"
           }
         }
       }

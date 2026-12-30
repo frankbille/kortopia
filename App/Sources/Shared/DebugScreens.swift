@@ -43,7 +43,7 @@ enum DebugScreens {
             case "portfolio-empty": try SampleData.empty()
             case "first-sync", "no-answer": try .inMemory()
             case "database-error": throw PortfolioError.damaged
-            default: try SampleData.database()
+            default: try SampleData.database(history: DebugLaunch.history)
             }
         }
         let folder = DebugLaunch.pictures

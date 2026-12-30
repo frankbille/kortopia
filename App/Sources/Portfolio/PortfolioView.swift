@@ -31,6 +31,7 @@ struct PortfolioView: View {
         }
         .onAppear {
             portfolio.prices.load(portfolio.entries.map(\.card.id))
+            home.history.load()
             if let screen = DebugLaunch.screen, ["card", "conditions", "condition-help"].contains(screen) {
                 let id = "en/\(DebugLaunch.card ?? "sv08.5-074")", ours = portfolio.entries.filter { $0.card.id == id }
                 // The conditions are those of several copies.
@@ -105,7 +106,7 @@ struct PortfolioView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 notice
-                PortfolioSummary(portfolio: portfolio)
+                ValueView(portfolio: portfolio, history: home.history)
                 LazyVGrid(columns: CardCell.columns(typeSize), spacing: 20, pinnedViews: [.sectionHeaders]) {
                     ForEach(groups) { group in
                         Section {
@@ -151,14 +152,5 @@ extension Portfolio.Sort: SortChoice {
         case .name, .set: reversed ? "Z to A" : "A to Z"
         case .value: reversed ? "Lowest first" : "Highest first"
         }
-    }
-}
-
-private struct PortfolioSummary: View {
-    let portfolio: Portfolio
-
-    var body: some View {
-        let totals = portfolio.totals
-        ValueSummary(totals: totals, font: .largeTitle.bold(), counted: Text("\(totals.cards) cards"))
     }
 }
