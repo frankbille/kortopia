@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)], // macOS only so `swift test` runs without a simulator
     products: [.library(name: "KortopiaKit", targets: ["KortopiaKit"])],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.0"),
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"), // exact, so that the tests and the app get the same one
         .package(path: "../CardScanner"), // for AppLogic only: KortopiaKit must not depend on the scanner
     ],
     targets: [
