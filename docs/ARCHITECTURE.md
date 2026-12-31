@@ -228,9 +228,10 @@ A company has judged the card, given it a grade and sealed it in a case, a slab.
 - **Few taps**: the company that most of the user's slabs are from is chosen beforehand, and all grades show at once. The grade never is chosen beforehand: "10" of one company isn't "10" of another.
 - `GradingList` has the names and the company's own words for the grade. The slab is drawn as below.
 
-**The slab on the card's page** (`SlabLabel`, `SlabDesign`, `SlabView`). The large picture shows one copy: the slab when its line is graded,
-the card's picture as before otherwise. Opening the page shows the first graded line, else the first; when there are several lines and one is
-graded, a chip per line under the picture chooses another. Lists, the grid, scanning and trade keep the plain picture.
+**The slab on the card's page** (`SlabLabel`, `SlabDesign`, `SlabView`, `CopyChoice`, `ChipText`). The large picture shows one copy: the slab when its line is graded,
+the card's picture as before otherwise. Opening the page shows the first line of the version that was tapped, else the first graded line, else the
+first; when there are several lines and one is graded, a chip per line under the picture chooses another, and the row scrolls to the shown chip.
+The choice follows its copy when lines merge or are removed (`CopyChoice`, with tests). Lists, the grid, scanning and trade keep the plain picture.
 
 - `SlabLabel` (App/Logic) decides what the label says, from the card, the set's release date, the grading and the list; the view only draws it. A company
   or grade the list doesn't know gets the neutral design, shown by its code. The number is left out of everything printed, as with `Grading`.
@@ -238,11 +239,15 @@ graded, a chip per line under the picture chooses another. Lists, the grid, scan
   kind, where the logo goes. `SlabView` draws them all with the same code. The designs imitate the companies' current labels, and BGS's panel
   color follows its grade. The links they were made from are in the pull request that added them.
 - The code on the label is drawn with the system's generator (CoreImage), only when there is a number: a QR of the company's page
-  (`GradingList.page`), or a barcode of the number. No number: its place is left out. Never invented.
+  (`GradingList.page`), or a barcode of the number, rendered at the pixels it is shown at so that no module is resampled away. No number: its
+  place is left out. Never invented. Which of them a camera can read is measured in the pull request; one that cannot be read is decoration.
 - The logos are copied into the app by a build phase (`scripts/copy_grading_logos.sh`, rendering through `scripts/render_logo.swift`) when
-  `grading-logos` is in the shared folder; without them the company's name is written as text in the same place. `KORTOPIA_NO_LOGOS` builds
+  `grading-logos` is in the shared folder; without them the company's name is written as text in the same place. The phase declares its output,
+  so that a build that only added or removed logos signs the app again. `KORTOPIA_NO_LOGOS` builds
   without them and `-no-logos` starts without them, which is what `scripts/smoke.sh` passes.
-- VoiceOver says the company and the grade once, and doesn't read the label piece by piece.
+- VoiceOver says the company and the grade once, and doesn't read the label piece by piece. A chip says the version when the lines span
+  several, then the grade or the condition and a slab's number or its place (`ChipText`, with tests); the shown chip is marked selected, and
+  an ungraded chip shows the same words as a caption on the picture.
 
 **The number on the label** says which slab somebody owns. It is never logged and never in an error: `Grading` leaves it out when it is printed. It is only sent to the user's own server, and to the company when the user opens its page.
 That it is found there doesn't prove anything, as labels are copied. So the app never says "verified", "genuine" or anything like it, with a sign either.
@@ -436,7 +441,7 @@ how fingerprints are made, has to reach it too.
 | `scanner` | The cards, fingerprints and pictures for checking the scanner | `scripts/scanner_data.py` makes them again |
 | `scan-photos` | Real camera frames with the right answers | **Gone.** Never delete or change them: they can't be made again, and are the best test there is |
 | `images` | Pictures of English cards from when the repo made the card data. `scripts/smoke.sh` and `-pictures` show them for the sample cards | The sample cards show name and number |
-| `grading-logos` | The grading companies' logos, named by the company's code, built into the app when they are there | The company's name is written as text on the label |
+| `grading-logos` | The grading companies' logos, named by the company's code in lowercase, built into the app when they are there | The company's name is written as text on the label |
 
 - Never delete or replace anything while another session may be working.
 - `cardtool` takes turns between worktrees, with a lock on the folder: "waiting for another worktree" is not an error.
@@ -521,7 +526,7 @@ something that shows it.** Nobody is asked anything, and everything else is unkn
 
 ## The app
 
-- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine` and `CardCopies` (the card's page), `GradingList`, `GradingDraft`, `SlabLabel` and `LabelCode` (graded copies),
+- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine`, `CardCopies` and `CopyChoice` (the card's page), `GradingList`, `GradingDraft`, `SlabLabel`, `ChipText` and `LabelCode` (graded copies),
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
