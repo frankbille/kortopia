@@ -21,5 +21,8 @@ and two cards in the comparison, one of ours and one of theirs.
 `v4.sqlite` that the app upgraded: then a graded copy with a number and the list of two invented companies, saved as the server answered them, a
 grading of another copy that waits in the queue, and a graded card of ours in the comparison.
 
+`v6.sqlite` is the same for schema version "v6", which added the saved scan that a card of a trade came from, and `opensAVersion6Database` opens a copy of
+it. It began as a copy of `v5.sqlite` that the app upgraded: then a card with an invented stamp on their side of the comparison.
+
 Each new migration adds a new fixture (`v5.sqlite`, ...) with its own test. The old ones are never regenerated,
 edited or removed: they stand for databases that are on someone's phone.

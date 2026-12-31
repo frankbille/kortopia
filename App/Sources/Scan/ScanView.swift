@@ -27,9 +27,15 @@ struct ScanView: View {
             showRecent = false
             askCancel = false
             scanner.model.closePreview()
+            scanner.model.skipRejected()
         }
-        .sheet(item: previewed) { ScanPreview(model: scanner.model, card: $0) }
-        .saveFailedAlert(scanner.model.portfolio, active: !showRecent && scanner.model.previewed == nil && !trade.reviewing)
+        .sheet(item: front) {
+            switch $0 {
+            case .preview(let card): ScanPreview(model: scanner.model, card: card)
+            case .search(let rejected): RightCardView(model: scanner.model, rejected: rejected)
+            }
+        }
+        .saveFailedAlert(scanner.model.portfolio, active: !showRecent && front.wrappedValue == nil && !trade.reviewing)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)
         .onChange(of: scanner.model.foundCount) { announce() }
         // In trade mode that is a card like any scanned one.
@@ -65,8 +71,25 @@ struct ScanView: View {
         Binding(get: { trade.reviewing }, set: { if !$0 { trade.closeReview() } })
     }
 
-    private var previewed: Binding<Card?> {
-        Binding(get: { scanner.model.previewed }, set: { if $0 == nil { scanner.model.closePreview() } })
+    /// The sheet about the scanned card. One for both, as "Wrong card" in the larger view leads from the first to the second.
+    private enum Front: Identifiable {
+        case preview(Card), search(Rejection)
+
+        var id: String {
+            switch self {
+            case .preview(let card): card.id
+            case .search(let rejected): rejected.id.uuidString
+            }
+        }
+    }
+
+    private var front: Binding<Front?> {
+        let model = scanner.model
+        return Binding(get: { model.rejected.map(Front.search) ?? model.previewed.map(Front.preview) }, set: {
+            guard $0 == nil else { return }
+            model.closePreview()
+            model.skipRejected()
+        })
     }
 
     private var denied: some View {

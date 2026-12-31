@@ -242,6 +242,18 @@ import Testing
         #expect(request.changes.map(\.grading) == [nil, nil, nil, GradingChange(cove)])
     }
 
+    @Test func opensAVersion6Database() async throws {
+        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
+        try fixture("v6.sqlite").write(to: url)
+        try Data().write(to: URL(filePath: url.path + "-wal")) // as the app leaves it
+        let database = try PortfolioDatabase(url: url, owner: "mira")
+        #expect(try database.entries().map(\.card.id) == ["en/sv01-004", "en/sv01-003", "en/sv01-001", "en/sv01-005"])
+        let cards = try database.tradeCards()
+        #expect(cards.map(\.card.id) == ["en/sv01-006", "en/sv01-005", "en/sv08.5-074", "en/sv01-001"])
+        #expect(cards.map(\.stamp) == ["1798675200000", nil, nil, nil] && cards[0].side == .theirs)
+        #expect(try database.unsent() == 3)
+    }
+
     // MARK: The sample
 
     @Test(arguments: [1, 3, 30, 365, 2000]) func theSampleHistoryAddsUp(count: Int) throws {

@@ -12,6 +12,8 @@ struct ScanPreview: View {
     /// one more while it closes.
     @State private var added: Set<String>
     @State private var numberOnly: Bool
+    /// It was found, and isn't one of several to choose from. As above.
+    @State private var found: Bool
     /// It is one of several in more than one language.
     @State private var mixed: Bool
 
@@ -22,6 +24,7 @@ struct ScanPreview: View {
         _version = State(initialValue: result?.version ?? card.versions.first ?? "")
         _added = State(initialValue: Set((result?.added ?? [:]).keys))
         _numberOnly = State(initialValue: result?.numberOnly ?? false)
+        _found = State(initialValue: result != nil)
         let offered: [Card] = if case .choose(let cards) = model.state { cards } else { [] }
         _mixed = State(initialValue: CardLabel.mixed(offered))
     }
@@ -34,6 +37,9 @@ struct ScanPreview: View {
                         .font(.caption).foregroundStyle(.orange)
                 }
                 addButton
+            }
+            .toolbar {
+                if found { ToolbarItem(placement: .cancellationAction) { Button("Wrong card") { model.reject() } } }
             }
         }
         .onChange(of: version) { model.select(version: version) }
