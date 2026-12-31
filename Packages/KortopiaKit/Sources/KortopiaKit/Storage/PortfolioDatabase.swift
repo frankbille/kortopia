@@ -254,7 +254,7 @@ public final class PortfolioDatabase: Sendable {
         try db.read { db in
             // While everything is fetched once more, the server may have lost what hasn't come yet. Not when it is only to catch up.
             let position = try FeedPosition.read(db, Self.feed)
-            let again = try position.fetchingAll && position.complete && Self.gradingList(db)?.catchUp != .running
+            let again = try position.fetchingAll && position.complete && Int.fetchOne(db, sql: "SELECT catchUp FROM gradingList") != CatchUp.running.rawValue
             return try Int.fetchOne(db, sql: """
                 SELECT COUNT(*) FROM (SELECT copy FROM change UNION SELECT id FROM copy WHERE NOT onServer OR (? AND round <> ?))
                 """, arguments: [again, position.round])!
@@ -268,11 +268,15 @@ public final class PortfolioDatabase: Sendable {
         var found: [PortfolioEntry.ID: (card: SavedCard, copies: [PortfolioCopy])] = [:]
         // Most cards have the same few versions.
         var versions: [String: [String]] = [:]
-        let rows = try Row.fetchCursor(db, sql: "SELECT *, rowid AS row FROM copy \(condition) ORDER BY addedAt DESC, row DESC", arguments: arguments)
+        // What each copy needs is first and is read by its place: finding a column by its name takes longer than reading it.
+        let rows = try Row.fetchCursor(db, sql: """
+            SELECT id, addedAt, condition, rowid AS row, cardID, version, gradingCompany, grade, gradingNumber, name, number, setID, setName, versions
+            FROM copy \(condition) ORDER BY addedAt DESC, row DESC
+            """, arguments: arguments)
         while let row = try rows.next() {
-            let copy = PortfolioCopy(id: row["id"], addedAt: Date(milliseconds: row["addedAt"]), condition: row["condition"],
-                                     grading: grading(row), row: row["row"])
-            let id = PortfolioEntry.ID(cardID: row["cardID"], version: row["version"])
+            let copy = PortfolioCopy(id: row[0], addedAt: Date(milliseconds: row[1]), condition: row[2], grading: row.hasNull(atIndex: 6) ? nil : grading(row),
+                                     row: row[3])
+            let id = PortfolioEntry.ID(cardID: row[4], version: row[5])
             if found[id] == nil {
                 let text: String = row["versions"]
                 if versions[text] == nil { versions[text] = decode(text) }
@@ -441,14 +445,14 @@ public final class PortfolioDatabase: Sendable {
     static func save(_ db: Database, _ copy: PortfolioAnswer.Copy, onServer: Bool, round: Int) throws {
         let card = copy.card
         // An update, not a replacement: a copy keeps its row, and so its place among those from the same moment.
-        try db.execute(sql: """
+        try db.cachedStatement(sql: """
             INSERT INTO copy (id, cardID, version, condition, addedAt, name, number, setID, setName, versions, onServer, round, gradingCompany, grade,
                 gradingNumber) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET cardID = excluded.cardID, version = excluded.version, condition = excluded.condition,
                 addedAt = excluded.addedAt, name = excluded.name, number = excluded.number, setID = excluded.setID,
                 setName = excluded.setName, versions = excluded.versions, onServer = excluded.onServer, round = excluded.round,
                 gradingCompany = excluded.gradingCompany, grade = excluded.grade, gradingNumber = excluded.gradingNumber
-            """, arguments: [copy.id.lowercased(), card.id, copy.version, copy.condition, copy.addedAt, card.name, card.number, card.setID, card.setName,
+            """).execute(arguments: [copy.id.lowercased(), card.id, copy.version, copy.condition, copy.addedAt, card.name, card.number, card.setID, card.setName,
                              String(decoding: try JSONEncoder().encode(card.versions), as: UTF8.self), onServer, round,
                              copy.grading?.company, copy.grading?.grade, copy.grading?.number])
     }
@@ -522,7 +526,7 @@ public final class PortfolioDatabase: Sendable {
             var lost = false
             let refused = try answer.refused.compactMap { try Self.changes(db, where: "WHERE id = ?", [$0.id.lowercased()]).first }
             let refusedCopies = Set(refused.filter { $0.type == .add }.map(\.copy))
-            let gap = try Self.gradingList(db)?.gap ?? false
+            let gap = try Bool.fetchOne(db, sql: "SELECT gap FROM gradingList") ?? false
             for change in refused {
                 // A refused "add" leaves a copy that is only here, which `unsent` counts, and takes what came after it along. If anything else is
                 // refused for a copy that is here, the two disagree about it: then everything is compared.

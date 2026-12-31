@@ -51,6 +51,7 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   - A copy with a condition is worth a share of it. See "What a copy is worth".
   - "–" is a price that hasn't come yet. "No price" is said only when all prices have come and there is none.
 - **The condition is Cardmarket's scale**, seven steps, and belongs to the copy, not to the entry. See "The condition of a card".
+- **A graded copy** has a company, a grade and maybe the number on its label. The companies and grades are the server's, and the app has no list of its own. See "Graded copies".
 
 ## The server and the phone's copy
 
@@ -141,7 +142,7 @@ Everybody gets the fingerprints of all cards in all languages: there is nothing 
 The card's page (`CardDetailView`, `CopiesSection`, `CardCopies`) belongs to the card, not to a version of it: every tile of the card opens the same page, with the tapped version's lines first.
 
 - **A line (`CopyLine`) is only a way to show copies that are the same in everything.** What is done is done to certain copies, by their ids: to all of the line, as it was shown, or to one of them, which is the newest. Anything that is
-  added to a copy, such as a grading, belongs in what makes copies alike, and is shown where the condition is.
+  added to a copy belongs in what makes copies alike, and is shown where the condition is, as a grading is.
 - **A copy that isn't as it was shown is left alone.** The database looks at each of them once more in the transaction (`change(_:_:)` with `ShownCopy`, as when a trade is finished). If one is gone, or has another version or condition,
   nothing at all is changed, no other copy is taken instead, and the page says so in one line for a few seconds. So it doesn't matter what a sync did while a menu or a question was open.
 - **Changing all of a line is all or nothing**, with its place in the queue, and goes to the server in one request: what has the same time in the queue isn't split over two (`nextRequest`), unless it fills more than one by itself.
@@ -171,7 +172,7 @@ The card's page (`CardDetailView`, `CopiesSection`, `CardCopies`) belongs to the
 
 - **The codes never change**: they are in the server's database and read by later versions. Empty means not set, and the app never sets one by itself.
 - **A code the app doesn't know is kept** and shown by its words ("psa-10" as "Psa 10"), and only another choice by the user replaces it. So a later version can
-  add codes, for graded cards for example, while an older one is still in use. The server takes 40 characters.
+  add codes while an older one is still in use. The server takes 40 characters.
 - **One entry has all copies of a version, whatever their condition**, so everything that counts copies is untouched by it. It is chosen on the copy's line on the card's page.
 - A scanned copy begins as not set.
 - A change of condition says nothing about the version, and the other way round, so when two devices change one each, both are kept.
@@ -207,6 +208,42 @@ A copy with a condition is worth a share of the usual price. The rule is the ser
   conditions they cover isn't said anywhere we could read, except that Cardmarket's [old API](https://apiv2.cardmarket.com/ws/documentation/API_2.0:PriceGuide) had a lowest
   price for Excellent or better beside the ordinary one.
 - Cardmarket's help page was read, but not its table with the description of each step. The help in the app is in our own words, after the sites above that explain it.
+
+## Graded copies
+
+A company has judged the card, given it a grade and sealed it in a case, a slab. What the server does with it is in its documentation, in
+["Graded copies"](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md#graded-copies). `Grading` is saved on the copy, on the phone in columns of its own.
+
+- **A grading is one thing.** A change says all of it again, so the number never ends up beside another grade. Its place in the queue is a change with nothing else in it.
+- **An "add" never has a grading.** It follows as a change of its own at the same time, so a grading that the server refuses can't take the card with it.
+- **Only a server that takes gradings gets one**: its last answer had `gradingCompanies`. An older one refuses the whole request, so until then those changes stay in the queue and the others are sent. If the
+  server becomes an older one between two answers, the refused request is sent again without them, and its answer says so.
+- **The first time the app sees the field** it sends what waits, and then fetches the portfolio once more on top of what is there, as after "start over": before it was updated it may have gone past gradings without seeing
+  them. How far that has come (`CatchUp`) is saved with the cursor, so it goes on after being cut off. A phone that is new doesn't need it.
+- **When the field goes missing**, the list and the gradings stay. When it is back, a grading that the server has lost is sent again. So one that another device took away just then can come back, which is better than losing it.
+- **A code that isn't in the list** is shown as it is ("moss 11"), counts as graded and is kept. It can only be exchanged for one that is in the list.
+- **The condition is kept** but doesn't count and isn't shown, and is back when the grading is taken away. "All 5 cards" sets the condition of those that aren't graded.
+- **It is worth the price as it is**, without a share for its condition. Wherever that is shown, the app says that it is the price of a card that isn't graded. Only totals don't.
+- **It is for one copy.** On a line of several alike it is the newest. Slabs with different numbers have lines of their own, and "+" on one adds a copy with its grade and never its number.
+- **Few taps**: the company that most of the user's slabs are from is chosen beforehand, and all grades show at once. The grade never is chosen beforehand: "10" of one company isn't "10" of another.
+- `Grading` is what #45 needs to draw a slab, and `GradingList` has the names and the company's own words for the grade.
+
+**The number on the label** says which slab somebody owns. It is never logged and never in an error: `Grading` leaves it out when it is printed. It is only sent to the user's own server, and to the company when the user opens its page.
+That it is found there doesn't prove anything, as labels are copied. So the app never says "verified", "genuine" or anything like it, with a sign either.
+
+**The code on the label** (`LabelCode`, `LabelReader`). No company says what is in it, and it hasn't been tried on many slabs yet.
+
+- Only a number, and maybe the company, is taken from it. An address in it is never opened or shown: the page is always the one from the server's list (`GradingList.page`).
+- A bare number never chooses the company, as most fit several. An address does, by its host, which has to be exactly that of the company's page.
+  `my.taggrading.com` is written in the code, because the server's documentation names it and the list doesn't have it.
+- EAN and UPC are a shop's. A bar code can be misread, so it has to be read the same way three times.
+- The camera is one of its own (`LabelCamera`), and is only made when the user asks for it. The scanner's is stopped first, and comes back with the Scan tab.
+
+**In a trade**, our card means a certain copy, so a slab has its grade, number and price along.
+
+- The guess is a copy that isn't graded, as long as there is one. The user chooses a slab where the condition is chosen.
+- A slab never goes out in place of a card that isn't one, nor the other way round, nor one slab in place of another. If it is gone, the overview says so and it stays as it is.
+- The undo puts it back with its grading. On their side nothing can be graded: that is done on the card's page after the trade, and the price is the same.
 
 ## The value over time
 
@@ -434,7 +471,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 ## The app
 
-- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine` and `CardCopies` (the card's page),
+- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine` and `CardCopies` (the card's page), `GradingList`, `GradingDraft` and `LabelCode` (graded copies),
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
@@ -565,6 +602,9 @@ GitHub starts the app.
 - DEBUG: `-screen trade-done` is the overview of what finishing does, `trade-attention` with cards of ours that aren't in the portfolio, in another version and
   in another condition, `trade-finished` after confirming, `trade-undo` that closed again, and `trade-changed` after the portfolio changed behind the overview.
 - An id without a language in front is an English one, here and for `-card`: `ja/SV2a`.
+- DEBUG: `-screen grading` is the card page with the grading sheet open for the first line that isn't graded of `-card`, with `-grade psa/9/00000123` chosen in it, the later parts left out as
+  wished. `grading-edit` is the sheet of a graded line, `grading-help` with its help open, and `grading-code` with the camera for the label, where `-code <text>` is read as a QR code,
+  `-shopcode <digits>` as a shop's code, and `-camera denied` is the camera turned off.
 - DEBUG: `-screen set` opens the set `-set <id>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
@@ -601,3 +641,4 @@ GitHub starts the app.
 
 The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, a finger on the graph, haptics, VoiceOver
 announcements, the return to the scanner and stopping the camera. The Keychain, the sign-in window, and noticing that the connection is back.
+Reading the code on a slab with a real camera: only what the app does with what was read.
