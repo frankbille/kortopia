@@ -11,12 +11,14 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 /next-day?count= /prices?card=&version=&market= /expire-cursors /end-sessions?person= /portfolio?person= /portfolio/add?person=&card=&version=&count=
 /portfolio/remove?person=&count= /portfolio/fill?person=&copies=&spread=
 /portfolio/condition?person=&card=&condition=&count=
+/portfolio/grading?person=&card=&company=&grade=&number=&count= grades the newest copies of a card, as another device does. An empty company takes the grading
+away. /portfolio?person= says of each graded copy the company and grade, and whether it has a number, but never the number. A server from before gradings refuses.
 /portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
 /rates?day=YYYY-MM-DD&DKK=&USD= /rates/none
 /picture?person=&is=face|other|none|gone|html|huge|slow|error|moved|etag /picture/log /picture/log/clear
 The first prices are dated 7 days ago, and /next-day moves on a day at a time, up to today. With --history they are DAYS ago, and every day up to today is
 delivered before READY, about 2% of the prices moving each day, and all of them on the first day and today. A day is one in Central Europe, as for the server.
-/portfolio/add, remove, condition and fill take ago=DAYS (a fraction will do): the change is dated that long ago. With spread=DAYS, fill spreads the copies
+/portfolio/add, remove, condition, grading and fill take ago=DAYS (a fraction will do): the change is dated that long ago. With spread=DAYS, fill spreads the copies
 evenly over that many days, ending there.
 The exchange rates are invented, for today, and the server fetches none. With --no-rates there are none until /rates makes some. /rates saves the newest day's
 rates with these changed, for that day or the one in day=, and answers what the app now gets. An empty rate, as in DKK=, removes it; /rates/none removes all.
@@ -549,7 +551,9 @@ class Kortopia:
         for copy in copies:
             key = f"{copy['card']['id']} {copy['version']}"
             counts[key] = counts.get(key, 0) + 1
-        return {"copies": len(copies), "cards": counts}
+        graded = [{"card": c["card"]["id"], "version": c["version"], "company": c["grading"]["company"], "grade": c["grading"]["grade"],
+                   "hasNumber": bool(c["grading"].get("number"))} for c in copies if c.get("grading")]
+        return {"copies": len(copies), "cards": counts, "graded": graded}
 
     def change(self, person, changes):
         refused = []
@@ -569,6 +573,10 @@ class Kortopia:
 
     def condition(self, person, card, condition, count, ago=0):
         return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "condition": condition, "at": now(ago)} for c in self.newest(person, count, card)])
+
+    def grading(self, person, card, company, grade, number, count, ago=0):
+        given = {"company": company, **({"grade": grade} if company else {}), **({"number": number} if company and number else {})}
+        return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "grading": given, "at": now(ago)} for c in self.newest(person, count, card)])
 
     def remove(self, person, count, card=None, ago=0):
         copies = self.newest(person, count, card)
@@ -750,6 +758,7 @@ def proxy_and_control(port, server, kortopia, context):
                 if path == "/portfolio/add": return kortopia.change(q["person"], [kortopia.addition(q["card"], q.get("version"), ago) for _ in range(int(q.get("count", 1)))])
                 if path == "/portfolio/remove": return kortopia.remove(q["person"], int(q.get("count", 1)), q.get("card"), ago)
                 if path == "/portfolio/condition": return kortopia.condition(q["person"], q["card"], q.get("condition", ""), int(q.get("count", 1)), ago)
+                if path == "/portfolio/grading": return kortopia.grading(q["person"], q["card"], q.get("company", ""), q.get("grade", ""), q.get("number", ""), int(q.get("count", 1)), ago)
                 if path == "/portfolio/fill": return kortopia.fill_portfolio(q["person"], int(q.get("copies", 1000)), ago, float(q.get("spread", 0)))
                 if path == "/portfolio/values": return kortopia.values(q["person"])
                 if path == "/rates": return kortopia.rates(q)

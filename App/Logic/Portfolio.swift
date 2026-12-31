@@ -151,7 +151,8 @@ final class Portfolio {
 
     /// One more in the line's version and condition, or graded as they are. Never with the number, which is one slab's own. False if it was not saved.
     func addOne(like line: CopyLine, _ card: SavedCard) -> Bool {
-        add(card, version: line.version, condition: line.condition, grading: line.grading?.withoutNumber)
+        // The server refuses a grade that isn't in the list.
+        add(card, version: line.version, condition: line.condition, grading: line.grading.flatMap { gradings.isKnown($0) ? $0.withoutNumber : nil })
     }
 
     /// False if it was not saved.
