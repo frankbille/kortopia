@@ -178,7 +178,8 @@ import os
 
     @Test func aStoppedEngineEndsAndStaysStopped() async throws {
         let phone = try Phone(server)
-        server.change { $0.trouble = [.slow(.seconds(10))] }
+        let held = HeldAnswer()
+        server.change { $0.trouble = [.held(held)] }
         let run = Task { try await phone.engine.sync(.everything) }
         try await until { !server.paths.isEmpty }
         await phone.engine.stop()

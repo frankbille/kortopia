@@ -138,15 +138,19 @@ import Testing
     /// A server that never answers about them: the prices come, and what is changed meanwhile is sent, as if there were none.
     @Test func nothingWaitsForThem() async throws {
         let phone = phone
-        server.change { $0.ratesTrouble = .slow(.seconds(60)) }
+        let held = HeldAnswer()
+        server.change { $0.ratesTrouble = .held(held) }
         let first = Task { try await phone.engine.sync(.everything) }
         try await until { server.paths.contains("/changes/cards") && priced == 1 }
         try phone.portfolio.add(card(), version: "normal")
         try await phone.engine.sync(.portfolio)
         #expect(server.copies("mira").count == 1 && catalog.rates() == nil)
-        // One question at a time, however often everything is asked for.
+        // One question at a time, however often everything is asked for: the second run asks for
+        // the rest again, but not for the rates, whose first question is still open.
+        let asked = server.paths.filter { $0 == "/changes/cards" }.count
         let second = Task { try await phone.engine.sync(.everything) }
-        try await until { server.paths.filter { $0 == "/changes/cards" }.count == 2 }
+        try await until { server.paths.filter { $0 == "/changes/cards" }.count > asked }
+        #expect(server.change { $0.ratesTags }.count == 1)
         await phone.engine.stop()
         await #expect(throws: CancellationError.self) { try await first.value }
         await #expect(throws: CancellationError.self) { try await second.value }

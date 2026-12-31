@@ -473,7 +473,8 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
     }
 
     @Test func stoppingWhileTheServerIsAskedLeavesNoFile() async throws {
-        server.change { $0.trouble = [.slow(.seconds(10))] }
+        let held = HeldAnswer()
+        server.change { $0.trouble = [.held(held)] }
         let store = store()
         let look = Task { await store.look(.opened) }
         try await until { server.paths.contains("/me") }
