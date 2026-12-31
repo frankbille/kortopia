@@ -56,8 +56,8 @@ enum DebugLaunch {
     static let copy = value("copy").flatMap { Int($0) }
     static let noLogos = flag("no-logos")
 
-    /// An argument without a value, read as `-preview` is: from the arguments themselves, not as a setting that needs one.
-    /// An argument read as a setting takes the next argument for its value, which would be another argument's name.
+    /// An argument without a value, read as `-preview` is: from the arguments themselves, not as a setting. Read as a
+    /// setting it is nil in `scripts/smoke.sh`, where the next argument is `-AppleLanguages`, another setting's name.
     private static func flag(_ name: String) -> Bool {
         #if DEBUG
         ProcessInfo.processInfo.arguments.contains("-\(name)")
