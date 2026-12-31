@@ -128,10 +128,14 @@ public final class CardRecognizer: Sendable {
         t = Self.now()
         languages.settle(into: &result, sharing: sharing)
         result.artMs += Self.now() - t
-        t = Self.now()
-        // Nothing waits for this: it is only looked at when the card isn't there.
-        try languages.findPicture(into: &result, setSizes: index.setSizes, sharing: sharing) { try readNames(crops[best.crop]) }
-        result.scriptMs += Self.now() - t
+        // Nothing waits for this: the name is only read when the card isn't there.
+        var nameMs = 0.0
+        try languages.findPicture(into: &result, setSizes: index.setSizes, sharing: sharing) {
+            let began = Self.now()
+            defer { nameMs = Self.now() - began }
+            return try readNames(crops[best.crop])
+        }
+        result.scriptMs += nameMs
         t = Self.now()
         // The straightened outline when there is one: there the stamp is where it should be.
         let alike = result.sharing + [result.candidates.first?.card, result.confirmed].compactMap { $0 }
