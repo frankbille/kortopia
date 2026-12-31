@@ -16,6 +16,8 @@ struct CardDetailView: View {
     @State private var priceHelp = false
     /// The line whose grading is chosen, as it was when it was tapped. Here: the row can go away under the sheet.
     @State private var grading: CopyLine?
+    /// The line whose picture is shown, by its id. Nil: the first graded line, else the first.
+    @State private var shownLine: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -34,7 +36,7 @@ struct CardDetailView: View {
             GeometryReader { geometry in
                 if geometry.size.width > 600 {
                     HStack(spacing: 0) {
-                        picture.padding(20).frame(width: geometry.size.width * 0.45)
+                        pictureColumn.padding(20).frame(width: geometry.size.width * 0.45)
                         list(pictureHeight: nil)
                     }
                 } else {
@@ -58,6 +60,7 @@ struct CardDetailView: View {
         // Set here and not from the start, so that it is presented.
         .onAppear {
             portfolio.prices.load([card.id])
+            if let copy = DebugLaunch.copy, copies.lines.indices.contains(copy) { shownLine = copies.lines[copy].id }
             if DebugLaunch.screen == "condition-help" { conditionHelp = true }
             if DebugLaunch.screen?.hasPrefix("grading") == true {
                 grading = copies.lines.first { ($0.grading != nil) == (DebugLaunch.screen == "grading-edit") }
@@ -72,18 +75,113 @@ struct CardDetailView: View {
         openSet = SetModel(id: card.setKey, name: card.setName, portfolio: portfolio, list: cardList)
     }
 
+    /// The line whose picture is shown: the one chosen on a chip, else the first graded, else the first.
+    private var shown: CopyLine? {
+        let lines = copies.lines
+        return lines.first { $0.id == shownLine } ?? lines.first { $0.grading != nil } ?? lines.first
+    }
+
+    /// The set's release year, when it is known and has one.
+    private var year: String? {
+        guard let text = portfolio.catalog.releaseDate(ofSet: card.setKey).map({ String($0.prefix(4)) }),
+              text.count == 4, text.allSatisfy(\.isNumber) else { return nil }
+        return text
+    }
+
+    private func slabLabel(for grading: Grading) -> SlabLabel {
+        SlabLabel.label(card: card, year: year, grading: grading, list: portfolio.gradings, designs: Set(SlabDesign.all.keys))
+    }
+
+    /// The large picture: the slab when the shown line is graded, the card's picture as before otherwise.
     private var picture: some View {
-        CardImageView(card, size: .large)
-            .shadow(radius: 8, y: 4)
+        Group {
+            if let line = shown, let grading = line.grading {
+                let label = slabLabel(for: grading)
+                SlabView(label: label, card: card, design: SlabDesign.design(for: grading, label: label))
+            } else {
+                CardImageView(card, size: .large)
+            }
+        }
+        .shadow(radius: 8, y: 4)
+    }
+
+    /// One chip per line, only when there are several lines and one of them is graded.
+    private var showChips: Bool {
+        let lines = copies.lines
+        return lines.count > 1 && lines.contains { $0.grading != nil }
+    }
+
+    @ViewBuilder
+    private var pictureColumn: some View {
+        if showChips {
+            VStack(spacing: 12) {
+                picture
+                chips
+            }
+        } else {
+            picture
+        }
+    }
+
+    @ViewBuilder
+    private func pictureRow(maxHeight: CGFloat) -> some View {
+        if showChips {
+            VStack(spacing: 10) {
+                picture
+                    .frame(maxHeight: maxHeight)
+                    .frame(maxWidth: .infinity)
+                chips
+            }
+        } else {
+            picture
+                .frame(maxHeight: maxHeight)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        if showChips {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(copies.lines) { line in chip(for: line) }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    private func chip(for line: CopyLine) -> some View {
+        let selected = shown?.id == line.id
+        return Group {
+            if let grading = line.grading {
+                let label = slabLabel(for: grading)
+                SlabView(label: label, card: card, design: SlabDesign.design(for: grading, label: label), compact: true)
+            } else {
+                CardImageView(card, size: .small, standinText: false)
+            }
+        }
+        .frame(width: 52, height: 52 / SlabView.aspect)
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2)
+        }
+        .onTapGesture { shownLine = line.id }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(chipLabel(for: line))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func chipLabel(for line: CopyLine) -> String {
+        if let grading = line.grading { return portfolio.gradings.name(grading) }
+        return line.condition.isEmpty ? String(localized: "Condition not set") : CardCondition.name(line.condition)
     }
 
     private func list(pictureHeight: CGFloat?) -> some View {
         let lines = copies.lines, names = copies.names, count = lines.reduce(0) { $0 + $1.count }
         return List {
             if let pictureHeight {
-                picture
-                    .frame(maxHeight: pictureHeight)
-                    .frame(maxWidth: .infinity)
+                pictureRow(maxHeight: pictureHeight)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
