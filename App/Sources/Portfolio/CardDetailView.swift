@@ -24,6 +24,10 @@ struct CardDetailView: View {
     /// The chips under the picture are this wide, and as tall as a slab of that width is. The row is kept at that
     /// height, so that it takes no room from the picture.
     private static let chipWidth = 52.0
+    /// Space under the chips row. The list row's rounded bottom corner would otherwise cut the bottom corner of a
+    /// chip at one of its edges, also of one scrolled there. The picture keeps its size: it is bounded by the height
+    /// it is offered, not by the row.
+    private static let chipRowBottomSpace = 28.0
 
     /// - Parameter version: the one that was tapped, whose lines come first.
     init(portfolio: Portfolio, card: SavedCard, version: String? = nil, cardList: CardList? = nil) {
@@ -117,6 +121,7 @@ struct CardDetailView: View {
                     .frame(maxHeight: maxHeight)
                     .frame(maxWidth: .infinity)
                 chips(lines, names, shown)
+                    .padding(.bottom, Self.chipRowBottomSpace)
             }
         } else {
             picture(shown)
