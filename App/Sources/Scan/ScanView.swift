@@ -27,17 +27,20 @@ struct ScanView: View {
             showRecent = false
             askCancel = false
             scanner.model.closePreview()
+            scanner.model.closeCloserLook()
             scanner.model.skipRejected()
         }
         .sheet(item: front) {
             switch $0 {
             case .preview(let card): ScanPreview(model: scanner.model, card: card)
+            case .picture(let card): KnownPictureView(card: card)
             case .search(let rejected): RightCardView(model: scanner.model, rejected: rejected)
             }
         }
         .saveFailedAlert(scanner.model.portfolio, active: !showRecent && front.wrappedValue == nil && !trade.reviewing)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)
         .onChange(of: scanner.model.foundCount) { announce() }
+        .onChange(of: knownPicture) { if let knownPicture { AccessibilityNotification.Announcement(knownPicture).post() } }
         // In trade mode that is a card like any scanned one.
         .sensoryFeedback(trigger: scanner.model.chosenCount) { _, _ in trade.isOn ? nil : .success }
         .onChange(of: scanner.model.chosenCount) { announceAdded() }
@@ -73,11 +76,12 @@ struct ScanView: View {
 
     /// The sheet about the scanned card. One for both, as "Wrong card" in the larger view leads from the first to the second.
     private enum Front: Identifiable {
-        case preview(Card), search(Rejection)
+        case preview(Card), picture(Card), search(Rejection)
 
         var id: String {
             switch self {
             case .preview(let card): card.id
+            case .picture(let card): "picture \(card.id)"
             case .search(let rejected): rejected.id.uuidString
             }
         }
@@ -85,11 +89,18 @@ struct ScanView: View {
 
     private var front: Binding<Front?> {
         let model = scanner.model
-        return Binding(get: { model.rejected.map(Front.search) ?? model.previewed.map(Front.preview) }, set: {
+        return Binding(get: { model.rejected.map(Front.search) ?? model.previewed.map(Front.preview) ?? model.closerLook.map(Front.picture) }, set: {
             guard $0 == nil else { return }
             model.closePreview()
+            model.closeCloserLook()
             model.skipRejected()
         })
+    }
+
+    /// What the panel says when only the picture is known.
+    private var knownPicture: String? {
+        guard case .knownPicture(let script, _) = scanner.model.state else { return nil }
+        return String(localized: ResultPanel.knownPicture(script))
     }
 
     private var denied: some View {

@@ -180,6 +180,21 @@ public enum SampleData {
         "en/moss1": ("2025-03-14", 98), "ja/moss1": ("2025-01-24", 98), "en/cove1": ("2024-02-09", 74),
     ]
 
+    /// Cards that don't exist: the same picture in three languages, and last one in Japanese that looks nearly the same. They are nobody's,
+    /// and only in the card list for the screens that show cards with the picture of one that isn't known.
+    public static let lookalikes: [CatalogSet] = {
+        func set(_ language: String, _ name: String, _ cards: [(number: String, name: String)]) -> CatalogSet {
+            CatalogSet(id: "\(language)/moss2", name: name, releaseDate: "2025-08-08", official: 120, cards: cards.map {
+                SavedCard(id: "\(language)/moss2-\($0.number)", name: $0.name, number: "\($0.number)/120", setID: "moss2", setName: name, versions: ["holo"])
+            })
+        }
+        return [
+            set("en", "Moss Garden", [("041", "Fernox")]),
+            set("ja", "苔の庭", [("041", "フェルノクス"), ("107", "フェルノクスex")]),
+            set("zh-tw", "苔蘚花園", [("041", "菲諾狐")]),
+        ]
+    }()
+
     /// Cards of somebody else, to compare with in trade mode. They have prices, and aren't in the portfolio.
     /// - Parameter invented: only cards that don't exist, as in `database`.
     public static func otherCards(invented: Bool = false) -> [SavedCard] { (invented ? inventedOthers : others).map(\.card) }

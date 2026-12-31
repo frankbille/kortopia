@@ -22,6 +22,7 @@
 		1B07E52B9CBE7A40D50D4EC1 /* SyncNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAF3B873D0286BFD99DBE66 /* SyncNotice.swift */; };
 		22A7EE664F6FA9D1FC0879ED /* ChipText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 826BCEB5653D8E92EF1ACDAC /* ChipText.swift */; };
 		260334DEFE360868309A2D29 /* ScanLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2208103C38D5E294EE53809 /* ScanLayout.swift */; };
+		27269653AEAE1CCC4290362E /* KnownPictureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0783F102A2F9C5EBC6A7DC44 /* KnownPictureView.swift */; };
 		28F82E9D96A2983792CEB48B /* GradingList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491005A8B1ECE490EB50BDE7 /* GradingList.swift */; };
 		2CDFFC42D03F4EC1BFDC086F /* TradeReviewColumn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AC54C45E9D70A09B4C66F9B /* TradeReviewColumn.swift */; };
 		3401C5A052565B7585C9F379 /* SlabDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EF7B23B505BAFB2022E35F2 /* SlabDesign.swift */; };
@@ -143,6 +144,7 @@
 /* Begin PBXFileReference section */
 		01A24C876A6759C9404634FE /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		020021FF1F06128DC0C47805 /* ScannerUse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerUse.swift; sourceTree = "<group>"; };
+		0783F102A2F9C5EBC6A7DC44 /* KnownPictureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnownPictureView.swift; sourceTree = "<group>"; };
 		0C17A9C2BD5C61854156A48B /* SortMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortMenu.swift; sourceTree = "<group>"; };
 		0D691D027158A80096A123D4 /* ScanLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanLog.swift; sourceTree = "<group>"; };
 		0DF3C44FA5EFC1C5B274D1AE /* CoverWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverWatcher.swift; sourceTree = "<group>"; };
@@ -461,6 +463,7 @@
 				743BB528E11E230C616FCC50 /* FoundPanel.swift */,
 				73F29EB02106C0D6FF6DD1C1 /* FrameFeeder.swift */,
 				C3213242DFCD2E72A253D068 /* GuideOverlay.swift */,
+				0783F102A2F9C5EBC6A7DC44 /* KnownPictureView.swift */,
 				7870E0605B8B2E19A1D53D7A /* RecentRow.swift */,
 				4ABD4FD79542420F08B621E6 /* RecentView.swift */,
 				AA28EF0243659B28F51BD7D5 /* ResultPanel.swift */,
@@ -644,6 +647,7 @@
 				6B380D2E72FDF98F6B6EC35D /* GuideOverlay.swift in Sources */,
 				9B15AF7E821D95C5C3CBD159 /* Home.swift in Sources */,
 				CD1D5C68A97BCCAD858AE762 /* KnownCards.swift in Sources */,
+				27269653AEAE1CCC4290362E /* KnownPictureView.swift in Sources */,
 				F7A2004B87972A04795351B0 /* KortopiaApp.swift in Sources */,
 				8AB51340903972DE6ABD14FC /* LabelCamera.swift in Sources */,
 				EED83ACBAFAF190FB0779EAD /* LabelCode.swift in Sources */,

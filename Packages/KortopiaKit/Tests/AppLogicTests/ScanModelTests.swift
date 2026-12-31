@@ -45,7 +45,7 @@ struct ScanStates {
 
     @Test func unknownSet() {
         model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))
-        #expect(model.state == .unknownSet("12/86"))
+        #expect(model.state == .unknownSet("12/86", coming: false))
     }
 
     @Test func found() {
@@ -505,7 +505,7 @@ struct ScanDiscarding {
         model.receive(another)
         #expect(model.state == .looking)
         model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))
-        #expect(model.state == .unknownSet("12/86"))
+        #expect(model.state == .unknownSet("12/86", coming: false))
         model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
         #expect(model.state == .choose([pineco, eevee]))
     }
@@ -584,5 +584,140 @@ struct ScanAdding {
         #expect(!model.add())
         #expect(model.result?.addedCount == 0)
         #expect(model.result?.owned == [:])
+    }
+}
+
+/// A card that isn't known, whose picture cards in other languages have.
+struct KnownPictures {
+    private let japanese = card("moss2-041", name: "フェルノクス", language: "ja"), english = card("moss2-041", name: "Fernox")
+    private let other = card("moss2-107", name: "フェルノクスex", language: "ja")
+
+    private let model = ScanModel(portfolio: portfolio(), log: nil)
+
+    private var held: ScanUpdate { ScanUpdate(present: true, other: true, foreign: .simplified, samePicture: [japanese, english]) }
+    private var shown: ScanModel.State { .knownPicture(.simplified, [japanese, english]) }
+
+    @Test func staysAfterTheCardHasLeftAndWhileItIsThere() {
+        model.receive(held)
+        #expect(model.state == shown && model.offer == nil)
+        // In another order it is the same cards, which stay where they are.
+        model.receive(ScanUpdate(present: true, other: true, foreign: .simplified, samePicture: [english, japanese]), times: 5)
+        model.receive(nothing, times: 30)
+        #expect(model.state == shown)
+    }
+
+    @Test func goesWhenAnotherCardIsHeldUpTwice() {
+        model.receive(held, times: 3)
+        model.receive(another)
+        #expect(model.state == shown)
+        model.receive(another)
+        #expect(model.state == .looking)
+    }
+
+    @Test func anotherSuchCardTakesItsPlace() {
+        let next = ScanUpdate(present: true, other: true, foreign: .simplified, samePicture: [other])
+        model.receive(held)
+        model.receive(nothing)
+        model.receive(next)
+        #expect(model.state == shown)
+        model.receive(next)
+        #expect(model.state == .knownPicture(.simplified, [other]))
+    }
+
+    @Test func goesWhenACardIsFoundOrAskedAbout() {
+        model.receive(held)
+        model.receive(accept(pineco))
+        #expect(model.result?.card == pineco)
+        model.discard()
+        model.receive(held)
+        model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true))
+        #expect(model.state == .choose([pineco, eevee]))
+    }
+
+    @Test func putAwayItIsNotShownWhileTheCardIsStillHeldUp() {
+        model.receive(held)
+        model.leaveKnownPicture()
+        #expect(model.state == .idle)
+        model.receive(held, times: 5)
+        model.receive(nothing, times: 4)
+        model.receive(held)
+        #expect(model.state == .idle)
+    }
+
+    @Test func itIsShownAgainAfterTheCardHasBeenAway() {
+        model.receive(held)
+        model.leaveKnownPicture()
+        model.receive(nothing, times: 5)
+        model.receive(held)
+        #expect(model.state == shown)
+    }
+
+    @Test func itIsShownAgainAfterSomethingElse() {
+        model.receive(held)
+        model.leaveKnownPicture()
+        model.receive(another)
+        #expect(model.state == .looking)
+        model.receive(held)
+        #expect(model.state == shown)
+    }
+
+    @Test func aCloserLookAddsNothing() {
+        model.receive(held)
+        model.lookCloser(other)
+        #expect(model.closerLook == nil)
+        model.lookCloser(english)
+        #expect(model.closerLook == english)
+        #expect(!model.receive(accept(pineco)))
+        #expect(!model.receive(ScanUpdate(event: .choose([pineco, eevee]), present: true)))
+        #expect(model.receive(another))
+        model.receive(another)
+        #expect(model.state == shown)
+        #expect(!model.add() && !model.addPreviewed(version: "normal"))
+        #expect(model.recent.isEmpty && model.portfolio.entries.isEmpty)
+        model.closeCloserLook()
+        #expect(model.closerLook == nil && model.state == shown)
+    }
+
+    @Test func aLanguageThatIsComingWins() {
+        let model = ScanModel(portfolio: portfolio(), known: KnownCards(coming: ["zh-cn"]))
+        model.receive(held)
+        #expect(model.state == .otherLanguage(.simplified, coming: true))
+        model.lookCloser(english)
+        #expect(model.closerLook == nil)
+        // It goes like any message.
+        model.receive(nothing, times: 5)
+        #expect(model.state == .idle)
+    }
+
+    @Test func aCardWhoseTextCannotBeRead() {
+        var update = held
+        update.foreign = nil
+        model.receive(update)
+        #expect(model.state == .knownPicture(nil, [japanese, english]))
+        // The language is added when it can be read after all, and not taken away again.
+        model.receive(held)
+        #expect(model.state == shown)
+        model.receive(update)
+        #expect(model.state == shown)
+        // It can be in any language, so also in one that is still coming.
+        let model = ScanModel(portfolio: portfolio(), known: KnownCards(coming: ["ja"]))
+        model.receive(update)
+        #expect(model.state == .otherLanguage(nil, coming: true))
+    }
+
+    @Test func aNumberFromNoSetWhileCardsAreComing() {
+        let model = ScanModel(portfolio: portfolio(), known: KnownCards(coming: ["zh-tw"]))
+        model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))
+        #expect(model.state == .unknownSet("12/86", coming: true))
+    }
+
+    @Test func inTradeModeItGoesWithTheCard() {
+        model.setTrading(true)
+        model.receive(held)
+        #expect(model.state == shown)
+        model.lookCloser(english)
+        #expect(model.closerLook == nil)
+        model.receive(ScanUpdate(foreign: .simplified, samePicture: [japanese, english]), times: 5)
+        #expect(model.state == .idle && model.trade.cards.isEmpty)
     }
 }

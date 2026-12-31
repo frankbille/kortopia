@@ -82,6 +82,18 @@ struct KnownCardsTests {
         #expect(KnownCards(catalog: catalog, store: nil) { _ in }.fetching != nil)
     }
 
+    @Test func whyNothingComes() async throws {
+        let known = known()
+        #expect(known.hindrance == nil)
+        known.trouble = { "No network" }
+        #expect(known.hindrance == "No network")
+        // What the server says comes first.
+        store.missing("en")
+        #expect(known.hindrance == String(localized: "The server has no cards for the scanner yet."))
+        let sample = KnownCards(fetching: .init(serverHasNone: true))
+        #expect(sample.hindrance == known.hindrance)
+    }
+
     // MARK: On the scan screen
 
     @Test func theScanScreenSaysThatTheyAreComing() {

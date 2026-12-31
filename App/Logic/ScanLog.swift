@@ -85,7 +85,9 @@ nonisolated final class ScanLog: Sendable {
 
     private static func describe(_ line: inout ScanLogLine, _ result: FrameResult?, _ count: Int, _ source: ScanSource) {
         if let result {
-            if !result.candidates.isEmpty { line.considered = result.candidates.map { .init(card: id($0.card), similarity: $0.similarity) } }
+            // A card that isn't known may be left with only those that have its picture.
+            let considered = result.candidates.isEmpty ? result.samePicture : result.candidates
+            if !considered.isEmpty { line.considered = considered.map { .init(card: id($0.card), similarity: $0.similarity) } }
             if !result.printed.isEmpty { line.numbers = result.printed }
             if result.stamped { line.stamped = true }
         }

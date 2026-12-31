@@ -376,12 +376,13 @@ The approach was settled in a prototype and works; build on it rather than resea
 
 | Outcome | Rule |
 |---|---|
-| Accept by number | The number belongs to one of the 25 best artwork matches, within 0.20 of the best. One frame is enough. |
+| Accept by number | The number belongs to one of the 25 best artwork matches, within 0.20 of the best in any language. One frame is enough. |
 | Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number, and no other card with the same artwork. |
 | Accept by number only | The card has no reference image: the same code read 3 times, a code no other card has, no close rival, no clear artwork match. |
 | Accept by stamp | The stamp is seen in 2 frames and only one of the cards it could be has one. With two, the question is only between them. |
 | Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). Also when the text can't say which language it is. |
 | Another language | The text is written with something that none of the cards it looks like is, in 2 frames. The panel says which language, and that the card isn't here. |
+| Known picture | The card isn't here, but surely its picture in another language. The panel says so and shows those cards, which can be opened but not added. See "A card that isn't here" below. |
 | Gone | Similarity below 0.60 for 5 frames. The same card can then be scanned again. |
 
 "The same artwork" is decided while scanning (`CardIndex.sharingArtwork`), by comparing the artwork of the card with every other:
@@ -401,8 +402,25 @@ The same artwork is printed in several languages, often with the same number, so
 - **In English** the number or the artwork is enough, as before. **For the others the text has to say it too**, and a number counts only for one of the three best matches: sets of the same size are
   many, and a card may be known in only one of its languages.
 - When the text can't be read the app asks, also when only one card is left to choose from: the same card may exist in a language that Kortopia doesn't have it in.
+- **The best match of all languages counts, also when the text has ruled its language out.** Otherwise a card that isn't here is taken for one in its own language that only shares its number:
+  sets of the same size are many, and only few simplified Chinese cards are known. A card found by number is at most 0.20 behind it. Without a number, a language that is 0.10 or more
+  behind doesn't have the card, unless it has one with the same artwork.
 - **The number isn't in the data for Asian cards.** It is made from the card's number and the size of its set (`AsianNumber`). Three sets have a wrong size at the source and are corrected there.
 - A new language is a line in `CardLanguage.all`, what it is written with in `CardScript`, and the checks below.
+
+The 0.20 was measured in December 2026. Right cards were at most 0.03 behind on saved scans, 0.10 on simulated ones and 0.15 on simulated ones with glare and scratches. The wrong ones on
+photos of simplified Chinese cards were 0.27 to 0.29 behind. When only another language has a good picture, 0.15 loses 75 of 466 right cards, 0.20 loses 10, and 0.25 none.
+
+### A card that isn't here
+
+- **Its picture is known** only when that is sure, as quite different pictures come to 0.83: a card within 0.03 of the best match and at least 0.70 alike whose name was read at the top of the card,
+  or without a name 0.85, or 0.75 and 0.05 ahead of all other pictures. Cards in other languages with the same artwork are shown with it.
+- The name is read only in frames where the card is already known not to be here, so nothing waits for it. Traditional and simplified characters are compared as the same.
+- **The language is named** after two equal readings of the text, three times as many as of any other. The app also waits until a number was read twice that no card confirms, or for 12 frames,
+  because the number may say that the card is here after all.
+- When the text can't be read, it takes a number read three times that shares neither number nor set size with those cards, and has the size of a known set. No language is named then.
+- **While cards of a language it can be are still being fetched**, the panel says that, or why they don't come, and never that a card or set is missing.
+- The rule for the same artwork (`sharingArtwork`) is the server's too. None of this changes it.
 
 What was learned:
 
@@ -473,11 +491,11 @@ loaded, and **0 wrong** is what counts in each:
 |---|---|---|---|---|---|
 | `scan 45 --each --language=en` | 856 | 770 | 81, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
 | `scan 300 --language=ja` | 300 | 289 | 11 | 0 | 0 |
-| `scan 300 --language=zh-tw` | 300 | 261 | 35 | 4 | 0 |
-| `scan 300 --language=zh-cn`, all there are | 48 | 26 | 20 | 2 | 0 |
+| `scan 300 --language=zh-tw` | 300 | 266 | 26 | 8 | 0 |
+| `scan 300 --language=zh-cn`, all there are | 48 | 27 | 18 | 3 | 0 |
 
 Many simplified Chinese ones are asked about because the set is mostly trainers and energies with little text on them, so the language can't be read. The right card is then the
-only choice. There are no real photos of Asian cards yet. `scan 400 --unknown`: 2 to 3%
+only choice. There are no saved scans of Asian cards yet, only photos of 16 cards that aren't here, which were tried once. `scan 400 --unknown`: 2 to 3%
 accepted as another card, nearly all on a number shared with a card that looks faintly alike. Simulated scans are easier than real ones and
 only good for catching regressions, and there are no real photos of cards from before 2023.
 
@@ -647,7 +665,8 @@ GitHub starts the app.
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
 - DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|number-only|wrong-card|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
-  `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|`
+  `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|other-language-no-answer|`
+  `unknown-set-coming|unknown-set-no-answer|known-picture|known-picture-preview|known-picture-english|known-picture-unread|trade-known-picture|trade-unknown-set-no-answer|`
   `condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
   `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set. A trade then has invented cards on both sides.

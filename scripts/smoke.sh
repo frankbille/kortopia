@@ -71,6 +71,11 @@ look choose-preview -preview -screen choose-preview
 look choose-language -preview -screen choose-language
 look fetching -preview -screen fetching -share 0.4
 look other-language -preview -screen other-language
+look unknown-set-coming -preview -screen unknown-set-coming
+look unknown-set-no-answer -preview -screen unknown-set-no-answer
+look known-picture -preview -screen known-picture
+look known-picture-preview -preview -screen known-picture-preview
+look trade-known-picture -preview -screen trade-known-picture
 look scan-japanese -preview -screen scan -card ja/SV2a-025
 look recent -preview -screen recent
 look portfolio -preview -screen portfolio

@@ -4,15 +4,15 @@ import SwiftUI
 struct FetchingCards: View {
     let fetching: KnownCards.Fetching
     /// Why nothing comes.
-    let trouble: String?
+    let hindrance: String?
     /// In trade mode, where there is less room.
     var small = false
 
     var body: some View {
         VStack(spacing: small ? 8 : 14) {
             Text("Fetching the cards").font(small ? .headline : .title3.weight(.semibold)).multilineTextAlignment(.center)
-            if let reason {
-                Text(verbatim: reason).font(small ? .caption : .subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if let hindrance {
+                Text(verbatim: hindrance).font(small ? .caption : .subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .lineLimit(small ? 2 : 4).minimumScaleFactor(0.7)
             } else {
                 Group {
@@ -24,9 +24,5 @@ struct FetchingCards: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, small ? 8 : 20)
-    }
-
-    private var reason: String? {
-        fetching.serverHasNone ? String(localized: "The server has no cards for the scanner yet.") : trouble
     }
 }
