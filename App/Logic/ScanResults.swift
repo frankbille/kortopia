@@ -175,10 +175,19 @@ final class ScanResults {
         let due = state.due(await scans(of: pile), at: now())
         var rest = due.compactMap { scan in SentScan(scan, of: pile).map { (scan.frame, scan.revision, $0) } }[...]
         var size = Self.batch
+        // Those that the server can't have from before.
+        var new = Set<String>()
         while !rest.isEmpty {
             let some = rest.prefix(size)
             // Should the answer get lost, the server may have it. Then it also has to hear if the answer is taken back.
-            for (frame, _, _) in some where state.taken[frame] == nil { state.taken[frame] = 0 }
+            for (frame, _, _) in some where state.taken[frame] == nil {
+                new.insert(frame)
+                state.taken[frame] = 0
+            }
+            func refuse(_ frame: String, _ revision: Int) {
+                state.refused[frame] = revision
+                if new.contains(frame) { state.taken[frame] = nil }
+            }
             guard maySend(mine), save(), let server else { return }
             switch await outcome(mine, { try await server.send(some.map(\.2), to: pile.collection) }) {
             case .taken(let refused):
@@ -195,12 +204,6 @@ final class ScanResults {
             save()
             rest = rest.dropFirst(some.count)
         }
-    }
-
-    private func refuse(_ frame: String, _ revision: Int) {
-        state.refused[frame] = revision
-        // If an earlier revision was taken, the server still has that.
-        if state.taken[frame] == 0 { state.taken[frame] = nil }
     }
 
     private enum Outcome {

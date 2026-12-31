@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A Kortopia server to try the app against, on this Mac: invented cards, a pretend sign-in provider, and https that can misbehave.
 
-    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--asian-cards 40] [--pictures 200] [--scan] [--history DAYS] [--group] [--no-rates]
+    scripts/try_server.py (--jar <path> | --image <image>) [--java <java 25>] [--port 18443] [--sets 250] [--cards 100] [--asian-cards 40] [--pictures 200] [--scan] [--history DAYS] [--group] [--no-rates] [--no-scans]
 
 It needs Docker: the server's database is PostgreSQL in a container of its own, and with --image the server runs in one too.
 The app uses https://localhost:<port> (trust the CA that is printed: xcrun simctl keychain <udid> add-root-cert <path>).
@@ -15,6 +15,7 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 away, from the graded ones. /portfolio?person= says of each graded copy the company and grade, and whether it has a number, but never the number. A server from before gradings refuses.
 /portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
 /rates?day=YYYY-MM-DD&DKK=&USD= /rates/none
+/scans?person= /scans/delete?person= (as another device) /login?person= (the password; keeper can sign in to /backoffice, where the page Scans is)
 /picture?person=&is=face|other|none|gone|html|huge|slow|error|moved|etag /picture/log /picture/log/clear
 The first prices are dated 7 days ago, and /next-day moves on a day at a time, up to today. With --history they are DAYS ago, and every day up to today is
 delivered before READY, about 2% of the prices moving each day, and all of them on the first day and today. A day is one in Central Europe, as for the server.
@@ -31,6 +32,8 @@ mira has a profile picture at the provider, so GET /api/v1/me says where it is; 
 is another picture, none takes the claim away (at the next sign-in, as every change of who has one), gone is 404, html a page, huge more than 10 MB without
 a Content-Length, slow a byte a second, error 503, moved a redirect to the host 127.0.0.1, and etag has an ETag and answers 304. /picture/log has every
 request for a picture with all its headers.
+/scans is what the server has saved of a person's scans, and their replays. /log has the whole request of everything the app sent about scans. With --no-scans
+the server takes none.
 Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
 """
 import argparse, base64, colorsys, datetime, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
@@ -614,6 +617,11 @@ class Kortopia:
         self.sql("DELETE FROM exchange_rate")
         return {"ok": True}
 
+    def scans(self, person):
+        if person not in self.users: raise Refused(404, f"There is no user for '{person}'")
+        def rows(table, order): return json.loads(self.sql(f"SELECT coalesce(json_agg(t ORDER BY {order}), '[]') FROM {table} t WHERE user_id = '{self.users[person]}'"))
+        return {**self.as_user(person, "GET", "/me/scans"), "saved": rows("scan", "scanned_at"), "replays": rows("scan_replay", "received_at")}
+
     def values(self, person):
         found, cursor = {}, None
         while True:
@@ -661,6 +669,7 @@ def proxy_and_control(port, server, kortopia, context):
                     if not length: break
             else: body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             entry = {"method": self.command, "path": self.path, "status": 0, "sent": 0, "received": len(body)}
+            if "/me/scans" in path and body: entry["body"] = body.decode(errors="replace")
 
             def done(status, sent, **more):
                 entry.update(status=status, sent=sent, ms=round((time.perf_counter() - start) * 1000), **more)
@@ -762,6 +771,9 @@ def proxy_and_control(port, server, kortopia, context):
                 if path == "/portfolio/grading": return kortopia.grading(q["person"], q["card"], q.get("company", ""), q.get("grade", ""), q.get("number", ""), int(q.get("count", 1)), ago)
                 if path == "/portfolio/fill": return kortopia.fill_portfolio(q["person"], int(q.get("copies", 1000)), ago, float(q.get("spread", 0)))
                 if path == "/portfolio/values": return kortopia.values(q["person"])
+                if path == "/scans": return kortopia.scans(q["person"])
+                if path == "/scans/delete": return kortopia.as_user(q["person"], "DELETE", "/me/scans")
+                if path == "/login": return {"login": q["person"], "password": kortopia.passwords[q["person"]]}
                 if path == "/rates": return kortopia.rates(q)
                 if path == "/rates/none": return kortopia.no_rates()
             raise Refused(404, "No such control address")
@@ -782,6 +794,7 @@ def main():
     parser.add_argument("--history", type=int, metavar="DAYS", help="deliver the prices of every day from this long ago to today")
     parser.add_argument("--group", action="store_true", help="a group at the provider decides who may use the server")
     parser.add_argument("--no-rates", action="store_true", help="start without exchange rates")
+    parser.add_argument("--no-scans", action="store_true", help="take in no results of scans")
     args = parser.parse_args()
     if args.provider_only:  # in the container: the settings are in a file
         config = json.load(open(args.provider_only))
@@ -810,7 +823,7 @@ def main():
         settings = {"ADMIN_USERNAME": "keeper", "ADMIN_PASSWORD": kortopia.passwords["keeper"], "PUBLIC_URL": f"https://localhost:{port}",
                     "OIDC_MAIN_ISSUER": f"http://localhost:{port + 2}", "OIDC_MAIN_CLIENTID": config["client"], "OIDC_MAIN_CLIENTSECRET": config["secret"],
                     "OIDC_MAIN_NAME": "Try provider", "DB_URL": f"jdbc:postgresql://localhost:{port + 4}/kortopia", "DB_USER": "kortopia",
-                    "DB_PASSWORD": secrets.token_hex(24), "EXCHANGE_RATES": "false", **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
+                    "DB_PASSWORD": secrets.token_hex(24), "EXCHANGE_RATES": "false", "SCAN_RESULTS": str(not args.no_scans).lower(), **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
         env = {"SERVER_PORT": str(port + 1), **{"KORTOPIA_" + name: value for name, value in settings.items()}}
         name = "kortopia-try-" + secrets.token_hex(4)
         containers.append(name + "-db")
