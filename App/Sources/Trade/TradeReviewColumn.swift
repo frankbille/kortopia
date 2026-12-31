@@ -66,10 +66,11 @@ struct TradeReviewColumn: View {
 private extension TradePlan.Row {
     var missing: TradePlan.Missing? { if case .missing(let why) = fate { why } else { nil } }
     var isMissing: Bool { missing != nil }
-    /// With the condition of the copy that goes out.
+    /// With the condition and grading of the copy that goes out.
     var shown: TradeCard {
         var card = card
         card.condition = condition
+        card.grading = grading
         return card
     }
 }
@@ -78,6 +79,7 @@ private extension TradePlan.Row {
 private struct TradeReviewRow: View {
     let row: TradePlan.Row
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.gradings) private var gradings
 
     private var card: SavedCard { row.card.card }
 
@@ -91,6 +93,10 @@ private struct TradeReviewRow: View {
                     Text.name(of: card).font(.subheadline.weight(.semibold)).lineLimit(typeSize >= .xxLarge ? 3 : 2)
                     setLine
                     VersionAndCondition(card: row.shown, lines: 2)
+                    // Which slab goes.
+                    if let number = row.grading?.number {
+                        Text("Number \(number)").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -158,6 +164,10 @@ private struct TradeReviewRow: View {
         case .otherVersions(let versions)?:
             [String(localized: "You only have it as \(versions.map { VersionName.names(card.versions)[$0] ?? VersionName.name($0) }.joined(separator: ", "))")]
         case .tooFew(let count)?: [String(localized: "You only have \(count) in this version")]
+        case .onlyGraded(let graded)?:
+            [String(localized: "You only have it as \(graded.map(gradings.name).joined(separator: ", "))")]
+        case .tooFewUngraded(let count)?: [String(localized: "You only have \(count) that isn't graded")]
+        case .gradingGone(let grading)?: [String(localized: "You no longer have it as \(gradings.name(grading))")]
         case nil:
             if !row.differs { [] }
             else if row.condition.isEmpty { [String(localized: "No condition in your portfolio")] }
@@ -170,9 +180,12 @@ private struct TradeReviewRow: View {
         if row.count > 1 { parts.append("×\(row.count)") }
         parts += [card.setLabel, card.number]
         if !row.card.version.isEmpty { parts.append(row.card.versionName) }
+        if let grading = row.grading { parts.append(gradings.name(grading)) }
         if !row.condition.isEmpty { parts.append(CardCondition.name(row.condition)) }
-        parts += notes
-        if row.card.numberOnly { parts.append(String(localized: "Check the number: this card has no picture to compare")) }
-        return CardLabel.list(card.spokenName, parts)
+        var texts = parts.map { AttributedString($0) }
+        if let number = row.grading?.number { texts.append(.spokenNumber(number)) }
+        texts += notes.map { AttributedString($0) }
+        if row.card.numberOnly { texts.append(AttributedString(String(localized: "Check the number: this card has no picture to compare"))) }
+        return CardLabel.list([card.spokenName] + texts)
     }
 }

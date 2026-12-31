@@ -61,11 +61,21 @@ final class CardCopies {
         chosen { portfolio.change(line, which, change) }
     }
 
-    /// All copies of these lines.
+    /// All copies of these lines. A condition is only for those that aren't graded.
     @discardableResult
     func change(_ lines: [CopyLine], _ change: CopyChange) -> Bool {
-        chosen { portfolio.change(lines, change) }
+        var lines = lines
+        if case .condition = change { lines.removeAll { $0.grading != nil } }
+        return chosen { portfolio.change(lines, change) }
     }
+
+    /// The one of the line's copies that `grade` is about.
+    func copy(of line: CopyLine) -> PortfolioCopy { line.copies[0] }
+
+    /// Grades one copy, or with nil takes its grading away. After a sheet, so it doesn't wait, and `line` is as it was when the sheet was
+    /// opened: a copy that isn't like that any more is left alone.
+    @discardableResult
+    func grade(_ line: CopyLine, _ grading: Grading?) -> Bool { came(of: portfolio.change(line, .one, .grading(grading))) }
 
     private func chosen(_ change: () -> Portfolio.CopyResult) -> Bool {
         if paused {

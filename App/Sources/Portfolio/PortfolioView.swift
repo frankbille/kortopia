@@ -33,7 +33,7 @@ struct PortfolioView: View {
         .onAppear {
             portfolio.prices.load(portfolio.entries.map(\.card.id))
             home.history.load()
-            if let screen = DebugLaunch.screen, ["card", "condition-help"].contains(screen) {
+            if let screen = DebugLaunch.screen, ["card", "condition-help", "grading", "grading-edit", "grading-help", "grading-code"].contains(screen) {
                 let id = DebugScreens.id(DebugLaunch.card ?? "sv08.5-074")
                 open = portfolio.entries.first { $0.card.id == id }
             }

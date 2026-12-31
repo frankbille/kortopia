@@ -84,6 +84,11 @@ look card-five -preview -screen card -invented YES -card moss1-034
 look card-forty -preview -screen card -invented YES -card moss1-051
 look set-invented -preview -screen set -invented YES -set moss1
 look condition-help -preview -screen condition-help
+look card-graded -preview -screen card -invented YES -card moss1-095
+look grading -preview -screen grading -invented YES -card moss1-095
+look grading-edit -preview -screen grading-edit -invented YES -card moss1-095
+look grading-code -preview -screen grading-code -invented YES -card moss1-095
+look trade-graded -preview -screen trade-card -invented YES -card moss1-097
 look portfolio-empty -preview -screen portfolio-empty
 look database-error -preview -screen database-error
 look address -preview -screen address

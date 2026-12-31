@@ -114,10 +114,13 @@ struct SetView: View {
         let worth = model.worth(item), known = model.isPriceKnown(item)
         // With several versions there is no one condition to show.
         let copies = item.entries.count == 1 ? item.entries[0].copies : []
+        let all = item.entries.flatMap(\.copies)
         return CardCell(card: item.card, detail: detail, versions: versions, value: CardCell.value(worth, known: known, priceText), quantity: item.quantity,
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
+                        graded: portfolio.gradings.badge(all), priced: worth != nil,
                         spoken: CardLabel.list(item.card.spokenName, [detail, CardCell.spoken(worth, known: known, priceText)]),
-                        state: item.owned ? CardCell.state([String(localized: "You have \(item.quantity)"), versions].compactMap(\.self).joined(separator: ", "), copies)
+                        state: item.owned ? CardCell.state([String(localized: "You have \(item.quantity)"), versions].compactMap(\.self).joined(separator: ", "),
+                                                          all.contains { $0.grading != nil } ? all : copies, portfolio.gradings, priced: worth != nil)
                             : Text("Missing"))
     }
 }

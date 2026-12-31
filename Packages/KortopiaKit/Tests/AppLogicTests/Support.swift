@@ -52,7 +52,8 @@ extension Portfolio {
     private func line(of copy: PortfolioCopy) -> CopyLine? {
         for entry in entries {
             if let now = entry.copies.first(where: { $0.id == copy.id }) {
-                return CopyLine(cardID: entry.card.id, version: entry.version, condition: now.condition, copies: [now])
+                return CopyLine(cardID: entry.card.id, version: entry.version, condition: now.grading == nil ? now.condition : "", grading: now.grading,
+                                copies: [now])
             }
         }
         return nil

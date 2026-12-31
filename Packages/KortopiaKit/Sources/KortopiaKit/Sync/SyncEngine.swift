@@ -123,10 +123,11 @@ public actor SyncEngine {
 
     private func exchange(_ portfolio: PortfolioDatabase, _ different: inout Bool) async throws {
         var restarted = false
+        var refusal: ServerError?
         var more = true
         while more {
             try Task.checkCancellation()
-            let request = try await portfolio.nextRequest()
+            let request = try await portfolio.nextRequest(gradings: refusal == nil)
             let answer: PortfolioAnswer
             do {
                 answer = try await server.post("/portfolio/sync", request)
@@ -134,12 +135,18 @@ public actor SyncEngine {
                 restarted = true
                 try await portfolio.startOver()
                 continue
+            } catch let error as ServerError where error.isBadRequest && refusal == nil && request.changes.contains(where: { $0.grading != nil }) {
+                // It may have become a server from before the gradings, which refuses all of a request with one in it. Its answer without them says so.
+                refusal = error
+                continue
             }
             try Self.check(answer.cursor, answer.more, after: request.cursor)
             if try await portfolio.save(answer, to: request) { different = true }
-            let behind = try await portfolio.isBehind()
+            let behind = try await portfolio.isBehind(gradings: refusal == nil)
             more = answer.more || behind
         }
+        // It takes gradings after all, and refused something else. They are still in the queue.
+        if let refusal, try await portfolio.takesGradings() { throw refusal }
     }
 
     /// One small answer, so not a `Feed`.
@@ -203,4 +210,8 @@ public actor SyncEngine {
     private static func check(_ cursor: String, _ more: Bool, after before: String?) throws {
         if more, cursor == before { throw ServerError.unreadable }
     }
+}
+
+private extension ServerError {
+    var isBadRequest: Bool { if case .refused(status: 400, _) = self { true } else { false } }
 }

@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Kortopia uses the camera to recognise your cards. Pictures stay on this device.</string>
+	<string>Kortopia uses the camera to recognise your cards and to read the code on the label of a graded card. Pictures stay on this device.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

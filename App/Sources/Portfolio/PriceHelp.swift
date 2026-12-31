@@ -22,7 +22,7 @@ struct PriceHelpButton: View {
         .padding(.vertical, -13)
         .accessibilityLabel(Text("How the price is worked out"))
         .popover(isPresented: $help) {
-            PriceByConditionText()
+            HelpText(text: PriceByConditionText.text)
                 .frame(width: 268)
                 .padding(16)
                 .presentationCompactAdaptation(.popover)
@@ -30,10 +30,17 @@ struct PriceHelpButton: View {
     }
 }
 
-/// The same text in the popover and the sheet. A header's style isn't taken along.
-private struct PriceByConditionText: View {
+/// The same text in the popover and the sheet.
+enum PriceByConditionText {
+    static let text: LocalizedStringResource = "Cardmarket has one price for the card, whatever its condition. Worn cards usually sell for less, so for each condition the app takes a part of that price. It is only a guide: the real price can be a good deal higher or lower, especially for old cards."
+}
+
+/// An explanation, in a popover or a sheet. A header's style isn't taken along.
+struct HelpText: View {
+    let text: LocalizedStringResource
+
     var body: some View {
-        Text("Cardmarket has one price for the card, whatever its condition. Worn cards usually sell for less, so for each condition the app takes a part of that price. It is only a guide: the real price can be a good deal higher or lower, especially for old cards.")
+        Text(text)
             .font(.body)
             // `.primary` would be the header's own, which is grey.
             .foregroundStyle(Color.primary)
@@ -44,13 +51,14 @@ private struct PriceByConditionText: View {
 }
 
 /// With text too large for a popover.
-struct PriceByConditionHelpSheet: View {
+struct HelpSheet: View {
+    let text: LocalizedStringResource
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                PriceByConditionText()
+                HelpText(text: text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
             }

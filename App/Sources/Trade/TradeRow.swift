@@ -10,6 +10,7 @@ struct TradeRow: View {
     let move: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.priceText) private var priceText
+    @Environment(\.gradings) private var gradings
 
     private var card: SavedCard { row.card.card }
 
@@ -21,7 +22,7 @@ struct TradeRow: View {
             if !moveFirst { moveButton }
         }
         // One element for VoiceOver, which gets the swipes as its actions by itself.
-        .accessibilityRepresentation { Button(action: open) { Text(row.spoken(priceText)) } }
+        .accessibilityRepresentation { Button(action: open) { Text(row.spoken(priceText, gradings)) } }
     }
 
     private var moveButton: some View {
@@ -49,10 +50,17 @@ struct TradeRow: View {
             HStack(spacing: 10) {
                 picture
                 VStack(alignment: .leading, spacing: 1) {
-                    name.lineLimit(1)
+                    // A grade is beside the name, where there is room: under it, it and "as ungraded" leave none for the version.
+                    HStack(spacing: 6) {
+                        name.lineLimit(1)
+                        if let grading = row.card.grading {
+                            Spacer(minLength: 0)
+                            GradeTag(name: gradings.name(grading))
+                        }
+                    }
                     setLine(lines: 1)
                     HStack(spacing: 6) {
-                        VersionAndCondition(card: row.card)
+                        VersionAndCondition(card: row.card, graded: false)
                         Spacer(minLength: 0)
                         worth.layoutPriority(1)
                     }
@@ -85,10 +93,14 @@ struct TradeRow: View {
     }
 
     private var worth: some View {
-        Text(verbatim: CardCell.value(row.worth, known: row.known, priceText))
-            .font(row.worth == nil ? .subheadline : .subheadline.bold())
-            .foregroundStyle(row.worth == nil ? .secondary : .primary)
-            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(verbatim: CardCell.value(row.worth, known: row.known, priceText))
+                .font(row.worth == nil ? .subheadline : .subheadline.bold())
+                .foregroundStyle(row.worth == nil ? .secondary : .primary)
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .layoutPriority(1)
+            if row.card.grading != nil, row.worth != nil { AsUngraded() }
+        }
     }
 }
 
@@ -96,13 +108,21 @@ struct TradeRow: View {
 struct VersionAndCondition: View {
     let card: TradeCard
     var lines = 1
+    /// False where the grade is shown elsewhere.
+    var graded = true
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.gradings) private var gradings
 
     var body: some View {
         HStack(spacing: 4) {
             if !card.version.isEmpty {
                 Text(verbatim: card.versionName).font(.caption).foregroundStyle(.secondary).lineLimit(lines)
             }
-            if !card.condition.isEmpty { ConditionTag(condition: CardCondition.short(card.condition)).fixedSize() }
+            if let grading = card.grading {
+                if graded { GradeTag(name: gradings.name(grading), lines: typeSize.isAccessibilitySize ? 3 : 1) }
+            } else if !card.condition.isEmpty {
+                ConditionTag(condition: CardCondition.short(card.condition)).fixedSize()
+            }
         }
     }
 }
@@ -113,13 +133,18 @@ extension TradeCard {
 
 extension Trade.Comparison.Row {
     /// What VoiceOver is told about a card of the trade: the side first. Several of the same card are counted.
-    func spoken(_ priceText: PriceText, count: Int = 1) -> AttributedString {
+    func spoken(_ priceText: PriceText, _ gradings: GradingList, count: Int = 1) -> AttributedString {
         var parts: [String] = []
         if count > 1 { parts.append("×\(count)") }
         parts += [card.card.setLabel, card.card.number]
         if !card.version.isEmpty { parts.append(card.versionName) }
-        if !card.condition.isEmpty { parts.append(CardCondition.name(card.condition)) }
+        if let grading = card.grading {
+            parts.append(gradings.name(grading))
+        } else if !card.condition.isEmpty {
+            parts.append(CardCondition.name(card.condition))
+        }
         parts.append(CardCell.spoken(worth, known: known, priceText))
+        if card.grading != nil, worth != nil { parts.append(String(localized: "as ungraded")) }
         if card.numberOnly { parts.append(String(localized: "Check the number: this card has no picture to compare")) }
         return CardLabel.list([AttributedString(card.side.name), card.card.spokenName] + parts.map { AttributedString($0) })
     }

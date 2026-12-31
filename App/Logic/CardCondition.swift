@@ -43,12 +43,13 @@ enum CardCondition: String, CaseIterable {
         let count: Int
     }
 
-    /// Each different one once: the known best first, then unknown ones by their code, not set last.
+    /// Each different one once: the known best first, then unknown ones by their code, not set last. Graded copies are left out: their
+    /// condition doesn't count.
     static func counts(_ copies: [PortfolioCopy]) -> [Count] {
         func place(_ code: String) -> (Int, String) {
             (code.isEmpty ? allCases.count + 1 : CardCondition(rawValue: code).flatMap(allCases.firstIndex) ?? allCases.count, code)
         }
-        return Dictionary(grouping: copies, by: \.condition).map { Count(code: $0.key, count: $0.value.count) }.sorted { place($0.code) < place($1.code) }
+        return Dictionary(grouping: copies.filter { $0.grading == nil }, by: \.condition).map { Count(code: $0.key, count: $0.value.count) }.sorted { place($0.code) < place($1.code) }
     }
 
     /// "Near Mint" when all are alike, else "2 Near Mint, 1 Played, 1 not set".

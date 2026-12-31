@@ -30,6 +30,8 @@ public struct PortfolioCopy: Identifiable, Hashable, Sendable {
     public let addedAt: Date
     /// How worn it is, as the server has it. Empty: not set. Can be a code that this version doesn't know.
     public let condition: String
+    /// Nil: it isn't graded. A graded copy keeps its condition, which doesn't count meanwhile.
+    public let grading: Grading?
     /// Orders copies that were added at the same moment.
     let row: Int64
 
@@ -74,18 +76,22 @@ public struct TradeCard: Identifiable, Hashable, Sendable {
     public var side: Side
     /// What it counts as. "" as in `PortfolioCopy`: unknown, or not set.
     public var version: String, condition: String
+    /// Of the copy that is meant, on our side. The condition doesn't count then.
+    public var grading: Grading?
     /// On our side: the copy in the portfolio that is meant. Nil: none fits.
     public var copy: String?
-    /// The user has said so. What is only guessed is guessed anew when the card is moved.
+    /// The user has said so. What is only guessed is guessed anew when the card is moved. `conditionChosen` is also that one of the graded copies
+    /// was chosen, or one that isn't graded.
     public var versionChosen: Bool, conditionChosen: Bool
     /// Recognised by the number only: there is no picture that confirms it.
     public let numberOnly: Bool
     /// The highest is at the top of its side.
     public var place: Int
 
-    public init(id: UUID = UUID(), card: SavedCard, side: Side, version: String, condition: String = "", copy: String? = nil,
+    public init(id: UUID = UUID(), card: SavedCard, side: Side, version: String, condition: String = "", grading: Grading? = nil, copy: String? = nil,
                 versionChosen: Bool = false, conditionChosen: Bool = false, numberOnly: Bool = false, place: Int) {
         (self.id, self.card, self.side, self.version, self.condition, self.copy) = (id, card, side, version, condition, copy)
+        self.grading = grading
         (self.versionChosen, self.conditionChosen, self.numberOnly, self.place) = (versionChosen, conditionChosen, numberOnly, place)
     }
 }
@@ -136,13 +142,13 @@ public struct ConditionShares: Hashable, Sendable {
 
     public init(_ percent: [String: Int] = [:]) { self.percent = percent }
 
-    /// The share of this price that a copy in this condition is worth. Nil: the price as it is. A price with only the lowest offer is what the
-    /// cheapest copy costs already.
-    public func share(of price: VersionPrice, condition: String) -> Int? { price.eur == nil ? nil : percent[condition] }
+    /// The share of this price that a copy in this condition is worth. Nil: the price as it is. So it is for a graded copy, whatever its condition,
+    /// and for a price with only the lowest offer, which is what the cheapest copy costs already.
+    public func share(of price: VersionPrice, condition: String, graded: Bool) -> Int? { price.eur == nil || graded ? nil : percent[condition] }
 
     /// What one copy in this condition is worth, in whole cents, rounded up. Nil: there is no price.
-    public func cents(of price: VersionPrice, condition: String) -> Int? {
+    public func cents(of price: VersionPrice, condition: String, graded: Bool) -> Int? {
         guard let cents = price.cents else { return nil }
-        return share(of: price, condition: condition).map { (cents * $0 + 99) / 100 } ?? cents
+        return share(of: price, condition: condition, graded: graded).map { (cents * $0 + 99) / 100 } ?? cents
     }
 }

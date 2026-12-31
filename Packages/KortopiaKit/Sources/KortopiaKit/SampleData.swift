@@ -15,8 +15,10 @@ public enum SampleData {
             let ids = try database.add(sample.card, version: sample.version, count: sample.quantity, at: now.addingTimeInterval(TimeInterval(-index * 86_400)))
             // The last one added is the newest.
             for (id, condition) in zip(ids.reversed(), sample.conditions) { try database.change([id], condition: condition) }
+            for (id, grading) in zip(ids.reversed(), sample.gradings) where grading != nil { try database.change([id], grading: grading) }
         }
         try database.db.write { _ = try PortfolioDatabase.save($0, shares) }
+        try database.store(gradingCompanies)
         try database.pretendSent()
         if history > 0 { try database.store(days(history, worth: worth(samples))) }
         return database
@@ -27,7 +29,8 @@ public enum SampleData {
         samples.reduce(0) { sum, sample in
             guard let price = sample.prices.first(where: { $0.version == sample.version }) else { return sum }
             return (0..<sample.quantity).reduce(sum) { sum, copy in
-                sum + (shares.cents(of: price, condition: copy < sample.conditions.count ? sample.conditions[copy] : "") ?? 0)
+                sum + (shares.cents(of: price, condition: copy < sample.conditions.count ? sample.conditions[copy] : "",
+                                    graded: copy < sample.gradings.count && sample.gradings[copy] != nil) ?? 0)
             }
         }
     }
@@ -114,15 +117,17 @@ public enum SampleData {
         var prices: [VersionPrice]
         /// Of the copies, from the newest on. The rest have none.
         var conditions: [String] = []
+        /// The same. Nil: that one isn't graded.
+        var gradings: [Grading?] = []
     }
 
     private static func sample(_ ref: String, _ name: String, _ number: String, _ setName: String,
                                _ version: String, _ quantity: Int, _ prices: [VersionPrice], language: String = "en",
-                               versions: [String]? = nil, conditions: [String] = []) -> Sample {
+                               versions: [String]? = nil, conditions: [String] = [], gradings: [Grading?] = []) -> Sample {
         let setID = String(ref.prefix { $0 != "-" })
         return Sample(card: SavedCard(id: "\(language)/\(ref)", name: name, number: number, setID: setID, setName: setName,
                                       versions: versions ?? prices.map(\.version)),
-                      version: version, quantity: quantity, prices: prices, conditions: conditions)
+                      version: version, quantity: quantity, prices: prices, conditions: conditions, gradings: gradings)
     }
 
     private static func price(_ version: String, _ eur: Double, _ low: Double) -> VersionPrice {
@@ -210,16 +215,18 @@ public enum SampleData {
         ]
     }
 
-    /// Cards that don't exist: one copy, five in three versions and several conditions, 40, a version that is neither in the card list nor has a
+    /// Cards that don't exist: a slab beside copies that aren't graded, one that is alone, one copy, five in three versions and several conditions, 40, a version that is neither in the card list nor has a
     /// price, a calculated price, and the same id in another language.
     static var invented: [Sample] {
         func moss(_ number: String, _ name: String, _ version: String, _ quantity: Int, _ prices: [VersionPrice], versions: [String]? = nil,
-                  conditions: [String] = []) -> Sample {
-            sample("moss1-\(number)", name, "\(number)/098", "Moss Hollow", version, quantity, prices, versions: versions, conditions: conditions)
+                  conditions: [String] = [], gradings: [Grading?] = []) -> Sample {
+            sample("moss1-\(number)", name, "\(number)/098", "Moss Hollow", version, quantity, prices, versions: versions, conditions: conditions,
+                   gradings: gradings)
         }
         let fernox = [price("normal", 4.2, 1.5), price("reverse", 11.35, 4), price("reverse-cosmos", 26.8, 12)]
         let tidepup = [price("normal", 0.35, 0.05), price("reverse", 1.1, 0.2)]
         let lantern = [price("holo", 18.9, 9)]
+        let glade = [price("holo", 64.2, 30), price("reverse", 8.4, 3)]
         return [
             moss("012", "Pebblit", "normal", 1, [price("normal", 2.4, 0.8), price("reverse", 6.15, 2.5)]),
             moss("034", "Fernox", "normal", 3, fernox, conditions: ["near-mint", "near-mint", "played"]),
@@ -230,6 +237,9 @@ public enum SampleData {
             moss("077", "Lanternip", "holo", 1, lantern),
             moss("077", "Lanternip", "holo-moonlight-stamp", 1, lantern, versions: ["holo"]),
             moss("090", "Cindermaw", "holo", 1, [price("holo", 48.5, 22)], conditions: ["excellent"]),
+            moss("095", "Gladewing", "holo", 4, glade, conditions: ["near-mint", "good", "", "near-mint"],
+                 gradings: [nil, Grading(company: "psa", grade: "9", number: "00000123"), Grading(company: "cgc", grade: "pristine-10", number: "0000000456")]),
+            moss("097", "Duskhorn", "holo", 1, [price("holo", 112, 60)], gradings: [Grading(company: "psa", grade: "10", number: "00000789")]),
             sample("moss1-012", "コイシ", "012/098", "コケの谷", "normal", 2, [price("normal", 1.3, 0.4)], language: "ja"),
         ]
     }

@@ -8,6 +8,7 @@ struct LatestCard: View {
     var tall = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.priceText) private var priceText
+    @Environment(\.gradings) private var gradings
 
     private var trade: Trade { model.trade }
 
@@ -80,10 +81,12 @@ struct LatestCard: View {
             }
         }
         .font(.caption).foregroundStyle(.secondary)
-        let price = HStack(spacing: 4) {
+        let price = HStack(alignment: .firstTextBaseline, spacing: 4) {
             if row.card.numberOnly { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
             Text(verbatim: CardCell.value(row.worth, known: row.known, priceText))
                 .foregroundStyle(row.worth == nil ? .secondary : .primary)
+            // Where it is narrow, the price shrinks a little rather than leaving this unsaid.
+            if row.card.grading != nil, row.worth != nil { AsUngraded().layoutPriority(1) }
         }
         .font(.title3.weight(row.worth == nil ? .regular : .bold))
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
@@ -136,7 +139,7 @@ struct LatestCard: View {
         }
         // One element for VoiceOver, as the rows are.
         return content.accessibilityRepresentation {
-            Button { trade.open(row.id) } label: { Text(row.spoken(priceText, count: count)) }
+            Button { trade.open(row.id) } label: { Text(row.spoken(priceText, gradings, count: count)) }
                 .accessibilityHint(Text("Shows a larger picture"))
                 .accessibilityAction(named: Text("Move to the other side")) { _ = trade.move(row.id) }
                 .accessibilityAction(named: Text("Remove")) { _ = trade.remove(row.id) }
