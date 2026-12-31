@@ -58,7 +58,8 @@ struct GradingList: Equatable {
         if kinds.isEmpty { return nil }
         if kinds.count > 2 { return String(localized: "\(kinds.reduce(0) { $0 + $1.count }) graded") }
         if copies.count == 1 { return name(kinds[0].grading) }
-        return kinds.map { "\($0.count) × \(name($0.grading))" }.joined(separator: ", ")
+        // Broken between two grades and not within one.
+        return kinds.map { "\($0.count) × \(name($0.grading))".replacing(" ", with: "\u{A0}") }.joined(separator: ", ")
     }
 
     /// "1 PSA 9" for each grade, for VoiceOver.

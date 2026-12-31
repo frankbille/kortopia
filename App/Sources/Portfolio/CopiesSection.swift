@@ -273,7 +273,7 @@ private struct NumberRow: View {
         .contextMenu { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = number } }
     }
 
-    private var text: some View { Text("Number \(number)").font(.subheadline).monospacedDigit().foregroundStyle(Color.primary) }
+    private var text: some View { Text("Number \(number)").font(.subheadline).monospacedDigit().foregroundStyle(Color.primary).multilineTextAlignment(.leading) }
 }
 
 /// The system's stepper, which is the same with every text size.

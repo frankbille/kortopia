@@ -85,9 +85,9 @@ struct GradingLists {
         func badge(_ gradings: Grading?...) throws -> String? { gradingList.badge(try copies(gradings)) }
         #expect(try badge() == nil && badge(nil, nil) == nil)
         #expect(try badge(psa()) == "PSA 9")
-        #expect(try badge(psa("9", "00001"), psa("9", "00002")) == "2 × PSA 9")
-        #expect(try badge(psa(), nil) == "1 × PSA 9")
-        #expect(try badge(cgc(), psa()) == "1 × PSA 9, 1 × CGC Pristine 10")
+        #expect(try badge(psa("9", "00001"), psa("9", "00002")) == "2\u{A0}×\u{A0}PSA\u{A0}9")
+        #expect(try badge(psa(), nil) == "1\u{A0}×\u{A0}PSA\u{A0}9")
+        #expect(try badge(cgc(), psa()) == "1\u{A0}×\u{A0}PSA\u{A0}9, 1\u{A0}×\u{A0}CGC\u{A0}Pristine\u{A0}10")
         #expect(try badge(cgc(), psa(), psa("10"), nil, psa()) == "4 graded")
         #expect(try gradingList.counted(copies([cgc(), psa("9", "00001"), nil, psa()])) == ["2 PSA 9", "1 CGC Pristine 10"])
     }
