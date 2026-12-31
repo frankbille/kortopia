@@ -137,7 +137,8 @@ extension SlabDesign {
     )
 
     /// CGC: a black header with the logo and the company's name in caps, a white body. Name, year+set and number
-    /// left; the title, grade and cert right of a thin line; the barcode across the bottom.
+    /// left; the title, grade and cert right of a thin line; the barcode across the bottom, on the label's own
+    /// colour, so that no whiter patch shows behind it.
     static let cgc = SlabDesign(
         columns: [
             Column([.name, .yearSet, .number]),
@@ -148,7 +149,7 @@ extension SlabDesign {
         background: [rgb(0xFAFAF8)],
         text: rgb(0x1A1A1A), dim: rgb(0x1A1A1A).opacity(0.72),
         divider: rgb(0xCCCCCC),
-        code: .barcode, codeInk: (.black, .white),
+        code: .barcode, codeInk: (.black, ink(0xFAFAF8)),
         codeBox: (width: 0.92, height: 0.8),
         factors: [.grade: 0.1],
         capsTitle: true

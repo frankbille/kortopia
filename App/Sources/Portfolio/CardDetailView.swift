@@ -21,6 +21,10 @@ struct CardDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.priceText) private var priceText
 
+    /// The chips under the picture are this wide, and as tall as a slab of that width is. The row is kept at that
+    /// height, so that it takes no room from the picture.
+    private static let chipWidth = 52.0
+
     /// - Parameter version: the one that was tapped, whose lines come first.
     init(portfolio: Portfolio, card: SavedCard, version: String? = nil, cardList: CardList? = nil) {
         (self.portfolio, self.cardList) = (portfolio, cardList)
@@ -138,6 +142,8 @@ struct CardDetailView: View {
             // The -copy launch argument chooses the line in the page's own onAppear, so the first scroll can come
             // from here too: the shown chip is scrolled to whenever the shown line changes, that choice included.
             .onChange(of: shown?.id) { scrollToShown(reader, shown) }
+            // The height of one chip, so that the row takes no room from the picture above it.
+            .frame(height: Self.chipWidth / SlabView.aspect)
         }
     }
 
@@ -159,7 +165,7 @@ struct CardDetailView: View {
                     .overlay(alignment: .bottom) { caption(label) }
             }
         }
-        .frame(width: 52, height: 52 / SlabView.aspect)
+        .frame(width: Self.chipWidth, height: Self.chipWidth / SlabView.aspect)
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(shown ? Color.accentColor : .clear, lineWidth: 2)
