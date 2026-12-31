@@ -226,7 +226,23 @@ A company has judged the card, given it a grade and sealed it in a case, a slab.
 - **It is worth the price as it is**, without a share for its condition. Wherever that is shown, the app says that it is the price of a card that isn't graded. Only totals don't.
 - **It is for one copy.** On a line of several alike it is the newest. Slabs with different numbers have lines of their own, and "+" on one adds a copy with its grade and never its number.
 - **Few taps**: the company that most of the user's slabs are from is chosen beforehand, and all grades show at once. The grade never is chosen beforehand: "10" of one company isn't "10" of another.
-- `Grading` is what #45 needs to draw a slab, and `GradingList` has the names and the company's own words for the grade.
+- `GradingList` has the names and the company's own words for the grade. The slab is drawn as below.
+
+**The slab on the card's page** (`SlabLabel`, `SlabDesign`, `SlabView`). The large picture shows one copy: the slab when its line is graded,
+the card's picture as before otherwise. Opening the page shows the first graded line, else the first; when there are several lines and one is
+graded, a chip per line under the picture chooses another. Lists, the grid, scanning and trade keep the plain picture.
+
+- `SlabLabel` (App/Logic) decides what the label says, from the card, the set's year, the grading and the list; the view only draws it. A company
+  or grade the list doesn't know gets the neutral design, shown by its code. The number is left out of everything printed, as with `Grading`.
+- `SlabDesign` holds one small description per company, found by the company's code: colors, which text sits in which column or row, the code's
+  kind, where the logo goes. `SlabView` draws them all with the same code. The designs imitate the companies' current labels, and BGS's panel
+  color follows its grade. The links they were made from are in the pull request that added them.
+- The code on the label is drawn with the system's generator (CoreImage), only when there is a number: a QR of the company's page
+  (`GradingList.page`), or a barcode of the number. No number: its place is left out. Never invented.
+- The logos are copied into the app by a build phase (`scripts/copy_grading_logos.sh`, rendering through `scripts/render_logo.swift`) when
+  `grading-logos` is in the shared folder; without them the company's name is written as text in the same place. `KORTOPIA_NO_LOGOS` builds
+  without them and `-no-logos` starts without them, which is what `scripts/smoke.sh` passes.
+- VoiceOver says the company and the grade once, and doesn't read the label piece by piece.
 
 **The number on the label** says which slab somebody owns. It is never logged and never in an error: `Grading` leaves it out when it is printed. It is only sent to the user's own server, and to the company when the user opens its page.
 That it is found there doesn't prove anything, as labels are copied. So the app never says "verified", "genuine" or anything like it, with a sign either.
@@ -472,7 +488,7 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
 
 ## The app
 
-- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine` and `CardCopies` (the card's page), `GradingList`, `GradingDraft` and `LabelCode` (graded copies),
+- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine` and `CardCopies` (the card's page), `GradingList`, `GradingDraft`, `SlabLabel` and `LabelCode` (graded copies),
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
@@ -606,6 +622,8 @@ GitHub starts the app.
 - DEBUG: `-screen grading` is the card page with the grading sheet open for the first line that isn't graded of `-card`, with `-grade psa/9/00000123` chosen in it, the later parts left out as
   wished. `grading-edit` is the sheet of a graded line, `grading-help` with its help open, and `grading-code` with the camera for the label, where `-code <text>` is read as a QR code,
   `-shopcode <digits>` as a shop's code, and `-camera denied` is the camera turned off.
+- DEBUG: on the card screen, `-copy <n>` shows the copy of the n-th line (0 first) in the large picture, and `-no-logos` writes the company's name as text where its logo would be, also when
+  logos are built into the app.
 - DEBUG: `-screen set` opens the set `-set <id>` (without it `sv03.5`), `set-card` also the preview of the missing card
   `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
