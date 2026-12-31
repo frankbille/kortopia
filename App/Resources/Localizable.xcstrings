@@ -2380,12 +2380,12 @@
         }
       }
     },
-    "This isn't the card you're holding. It's in another language, so the number and price can be different." : {
+    "This isn't the card you're holding, so the number and price can be different." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det er ikke det kort, du holder. Det er på et andet sprog, så nummer og pris kan være anderledes."
+            "value" : "Det er ikke det kort, du holder, så nummer og pris kan være anderledes."
           }
         }
       }
@@ -2606,6 +2606,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vi kender billedet, men ikke på traditionelt kinesisk"
+          }
+        }
+      }
+    },
+    "We know this picture, but not this card" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi kender billedet, men ikke kortet"
           }
         }
       }

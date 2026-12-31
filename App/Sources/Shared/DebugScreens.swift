@@ -199,6 +199,7 @@ enum DebugScreens {
             if let shown = lookalikes().first(where: { $0.id == id(DebugLaunch.card ?? "zh-tw/moss2-041") }) { model.lookCloser(shown) }
         case "known-picture-english":
             model.receive(ScanUpdate(present: true, other: true, foreign: .latin, samePicture: lookalikes().filter { !$0.isEnglish }))
+        case "known-picture-unread": model.receive(ScanUpdate(present: true, other: true, samePicture: lookalikes()))
         case "denied": scanner.camera = .denied
         case "recent":
             recent()

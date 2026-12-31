@@ -689,6 +689,22 @@ struct KnownPictures {
         #expect(model.state == .idle)
     }
 
+    @Test func aCardWhoseTextCannotBeRead() {
+        var update = held
+        update.foreign = nil
+        model.receive(update)
+        #expect(model.state == .knownPicture(nil, [japanese, english]))
+        // The language is added when it can be read after all, and not taken away again.
+        model.receive(held)
+        #expect(model.state == shown)
+        model.receive(update)
+        #expect(model.state == shown)
+        // It can be in any language, so also in one that is still coming.
+        let model = ScanModel(portfolio: portfolio(), known: KnownCards(coming: ["ja"]))
+        model.receive(update)
+        #expect(model.state == .otherLanguage(nil, coming: true))
+    }
+
     @Test func aNumberFromNoSetWhileCardsAreComing() {
         let model = ScanModel(portfolio: portfolio(), known: KnownCards(coming: ["zh-tw"]))
         model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))

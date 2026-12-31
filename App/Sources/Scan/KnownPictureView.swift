@@ -16,7 +16,7 @@ struct KnownPictureView: View {
                         Text.name(of: card).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Text(verbatim: "\(card.setLabelWithLanguage) · \(card.displayNumber)").font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Label("This isn't the card you're holding. It's in another language, so the number and price can be different.",
+                    Label("This isn't the card you're holding, so the number and price can be different.",
                           systemImage: "info.circle")
                         .font(.callout)
                 }

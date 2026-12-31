@@ -73,10 +73,11 @@ final class ScanModel {
         /// - Parameter coming: some cards are still being fetched, and it may be one of them.
         case unknownSet(String, coming: Bool)
         /// The card is written with this, and there is none like it that is.
-        /// - Parameter coming: cards in that language are still being fetched.
-        case otherLanguage(CardScript, coming: Bool)
-        /// The same, but cards in other languages have its picture. None of them is the card in the hand.
-        case knownPicture(CardScript, [Card])
+        /// Nil when its text couldn't be read.
+        /// - Parameter coming: cards in that language are still being fetched, or in any when it isn't known.
+        case otherLanguage(CardScript?, coming: Bool)
+        /// The same, but other cards have its picture. None of them is the card in the hand.
+        case knownPicture(CardScript?, [Card])
         /// There are no cards to scan with yet.
         case fetching(KnownCards.Fetching)
         case found(ScanResult)
@@ -100,7 +101,7 @@ final class ScanModel {
     }
 
     private enum Phase: Equatable {
-        case idle, looking, unknownSet(String), otherLanguage(CardScript), knownPicture(CardScript, [Card]), found, choose([Card]), failed(String)
+        case idle, looking, unknownSet(String), otherLanguage(CardScript), knownPicture(CardScript?, [Card]), found, choose([Card]), failed(String)
     }
 
     private struct Current {
@@ -182,7 +183,7 @@ final class ScanModel {
         }
     }
 
-    private func coming(_ script: CardScript) -> Bool { known.coming.contains { script.fits($0) } }
+    private func coming(_ script: CardScript?) -> Bool { known.coming.contains { script?.fits($0) != false } }
 
     private static func ids(_ cards: [Card]) -> Set<String> { Set(cards.map(\.id)) }
 
@@ -289,7 +290,9 @@ final class ScanModel {
             leftPicture = nil
         }
         // The same card: the others stay as they are, so that none of them moves under a finger.
-        if case .knownPicture(_, let cards) = phase, update.present, same == Self.ids(cards) {
+        if case .knownPicture(let script, let cards) = phase, update.present, same == Self.ids(cards) {
+            // Its text may have become readable.
+            if let foreign = update.foreign, foreign != script { phase = .knownPicture(foreign, cards) }
             others = 0
             absences = 0
             return
@@ -297,9 +300,8 @@ final class ScanModel {
         others = update.other ? others + 1 : 0
         let seen = update.present && (update.other || !discarded)
         absences = seen ? 0 : absences + 1
-        let seeing = update.foreign.map { foreign in
-            update.samePicture.isEmpty ? Phase.otherLanguage(foreign) : .knownPicture(foreign, update.samePicture.map(portfolio.named))
-        } ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
+        let seeing = !update.samePicture.isEmpty ? Phase.knownPicture(update.foreign, update.samePicture.map(portfolio.named))
+            : update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
         // But not while another card is being held up: nobody must add the previous one by mistake.
         if stays {
             guard others >= Self.otherUpdates else { return }

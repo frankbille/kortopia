@@ -51,7 +51,7 @@ struct ResultPanel: View {
     }
 
     /// Cards with the same picture as the one in the hand. Faded, so that none of them passes for a found card.
-    private func knownPicture(_ script: CardScript, _ cards: [Card]) -> some View {
+    private func knownPicture(_ script: CardScript?, _ cards: [Card]) -> some View {
         // Each says its language: that is what tells them from the card in the hand.
         row(Self.knownPicture(script), cards, mixed: true, pictureOpacity: 0.6, leave: model.leaveKnownPicture, tap: model.lookCloser)
     }
@@ -112,8 +112,8 @@ struct ResultPanel: View {
         return Notice(text: Text("\(number): some cards haven't been fetched yet"), detail: hindrance)
     }
 
-    static func otherLanguage(_ script: CardScript, coming: Bool, hindrance: String?) -> Notice {
-        let language = LanguageName.name(script)
+    static func otherLanguage(_ script: CardScript?, coming: Bool, hindrance: String?) -> Notice {
+        let language = script.flatMap(LanguageName.name)
         guard coming else {
             return Notice(text: language.map { Text("\($0): that card isn't in Kortopia yet") } ?? Text("That card isn't in Kortopia yet"))
         }
@@ -125,8 +125,9 @@ struct ResultPanel: View {
     }
 
     /// Whole sentences, as the language can't be put into one in Danish.
-    static func knownPicture(_ script: CardScript) -> Text {
+    static func knownPicture(_ script: CardScript?) -> Text {
         switch script {
+        case nil: Text("We know this picture, but not this card")
         case .latin: Text("We know this picture, but not in this language")
         case .japanese: Text("We know this picture, but not in Japanese")
         case .traditional: Text("We know this picture, but not in Traditional Chinese")

@@ -26,7 +26,7 @@ import Foundation
 /// and `other-language` a card in a language that has none like it, `other-language-coming` while those are still being fetched,
 /// `other-language-no-answer` when they can't come. `unknown-set-coming` and `unknown-set-no-answer` are the same of a number from no set.
 /// `known-picture` is a card in Simplified Chinese whose picture other languages have, `known-picture-preview` with one of them open
-/// (`-card <id>` another), and `known-picture-english` one written with Latin letters. `trade-known-picture` and
+/// (`-card <id>` another), `known-picture-english` one written with Latin letters, and `known-picture-unread` one whose text can't be read. `trade-known-picture` and
 /// `trade-unknown-set-no-answer` are two of these in trade mode.
 /// Ids can begin with a language, as in `-card ja/SV2a-025` and `-set ja/SV2a`. In trade mode `-card <id,id>` puts those on top of our
 /// side, `trade` also scans the first last, and `trade-list` is then our list.
@@ -34,7 +34,7 @@ import Foundation
 /// `number-only` is the card that `scan` shows, recognised by its number alone. `wrong-card` is the search after "Wrong card" for the card that `scan` shows.
 /// `choose-language` offers cards in three languages, `-card <id>` also opens one of them large.
 /// Screens: fetching, fetching-no-answer, other-language, other-language-coming, other-language-no-answer, unknown-set-coming, unknown-set-no-answer,
-/// known-picture, known-picture-preview, known-picture-english, trade-known-picture, trade-unknown-set-no-answer, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
+/// known-picture, known-picture-preview, known-picture-english, known-picture-unread, trade-known-picture, trade-unknown-set-no-answer, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
 /// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, number-only, wrong-card, choose, choose-preview, choose-language, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
 /// set-unknown, card, condition-help, grading, grading-edit, grading-help, grading-code, portfolio-empty, database-error, address, providers, no-user, settings, currency, sign-in-again, first-sync,
 /// no-answer.

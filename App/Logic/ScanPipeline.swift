@@ -14,7 +14,7 @@ nonisolated struct ScanUpdate: Sendable, Equatable {
     var unknownNumber: String?
     /// What the card is written with, when none like it is there in such a language.
     var foreign: CardScript?
-    /// With `foreign`: cards in other languages with the same picture, the best first.
+    /// Cards with the same picture as one that isn't there, the best first. Without `foreign` its text couldn't be read.
     var samePicture: [Card] = []
     /// Names the saved frame, for `accept` and `choose`.
     var stamp: String?
