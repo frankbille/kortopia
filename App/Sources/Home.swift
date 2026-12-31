@@ -108,6 +108,11 @@ final class Home {
         ready = true
         guard !closed else { return }
         if active { opened() }
+        #if DEBUG
+        if let seen = DebugLaunch.seen, let store {
+            DebugSeen.run(seen, index: { [catalog] in try? KnownCards.index(store, catalog) }, into: scanner.pipeline)
+        }
+        #endif
         // Ready for when the portfolio is opened.
         Task {
             scanner.model.trade.load()
