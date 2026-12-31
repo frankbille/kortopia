@@ -231,7 +231,9 @@ A company has judged the card, given it a grade and sealed it in a case, a slab.
 **The slab on the card's page** (`SlabLabel`, `SlabDesign`, `SlabView`, `CopyChoice`, `ChipText`). The large picture shows one copy: the slab when its line is graded,
 the card's picture as before otherwise. Opening the page shows the first line of the version that was tapped, else the first graded line, else the
 first; when there are several lines and one is graded, a chip per line under the picture chooses another, and the row scrolls to the shown chip.
-The choice follows its copy when lines merge or are removed (`CopyChoice`, with tests). Lists, the grid, scanning and trade keep the plain picture.
+The choice keeps all of the line's copies, oldest first, so that it follows the line when lines merge or are removed and when another device takes
+its oldest copy away. A saved change to the line that is shown keeps it as the choice, one copy when the change is to one, so that the picture
+follows what was changed (`CopyChoice` and `CardCopies`, with tests). Lists, the grid, scanning and trade keep the plain picture.
 
 - `SlabLabel` (App/Logic) decides what the label says, from the card, the set's release date, the grading and the list; the view only draws it. A company
   or grade the list doesn't know gets the neutral design, shown by its code. The number is left out of everything printed, as with `Grading`.

@@ -10,7 +10,7 @@ final class CardCopies {
     let card: SavedCard
     /// Something was to be done to a copy that isn't as it was shown. "Your portfolio has just changed".
     private(set) var changedElsewhere = false
-    /// Which line's picture is shown, chosen on a chip.
+    /// Which line's picture is shown: chosen on a chip, or kept on a change to the line that was shown.
     private(set) var choice: CopyChoice
     @ObservationIgnored private let opened: String?
     @ObservationIgnored private let now: () -> Date
@@ -33,6 +33,26 @@ final class CardCopies {
     var lines: [CopyLine] { portfolio.lines(of: card.id, first: opened, order: versions) }
     var versions: [String] { portfolio.versions(of: card, listed: listed) }
 
+    /// The line whose picture is shown, as the choice resolves it now.
+    private var shownLine: CopyLine? { choice.line(in: lines) }
+
+    /// Keeps the picture on the line that was shown when a saved change is made to it: the choice is set to what
+    /// was changed, so that the picture follows it into another line instead of jumping to another copy. One copy
+    /// for `.one`, the line's copies otherwise. `shown` is the line that was shown before the change.
+    private func keepShown(_ line: CopyLine, _ which: Portfolio.Which, saved: Bool, shown: CopyLine?) {
+        if which == .one, saved, shown?.id == line.id, let copy = line.copies.first {
+            choice.choose(copyID: copy.id, version: line.version)
+        } else {
+            keepShown([line], saved: saved, shown: shown)
+        }
+    }
+
+    /// Among several lines, the one that was shown.
+    private func keepShown(_ lines: [CopyLine], saved: Bool, shown: CopyLine?) {
+        guard saved, let shown, lines.contains(where: { $0.id == shown.id }) else { return }
+        choice.choose(shown)
+    }
+
     var names: [String: String] {
         VersionName.names(Portfolio.unique(versions + (portfolio.prices[card.id]?.prices.map(\.version) ?? [])))
     }
@@ -51,7 +71,10 @@ final class CardCopies {
 
     @discardableResult
     func addOne(to line: CopyLine) -> Bool {
-        !paused && added(portfolio.addOne(like: line, card))
+        guard !paused else { return false }
+        let shown = shownLine, saved = portfolio.addOne(like: line, card)
+        keepShown(line, .all, saved: saved, shown: shown)
+        return added(saved)
     }
 
     /// Only for a line of several: the last copy is asked about first, and goes by `remove`.
@@ -59,14 +82,22 @@ final class CardCopies {
     func removeOne(from line: CopyLine) -> Bool {
         // As it is by now: the second of two quick taps can still be about the line before the first one.
         let line = lines.first { $0.id == line.id } ?? line
-        return !paused && line.count > 1 && came(of: portfolio.change(line, .one, .remove))
+        guard !paused, line.count > 1 else { return false }
+        let shown = shownLine, result = portfolio.change(line, .one, .remove)
+        keepShown(line, .all, saved: result == .done, shown: shown)
+        return came(of: result)
     }
 
     // From a menu. It is drawn anew while it is open, so another choice may have come under the finger too: that is said.
 
     @discardableResult
     func change(_ line: CopyLine, _ which: Portfolio.Which, _ change: CopyChange) -> Bool {
-        chosen { portfolio.change(line, which, change) }
+        let shown = shownLine
+        return chosen {
+            let result = portfolio.change(line, which, change)
+            keepShown(line, which, saved: result == .done, shown: shown)
+            return result
+        }
     }
 
     /// All copies of these lines. A condition is only for those that aren't graded.
@@ -74,7 +105,12 @@ final class CardCopies {
     func change(_ lines: [CopyLine], _ change: CopyChange) -> Bool {
         var lines = lines
         if case .condition = change { lines.removeAll { $0.grading != nil } }
-        return chosen { portfolio.change(lines, change) }
+        let shown = shownLine
+        return chosen {
+            let result = portfolio.change(lines, change)
+            keepShown(lines, saved: result == .done, shown: shown)
+            return result
+        }
     }
 
     /// The one of the line's copies that `grade` is about.
@@ -83,7 +119,11 @@ final class CardCopies {
     /// Grades one copy, or with nil takes its grading away. After a sheet, so it doesn't wait, and `line` is as it was when the sheet was
     /// opened: a copy that isn't like that any more is left alone.
     @discardableResult
-    func grade(_ line: CopyLine, _ grading: Grading?) -> Bool { came(of: portfolio.change(line, .one, .grading(grading))) }
+    func grade(_ line: CopyLine, _ grading: Grading?) -> Bool {
+        let shown = shownLine, result = portfolio.change(line, .one, .grading(grading))
+        keepShown(line, .one, saved: result == .done, shown: shown)
+        return came(of: result)
+    }
 
     private func chosen(_ change: () -> Portfolio.CopyResult) -> Bool {
         if paused {
@@ -95,7 +135,11 @@ final class CardCopies {
 
     /// After a question, which is about the lines it was asked with, so it doesn't wait.
     @discardableResult
-    func remove(_ lines: [CopyLine]) -> Bool { came(of: portfolio.change(lines, .remove)) }
+    func remove(_ lines: [CopyLine]) -> Bool {
+        let shown = shownLine, result = portfolio.change(lines, .remove)
+        keepShown(lines, saved: result == .done, shown: shown)
+        return came(of: result)
+    }
 
     @discardableResult
     func add(version: String) -> Bool { added(portfolio.add(card, version: version)) }

@@ -3,25 +3,33 @@ import KortopiaKit
 
 /// Which line's picture the card's page shows. Decided here, with tests; the view only draws it.
 struct CopyChoice: Equatable {
-    /// The copy whose line was chosen on a chip, by its id, and the version that line was in. Nil: no chip was tapped.
-    private(set) var chosen: (id: String, version: String)?
+    /// The copies of the chosen line, oldest first, and the version that line was in. Nil: no chip was tapped and
+    /// no change has kept the shown line.
+    private(set) var chosen: (ids: [String], version: String)?
     /// The version the page was opened from, whose lines come first.
     let opened: String?
 
     init(opened: String?) { self.opened = opened }
 
-    /// Shows the line of a chip. The line's id is its oldest copy, so the choice follows the line while that copy is in it.
-    mutating func choose(_ line: CopyLine) { chosen = (line.id, line.version) }
+    /// Shows the line of a chip. All of the line's copies are kept, oldest first, so that the choice follows the
+    /// line while any of them is in it, also when another device has taken its oldest copy away.
+    mutating func choose(_ line: CopyLine) { chosen = (line.copies.reversed().map(\.id), line.version) }
+
+    /// Keeps the picture on one copy that a change was made to, by its id and the version its line was in.
+    mutating func choose(copyID: String, version: String) { chosen = ([copyID], version) }
 
     /// The line to show, in order:
-    /// 1. the line that contains the chosen copy (also when its line has merged into another, e.g. when its grading was taken away);
-    /// 2. the first line of the chosen copy's version;
+    /// 1. the line that contains a chosen copy, the oldest first (also when its line has merged into another, e.g.
+    ///    when its grading was taken away);
+    /// 2. the first line of the chosen copies' version;
     /// 3. the first line of the opened version;
     /// 4. the first graded line;
     /// 5. the first line. Nil when there are no lines.
     func line(in lines: [CopyLine]) -> CopyLine? {
         if let chosen {
-            if let line = lines.first(where: { $0.copies.contains { $0.id == chosen.id } }) { return line }
+            for id in chosen.ids {
+                if let line = lines.first(where: { $0.copies.contains { $0.id == id } }) { return line }
+            }
             if let line = lines.first(where: { $0.version == chosen.version }) { return line }
         }
         if let opened, let line = lines.first(where: { $0.version == opened }) { return line }
@@ -33,6 +41,6 @@ struct CopyChoice: Equatable {
 
     /// A tuple is not Equatable, so the parts are compared.
     static func == (lhs: CopyChoice, rhs: CopyChoice) -> Bool {
-        lhs.opened == rhs.opened && lhs.chosen?.id == rhs.chosen?.id && lhs.chosen?.version == rhs.chosen?.version
+        lhs.opened == rhs.opened && lhs.chosen?.ids == rhs.chosen?.ids && lhs.chosen?.version == rhs.chosen?.version
     }
 }
