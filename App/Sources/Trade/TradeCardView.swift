@@ -11,6 +11,7 @@ struct TradeCardView: View {
     @State private var help = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.priceText) private var priceText
+    @Environment(\.gradings) private var gradings
 
     init(trade: Trade, portfolio: Portfolio, id: UUID) {
         (self.trade, self.portfolio, self.id) = (trade, portfolio, id)
@@ -33,18 +34,23 @@ struct TradeCardView: View {
     private func footer(_ row: Trade.Comparison.Row) -> some View {
         VStack(spacing: 10) {
             VStack(spacing: 0) {
-                ConditionMenu(title: Text("Condition"), condition: row.card.condition, help: { help = true }) { trade.setCondition($0, of: id) }
+                ConditionMenu(title: Text("Condition"), condition: row.card.condition, grading: row.card.grading, graded: trade.gradings(for: id),
+                              chooseGrading: { trade.setGrading($0, of: id) }, help: { help = true }) { trade.setCondition($0, of: id) }
                     .frame(minHeight: 44)
                 Divider()
                 LabeledContent("Price") {
-                    Text(verbatim: CardCell.value(row.worth, known: row.known, priceText)).monospacedDigit()
-                        .foregroundStyle(row.worth == nil ? .secondary : .primary)
-                        .fontWeight(row.worth == nil ? .regular : .bold)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(verbatim: CardCell.value(row.worth, known: row.known, priceText)).monospacedDigit()
+                            .foregroundStyle(row.worth == nil ? .secondary : .primary)
+                            .fontWeight(row.worth == nil ? .regular : .bold)
+                        if row.card.grading != nil, row.worth != nil { AsUngraded() }
+                    }
                 }
                 .frame(minHeight: 44)
                 // One element: the label is otherwise also read by itself.
                 .accessibilityRepresentation {
-                    Text(verbatim: "\(String(localized: "Price")), \(CardCell.spoken(row.worth, known: row.known, priceText))")
+                    Text(verbatim: "\(String(localized: "Price")), \(CardCell.spoken(row.worth, known: row.known, priceText))"
+                         + (row.card.grading != nil && row.worth != nil ? ", " + String(localized: "as ungraded") : ""))
                 }
             }
             .padding(.horizontal, 16)

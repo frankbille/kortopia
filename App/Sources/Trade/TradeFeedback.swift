@@ -5,6 +5,7 @@ import SwiftUI
 struct TradeFeedback: ViewModifier {
     let trade: Trade
     @Environment(\.priceText) private var priceText
+    @Environment(\.gradings) private var gradings
 
     private struct Place: Equatable {
         let id: UUID
@@ -61,8 +62,10 @@ struct TradeFeedback: ViewModifier {
     private func announceScan() {
         guard let id = trade.latestID, let row = trade.row(id) else { return }
         let card = row.card.card
+        let slab = row.card.grading.map { [gradings.name($0)] } ?? []
+        let ungraded = row.card.grading != nil && row.worth != nil ? [String(localized: "as ungraded")] : []
         announce(CardLabel.list([AttributedString(row.card.side.name), card.spokenName]
-            + [card.setLabel, card.number, CardCell.spoken(row.worth, known: row.known, priceText)].map { AttributedString($0) }))
+            + ([card.setLabel, card.number] + slab + [CardCell.spoken(row.worth, known: row.known, priceText)] + ungraded).map { AttributedString($0) }))
     }
 
     private func announceFinished(_ plan: TradePlan) {
