@@ -15,7 +15,7 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 away, from the graded ones. /portfolio?person= says of each graded copy the company and grade, and whether it has a number, but never the number. A server from before gradings refuses.
 /portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
 /rates?day=YYYY-MM-DD&DKK=&USD= /rates/none
-/scans?person= /scans/delete?person= (as another device) /login?person= (the password; keeper can sign in to /backoffice, where the page Scans is)
+/scans?person= /scans/delete?person= (as another device) /login?person= (the name and password)
 /picture?person=&is=face|other|none|gone|html|huge|slow|error|moved|etag /picture/log /picture/log/clear
 The first prices are dated 7 days ago, and /next-day moves on a day at a time, up to today. With --history they are DAYS ago, and every day up to today is
 delivered before READY, about 2% of the prices moving each day, and all of them on the first day and today. A day is one in Central Europe, as for the server.
@@ -33,7 +33,7 @@ is another picture, none takes the claim away (at the next sign-in, as every cha
 a Content-Length, slow a byte a second, error 503, moved a redirect to the host 127.0.0.1, and etag has an ETag and answers 304. /picture/log has every
 request for a picture with all its headers.
 /scans is what the server has saved of a person's scans, and their replays. /log has the whole request of everything the app sent about scans. With --no-scans
-the server takes none.
+the server takes none. mira can also open https://localhost:<port>/backoffice, where the page Scans is.
 Runs until Ctrl-C, and then removes everything it started. Nothing in the data is real.
 """
 import argparse, base64, colorsys, datetime, glob, gzip, hashlib, html, http.client, json, os, random, re, secrets, shutil, signal, socket, ssl, struct
@@ -152,7 +152,8 @@ def provider(config, port, host):
             claims = {"iss": issuer, "aud": config["client"], "sub": "try-" + name, "iat": int(time.time()), "exp": int(time.time()) + 300, "nonce": nonce,
                       "email": name + "@example.org", "email_verified": True, "preferred_username": name}
             if name in pictured: claims["picture"] = f"{config['pictures']}/people/{name}/picture"
-            if config["group"]: claims["groups"] = ["others"] if name == "nova" else ["users"]
+            claims["groups"] = ["admins"] if name == "mira" else []
+            if config["group"]: claims["groups"].append("others" if name == "nova" else "users")
             self.reply(200, {"access_token": secrets.token_urlsafe(16), "token_type": "Bearer", "expires_in": 300, "id_token": sign(claims)})
 
     serve(Provider, port, host)
@@ -822,7 +823,7 @@ def main():
         kortopia = Kortopia(port + 1, sets, cards, amounts, pick, args.history)
         settings = {"ADMIN_USERNAME": "keeper", "ADMIN_PASSWORD": kortopia.passwords["keeper"], "PUBLIC_URL": f"https://localhost:{port}",
                     "OIDC_MAIN_ISSUER": f"http://localhost:{port + 2}", "OIDC_MAIN_CLIENTID": config["client"], "OIDC_MAIN_CLIENTSECRET": config["secret"],
-                    "OIDC_MAIN_NAME": "Try provider", "DB_URL": f"jdbc:postgresql://localhost:{port + 4}/kortopia", "DB_USER": "kortopia",
+                    "OIDC_MAIN_NAME": "Try provider", "OIDC_MAIN_ADMINSGROUP": "admins", "DB_URL": f"jdbc:postgresql://localhost:{port + 4}/kortopia", "DB_USER": "kortopia",
                     "DB_PASSWORD": secrets.token_hex(24), "EXCHANGE_RATES": "false", "SCAN_RESULTS": str(not args.no_scans).lower(), **({"OIDC_MAIN_USERSGROUP": "users"} if args.group else {})}
         env = {"SERVER_PORT": str(port + 1), **{"KORTOPIA_" + name: value for name, value in settings.items()}}
         name = "kortopia-try-" + secrets.token_hex(4)
