@@ -83,6 +83,37 @@ struct ReadingTheScanLog {
     }
 }
 
+struct WhatIsSentOfTheScanLog {
+    private func revision(_ events: String...) -> Int? { SavedScan.read(Data(([scanned] + events).joined(separator: "\n").utf8)).first?.revision }
+
+    @Test func theRevisionIsTheNumberOfLinesAboutTheScan() {
+        #expect(revision() == 1)
+        #expect(revision(line("picked", "1", "moss1-012")) == 2)
+        #expect(revision(line("confirmed", "1", "moss1-012"), line("undone", "1"), line("confirmed", "1", "moss1-012")) == 4)
+        // Lines about other frames don't count, and nor do damaged ones.
+        #expect(revision(line("confirmed", "2", "moss1-012"), "not json", #"{"event":"wrong","fra"#) == 1)
+    }
+
+    @Test func linesOfOtherVersionsAndDuplicatesCount() {
+        #expect(revision(line("praised", "1")) == 2)
+        #expect(revision(line("praised", "1"), line("praised", "2"), line("confirmed", "1", "moss1-012")) == 3)
+        #expect(revision(line("scan", "1", "moss1-034")) == 2)
+        #expect(revision(line("confirmed", "1", "moss1-012"), line("confirmed", "1", "moss1-012")) == 3)
+    }
+
+    @Test func onlyTheScansOfAPile() {
+        let mine = #"{"event":"abandoned","frame":"2","pile":"a"}"#, theirs = #"{"event":"abandoned","frame":"3","pile":"b"}"#
+        let log = Data([scanned, mine, theirs, line("confirmed", "2", "moss1-012"), line("wrong", "3")].joined(separator: "\n").utf8)
+        #expect(SavedScan.read(log, pile: "a").map(\.frame) == ["2"])
+        #expect(SavedScan.read(log, pile: "a").first?.revision == 2)
+        #expect(SavedScan.read(log, pile: "b").map(\.truth) == [.wrong])
+        #expect(SavedScan.read(log, pile: "c").isEmpty)
+        // Without one, all of them, also the lines from before there were piles.
+        #expect(SavedScan.read(log).map(\.frame) == ["1", "2", "3"])
+        #expect(SavedScan.read(log).first?.line.pile == nil)
+    }
+}
+
 struct WritingTheScanLog {
     @Test func everyFieldComesBack() throws {
         var line = ScanLogLine(.scan, frame: "1")
@@ -94,6 +125,7 @@ struct WritingTheScanLog {
         line.numbers = ["12/198"]
         line.stamped = true
         (line.app, line.system, line.device, line.data) = ("1.0", "26.1", "iPhone", "1")
+        line.pile = "a"
         let data = try JSONEncoder().encode(line)
         #expect(try JSONDecoder().decode(ScanLogLine.self, from: data) == line)
         // As they were, even when that isn't the order of their similarity.

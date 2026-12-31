@@ -9,6 +9,8 @@ struct PortfolioView: View {
 
     @AppStorage("portfolioSort") private var order = Portfolio.Order(.newest)
     @State private var search = ""
+    /// Whether the question about scan results is there. Decided only when the portfolio appears, so that it never comes up under a finger.
+    @State private var ask = false
     @State private var open: PortfolioEntry?
     @State private var openSet: SetModel?
     @State private var showSettings = ["settings", "currency"].contains(DebugLaunch.screen)
@@ -31,6 +33,7 @@ struct PortfolioView: View {
                 .navigationDestination(item: $openSet) { SetView(portfolio: portfolio, model: $0) }
         }
         .onAppear {
+            ask = mayAsk
             portfolio.prices.load(portfolio.entries.map(\.card.id))
             home.history.load()
             if let screen = DebugLaunch.screen, ["card", "condition-help", "grading", "grading-edit", "grading-help", "grading-code"].contains(screen) {
@@ -70,6 +73,12 @@ struct PortfolioView: View {
         }
     }
 
+    /// A good moment to ask about scan results: nothing else wants the user's attention.
+    private var mayAsk: Bool {
+        let sync = home.sync, trade = home.scanner.model.trade
+        return home.results.mayAsk && !sync.signedOut && sync.trouble == nil && !sync.isFirst && !trade.isOn && trade.cards.isEmpty && search.isEmpty
+    }
+
     @ViewBuilder private var empty: some View {
         if home.sync.isFirst {
             // Not "no cards": they are on their way.
@@ -106,6 +115,7 @@ struct PortfolioView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 notice
+                if ask, home.results.state.answer == nil, search.isEmpty { ScanResultsQuestion(results: home.results) }
                 ValueView(portfolio: portfolio, history: home.history)
                 LazyVGrid(columns: CardCell.columns(typeSize), spacing: 20, pinnedViews: [.sectionHeaders]) {
                     ForEach(groups) { group in

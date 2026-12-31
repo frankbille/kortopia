@@ -70,9 +70,21 @@ enum DebugScreens {
         }
         if screen?.hasSuffix("no-answer") == true { known.trouble = { SyncModel.Trouble.noAnswer.text } }
         let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync, known: known,
-                        scans: screen == "settings" ? sampleScans() : nil, picture: UserPicture(image: DebugLaunch.avatar ? sampleAvatar() : nil))
+                        scans: screen == "settings" ? sampleScans() : nil, picture: UserPicture(image: DebugLaunch.avatar ? sampleAvatar() : nil),
+                        results: ScanResults(sample: sampleResults()))
         prepare(portfolio: portfolio, scanner: home.scanner)
         return home
+    }
+
+    private static func sampleResults() -> ScanResultsState {
+        let since = Date().addingTimeInterval(-2 * 86_400)
+        return switch DebugLaunch.results {
+        case "ask": ScanResultsState(since: since, takes: true)
+        case "on": ScanResultsState(answer: true, since: since, takes: true, count: 128)
+        case "off": ScanResultsState(answer: false, since: since, takes: true, count: 128)
+        case "closed": ScanResultsState(answer: true, since: since, takes: false, count: 128)
+        default: ScanResultsState()
+        }
     }
 
     /// A hill under a sun, drawn here: a picture that nobody owns, and that can be told apart when small.

@@ -89,7 +89,10 @@ public struct ScanTracker: Sendable {
             absent += 1
             var event = Event.none
             if absent >= Self.goneFrames {
-                if attemptFrames >= Self.abandonedFrames { event = .abandoned }
+                if attemptFrames >= Self.abandonedFrames {
+                    event = .abandoned
+                    endAttempt(now)
+                }
                 restart(); accepted = nil; settled = []
             }
             return event
@@ -126,6 +129,7 @@ public struct ScanTracker: Sendable {
                 if twins.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
                 accepted = nil
                 settled = Set(alike + [card.id])
+                endAttempt(now)
                 restart()
                 return .choose(twins)
             }
@@ -187,6 +191,7 @@ public struct ScanTracker: Sendable {
         }
         if tieStreak >= Self.chooseFrames {
             settled = Set(alike)
+            endAttempt(now)
             restart()
             return .choose(Array(offered.prefix(Self.choices)))
         }
@@ -258,13 +263,15 @@ public struct ScanTracker: Sendable {
     private mutating func accept(_ card: Card, _ how: Match, _ alike: [String], _ now: Double) -> Event {
         accepted = card
         settled = Set(alike + [card.id])
-        lastAttempt = (now - (attemptStart ?? now), max(attemptFrames, 1))
+        endAttempt(now)
         restart()
         return .accept(card, how: how)
     }
 
-    /// Duration and frame count of the attempt that led to the latest accept.
+    /// Duration and frame count of the attempt that led to the latest accept or question, or was given up.
     public private(set) var lastAttempt: (ms: Double, frames: Int) = (0, 1)
+
+    private mutating func endAttempt(_ now: Double) { lastAttempt = (now - (attemptStart ?? now), max(attemptFrames, 1)) }
 
     private mutating func restart() {
         attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; scripts = [:]; stamps = 0; stampedIDs = []
