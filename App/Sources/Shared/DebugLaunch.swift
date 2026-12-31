@@ -17,6 +17,10 @@ import Foundation
 /// (such as USD) is the currency that has been chosen: the app reads it as it reads the saved choice.
 /// `-history <days>` is how many days the server has values for, 500 without it: 1 is only today, 0 none.
 /// `condition-help` is the card screen with the help about the conditions.
+/// `grading` is the card screen with the sheet about grading open on the first copy of `-card` that isn't graded, and `-grade psa/9/00000123` chosen
+/// in it, of which the later parts can be left out. `grading-edit` is that of the first graded copy, `grading-help` with the help open, and
+/// `grading-code` with the reader of the label over it, to which `-code <text>` is given as a QR code and `-shopcode <text>` as an EAN one.
+/// `-camera denied` is as when the camera isn't allowed.
 /// `sign-in-again` is the portfolio when the session has ended, `first-sync` before the cards have come, and `no-answer` when they can't.
 /// `fetching` is the scanner before its cards have come, of which `-share <0 to 1>` is there, `fetching-no-answer` when they can't come,
 /// and `other-language` a card in a language that has none like it, `other-language-coming` while those are still being fetched.
@@ -26,7 +30,7 @@ import Foundation
 /// `choose-language` offers cards in three languages, `-card <id>` also opens one of them large.
 /// Screens: fetching, fetching-no-answer, other-language, other-language-coming, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
 /// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, choose, choose-preview, choose-language, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
-/// set-unknown, card, condition-help, portfolio-empty, database-error, address, providers, no-user, settings, currency, sign-in-again, first-sync,
+/// set-unknown, card, condition-help, grading, grading-edit, grading-help, grading-code, portfolio-empty, database-error, address, providers, no-user, settings, currency, sign-in-again, first-sync,
 /// no-answer.
 enum DebugLaunch {
     static let preview = ProcessInfo.processInfo.arguments.contains("-preview")
@@ -41,6 +45,10 @@ enum DebugLaunch {
     static let avatar = value("avatar") != nil
     static let share = value("share").flatMap(Double.init)
     static let rates = value("rates")
+    static let grade = value("grade")
+    static let code = value("code")
+    static let shopCode = value("shopcode")
+    static let camera = value("camera")
     static let trade = value("trade").flatMap { Int($0) } ?? 4
 
     private static func value(_ name: String) -> String? {

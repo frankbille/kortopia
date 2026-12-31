@@ -8,7 +8,7 @@ enum DebugScreens {
     static var tab: AppTab {
         switch DebugLaunch.screen {
         case "portfolio", "set", "set-card", "set-unknown", "card", "condition-help", "portfolio-empty", "database-error",
-             "settings", "currency", "sign-in-again", "first-sync", "no-answer": .portfolio
+             "settings", "currency", "sign-in-again", "first-sync", "no-answer", "grading", "grading-edit", "grading-help", "grading-code": .portfolio
         default: .scan
         }
     }
