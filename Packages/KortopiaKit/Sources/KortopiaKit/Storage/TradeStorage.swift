@@ -34,7 +34,7 @@ extension PortfolioDatabase {
                 guard let id = UUID(uuidString: row["id"]), let side = TradeCard.Side(rawValue: row["side"]) else { return nil }
                 let card = SavedCard(id: row["cardID"], name: row["name"], number: row["number"], setID: row["setID"], setName: row["setName"],
                                      versions: Self.decode(row["versions"]))
-                return TradeCard(id: id, card: card, side: side, version: row["version"], condition: row["condition"], copy: row["copy"],
+                return TradeCard(id: id, card: card, side: side, version: row["version"], condition: row["condition"], grading: Self.grading(row), copy: row["copy"],
                                  versionChosen: row["versionChosen"], conditionChosen: row["conditionChosen"], numberOnly: row["numberOnly"],
                                  place: row["place"])
             }
@@ -52,10 +52,12 @@ extension PortfolioDatabase {
             let card = trade.card
             try db.execute(sql: """
                 INSERT OR REPLACE INTO tradeCard (id, side, cardID, name, number, setID, setName, versions, version, condition, copy,
-                    versionChosen, conditionChosen, numberOnly, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    versionChosen, conditionChosen, numberOnly, place, gradingCompany, grade, gradingNumber)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, arguments: [trade.id.uuidString, trade.side.rawValue, card.id, card.name, card.number, card.setID, card.setName,
                                  String(decoding: try JSONEncoder().encode(card.versions), as: UTF8.self), trade.version, trade.condition,
-                                 trade.copy, trade.versionChosen, trade.conditionChosen, trade.numberOnly, trade.place])
+                                 trade.copy, trade.versionChosen, trade.conditionChosen, trade.numberOnly, trade.place,
+                                 trade.grading?.company, trade.grading?.grade, trade.grading?.number])
         }
     }
 

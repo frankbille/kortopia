@@ -6,6 +6,26 @@ extension Date {
     init(milliseconds: Int64) { self.init(timeIntervalSince1970: Double(milliseconds) / 1000) }
 }
 
+/// What a copy is graded with from now on, all of it. As the server gets it, an empty company and nothing else takes the grading away.
+struct GradingChange: Codable, Equatable, Sendable {
+    let grading: Grading?
+
+    init(_ grading: Grading?) { self.grading = grading }
+
+    private enum Key: String, CodingKey { case company }
+
+    init(from decoder: any Decoder) throws {
+        let company = try decoder.container(keyedBy: Key.self).decode(String.self, forKey: .company)
+        grading = company.isEmpty ? nil : try Grading(from: decoder)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        if let grading { return try grading.encode(to: encoder) }
+        var container = encoder.container(keyedBy: Key.self)
+        try container.encode("", forKey: .company)
+    }
+}
+
 /// Something done to one copy, as it waits in the queue and as the server gets it.
 struct PortfolioChange: Encodable, Equatable, Sendable {
     /// "restore" undoes a removal, as if the copy had been there all the time. It needs only the copy.
@@ -18,6 +38,8 @@ struct PortfolioChange: Encodable, Equatable, Sendable {
     var card: SavedCard?
     var version: String?
     var condition: String?
+    /// Only in a change of its own, never in an "add": one that is refused would take the card with it. Nil: nothing is said about it.
+    var grading: GradingChange?
     var at: Int64
 }
 
@@ -33,6 +55,7 @@ struct PortfolioAnswer: Decodable, Sendable {
         var card: SavedCard
         var version: String
         var condition: String
+        var grading: Grading?
         var addedAt: Int64
     }
 
@@ -45,4 +68,6 @@ struct PortfolioAnswer: Decodable, Sendable {
     var removed: [String]
     /// In every answer. Without it, the server is from before there were any.
     var conditionShares: [String: Int]?
+    /// The same. Without it, the server takes no gradings.
+    var gradingCompanies: [GradingCompany]?
 }
