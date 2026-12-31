@@ -64,10 +64,11 @@ enum DebugScreens {
         let known = switch screen {
         case "fetching": KnownCards(fetching: .init(share: DebugLaunch.share))
         case "fetching-no-answer": KnownCards(fetching: .init(share: DebugLaunch.share))
-        case "other-language-coming": KnownCards(coming: ["ja"])
+        case "other-language-coming", "other-language-no-answer", "unknown-set-coming", "unknown-set-no-answer", "trade-unknown-set-no-answer":
+            KnownCards(coming: ["ja"])
         default: KnownCards()
         }
-        if screen == "fetching-no-answer" { known.trouble = { SyncModel.Trouble.noAnswer.text } }
+        if screen?.hasSuffix("no-answer") == true { known.trouble = { SyncModel.Trouble.noAnswer.text } }
         let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync, known: known,
                         scans: screen == "settings" ? sampleScans() : nil, picture: UserPicture(image: DebugLaunch.avatar ? sampleAvatar() : nil))
         prepare(portfolio: portfolio, scanner: home.scanner)
@@ -109,6 +110,7 @@ enum DebugScreens {
     /// Whole sets for the sample cards.
     private static func sampleSets() -> [CatalogSet] {
         SampleData.sets.filter { DebugLaunch.screen != "set-unknown" || $0.id != id(DebugLaunch.set ?? "sv03.5") }
+            + (DebugLaunch.screen?.contains("known-picture") == true ? SampleData.lookalikes : [])
     }
 
     /// The language can be left out when it is English.
@@ -188,8 +190,15 @@ enum DebugScreens {
         case "number-only":
             if let card = sample(DebugLaunch.card ?? "Eevee") { model.receive(ScanUpdate(event: .accept(card, how: .numberOnly), present: true)) }
         case "looking": model.receive(ScanUpdate(present: true))
-        case "unknown-set": model.receive(ScanUpdate(present: true, unknownNumber: "12/86"))
-        case "other-language", "other-language-coming": model.receive(ScanUpdate(present: true, foreign: .japanese))
+        case "unknown-set", "unknown-set-coming", "unknown-set-no-answer": model.receive(ScanUpdate(present: true, unknownNumber: "12/86"))
+        case "other-language", "other-language-coming", "other-language-no-answer": model.receive(ScanUpdate(present: true, foreign: .japanese))
+        case "known-picture", "known-picture-preview":
+            model.receive(ScanUpdate(present: true, other: true, foreign: .simplified, samePicture: lookalikes()))
+            guard DebugLaunch.screen == "known-picture-preview" else { break }
+            // The Traditional Chinese one, unless another is asked for.
+            if let shown = lookalikes().first(where: { $0.id == id(DebugLaunch.card ?? "zh-tw/moss2-041") }) { model.lookCloser(shown) }
+        case "known-picture-english":
+            model.receive(ScanUpdate(present: true, other: true, foreign: .latin, samePicture: lookalikes().filter { !$0.isEnglish }))
         case "denied": scanner.camera = .denied
         case "recent":
             recent()
@@ -198,10 +207,17 @@ enum DebugScreens {
             found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
         case "trade", "trade-list", "trade-card", "trade-choose", "trade-removed", "trade-done", "trade-attention", "trade-finished", "trade-undo",
-             "trade-changed":
+             "trade-changed", "trade-known-picture", "trade-unknown-set-no-answer":
             trade(portfolio: portfolio, model: model, choices: choices)
         default: break
         }
+    }
+
+    /// The cards with the same picture, as the recogniser orders them: the most alike first.
+    private static func lookalikes() -> [Card] {
+        let cards = SampleData.lookalikes.flatMap(\.cards).map { Card($0) }
+        // The one that only looks nearly the same comes last.
+        return cards.filter { $0.number == "041" } + cards.filter { $0.number != "041" }
     }
 
     /// Names a scan that has no saved frame, so that what is done about it can be seen in the log.
@@ -244,6 +260,8 @@ enum DebugScreens {
         // In trade mode itself the first of them is also the latest.
         if DebugLaunch.screen == "trade", !wanted.isEmpty { scan(ours[0]) }
         switch DebugLaunch.screen {
+        case "trade-known-picture": model.receive(ScanUpdate(present: true, other: true, foreign: .simplified, samePicture: lookalikes()))
+        case "trade-unknown-set-no-answer": model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))
         case "trade-list": trade.list = DebugLaunch.card == nil ? .theirs : .ours
         case "trade-card":
             let comparison = trade.comparison
