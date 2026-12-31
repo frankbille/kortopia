@@ -151,7 +151,7 @@ struct ScanPipelineLogTests {
     }
 
     @Test func aCardThatIsNotKnownComesWithThoseThatHaveItsPicture() async throws {
-        var result = looks([])
+        var result = looks([], printed: ["7/9"])
         (result.foreign, result.script, result.samePicture) = (true, .simplified, [Candidate(card: japanese, similarity: 0.9)])
         await report(result, times: 2)
         #expect(updates.all.last?.foreign == .simplified && updates.all.last?.samePicture == [japanese])
