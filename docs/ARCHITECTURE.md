@@ -528,7 +528,7 @@ A user can say yes to sending what came of their scans to the server, **never th
 - **What is sent** has a known answer: confirmed or corrected. Also what the scanner gave up on. "Wrong card" without the right one, and everything else that is unknown, is only sent about a scan that the server has already, so that it
   hears when an answer is taken back.
 - **A card that isn't here goes as one that the scanner gave up on** (`gave-up`), as there is no other answer in the contract. With it go the numbers read and the cards considered: for a known picture those that have
-  it, as the panel shows them. The contract has no field for the picture being known, the language or the message, so they aren't sent.
+  it, as the panel shows them. They are of the last frame that showed the picture, which is also the one that is saved: a blurred one after it says nothing. The contract has no field for the picture being known, the language or the message, so they aren't sent.
 - **While any cards are still being fetched, nothing that the scanner gave up on is sent**, also not later. The card may be one of those, the server would count it as a failure of the scanner, and the contract can't
   say otherwise. Such a scan is saved without a `pile`. What counts is what its last frame was compared with (`ScanPipeline.use(_:isWhole:)`). A card that is found meanwhile is sent as always, and `data` says how many
   cards there were.

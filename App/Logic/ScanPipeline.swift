@@ -48,7 +48,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     /// Why there are no cards.
     private var failure: String?
     private var tracker = ScanTracker()
-    /// The latest frame with a card in view, what it showed, and whether that was compared with all the cards there are.
+    /// The latest frame with a card in view that shows what the app says about it, what it showed, and whether that was compared with all the cards there are.
     private var lastSeen: (frame: CIImage, result: FrameResult, isWhole: Bool)?
     private var errors = 0
     /// The user is asked which card it is. No frames are recognised meanwhile: a card recognised while the choices are shown
@@ -129,7 +129,8 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign,
                                 samePicture: tracker.samePicture)
         update.other = tracker.present && (tracker.undecided || tracker.showsOther || tracker.numbersSeen.values.contains { $0 >= 2 })
-        if tracker.present { lastSeen = (frame, result, isWhole) }
+        // While the app says that the picture is known, a frame that doesn't show it, as a blurred one, doesn't say why.
+        if tracker.present, tracker.samePicture.isEmpty || !result.samePicture.isEmpty { lastSeen = (frame, result, isWhole) }
         let count = recognizer.index?.cards.count ?? 0
 
         switch event {

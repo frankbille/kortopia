@@ -82,6 +82,17 @@ private let other = card("moss2-007", name: "Fernling")
         #expect(try await sent() == gaveUp(considered: [("ja/moss1-012", 0.91), ("en/moss1-034", 0.88)], numbers: ["7/24"]))
     }
 
+    /// A blurred frame at the end, as when the card is taken away. It is saved and sent with the frame that says what the app said.
+    @Test func framesInWhichTooLittleWasReadDoNotTakeItsPlace() async throws {
+        try await phone.join()
+        try use([english, other], isWhole: true)
+        var seen = result([], ["7/24"], same: [(japanese, 0.91), (english, 0.88)])
+        seen.foreign = true
+        await see(seen, times: 12)
+        #expect(await holdUp(result([(japanese, 0.3)], [], nil), frames: 3)?.samePicture == [japanese, english])
+        #expect(try await sent() == gaveUp(considered: [("ja/moss1-012", 0.91), ("en/moss1-034", 0.88)], numbers: ["7/24"]))
+    }
+
     @Test func soDoesOneWhoseTextCannotBeRead() async throws {
         try await phone.join()
         try use([english, other], isWhole: true)

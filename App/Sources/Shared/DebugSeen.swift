@@ -81,7 +81,8 @@ enum DebugSeen {
             (result.foreign, result.script, result.samePicture) = (true, .simplified, [Candidate(card: top, similarity: 0.91)])
             frames = 15
         }
-        let gone = FrameResult(candidates: [Candidate(card: top, similarity: 0.3)])
+        // Another card than the one before, which would count as still being there.
+        let gone = FrameResult(candidates: [Candidate(card: rest[0], similarity: 0.3)])
         let colours = [CIColor.blue, .green, .red, .yellow, .cyan, .magenta, .gray]
         let picture = CIImage(color: colours[number % colours.count]).cropped(to: CGRect(x: 0, y: 0, width: 1080, height: 1920))
         pipeline.queue.async { [result] in
