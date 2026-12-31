@@ -17,7 +17,7 @@ public struct ScanTracker: Sendable {
 
     // Tuned on synthetic frames in the prototype.
     static let minSimilarity: Float = 0.70, minMargin: Float = 0.05
-    static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2, scriptFrames = 2
+    static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2, scriptFrames = 2, otherNumberFrames = 3
     static let presentSimilarity: Float = 0.60
     static let abandonedFrames = 8
     static let choices = 12
@@ -40,9 +40,12 @@ public struct ScanTracker: Sendable {
     }
     private var scripts: [CardScript: Int] = [:]
 
-    /// What the card in view is written with, when none like it is there in a language that is written so.
+    /// What the card in view is written with, when it isn't there in a language that is written so. Read the same way often enough, like `script`.
     public private(set) var foreign: CardScript?
-    private var foreignFrames = 0
+    /// Cards with the same picture as the one in view, which isn't there itself: not in the language it is written in (`foreign`), or not with its
+    /// number. The most alike first. They stay the same while the card is in view.
+    public private(set) var samePicture: [Card] = []
+    private var foreignFrames = 0, foreignScripts: [CardScript: Int] = [:], otherNumbers: [String: Int] = [:]
 
     private var streak = 0, tieStreak = 0
     private var streakCard: String?
@@ -67,17 +70,19 @@ public struct ScanTracker: Sendable {
     ///   - now: milliseconds, e.g. `CardRecognizer.now()`.
     public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], now: Double) -> Event {
         showsOther = false
-        if r.foreign {
-            // There is a card, and it is none of those we know. What it looks like says nothing then.
-            present = true
-            absent = 0
-            attemptFrames += 1
-            (streak, tieStreak) = (0, 0)
-            foreignFrames += 1
-            if foreignFrames >= Self.scriptFrames { foreign = r.script }
-            return .none
+        if r.foreign || r.outdone { return unknown(r, numberOnly, now) }
+        if let card = r.confirmed ?? r.candidates.first?.card, r.script == nil || r.script == .chinese {
+            // Too little was read this time to say anything else than before: it is still the card that isn't there.
+            let same = samePicture.contains { $0.id == card.id }, ruledOut = foreignScripts.keys.contains { $0 != .chinese && !$0.fits(card.language) }
+            if r.confirmed == nil ? foreign != nil && same : ruledOut && r.script == .chinese {
+                attemptFrames += 1
+                absent = 0
+                return .none
+            }
+        } else if r.script != nil {
+            forgetUnknown()
         }
-        if r.script != nil || r.confirmed != nil { (foreign, foreignFrames) = (nil, 0) }
+        if r.confirmed != nil { forgetUnknown() }
         guard let top = r.candidates.first else { return .none }
         present = top.similarity >= Self.presentSimilarity || r.confirmed != nil
         guard present else {
@@ -138,10 +143,14 @@ public struct ScanTracker: Sendable {
         let strong = top.similarity >= Self.minSimilarity
         showsOther = strong && (otherLanguage || settled.isDisjoint(with: ties.map(\.id)))
         if strong && top.card.id != streakCard && !ties.contains(where: { $0.id == streakCard }) {
-            streak = 0; tieStreak = 0; numbersSeen = [:]; scripts = [:]  // a different card: drop what was read on the previous one
+            streak = 0; tieStreak = 0; numbersSeen = [:]; scripts = [:]; otherNumbers = [:]; samePicture = []  // a different card: drop what was read on the previous one
         }
         if let script = r.script { scripts[script, default: 0] += 1 }
         for n in r.printed { numbersSeen[n, default: 0] += 1 }
+        if let number = r.otherNumber {
+            otherNumbers[number, default: 0] += 1
+            if Self.surest(otherNumbers, Self.otherNumberFrames) == number { show(r.samePicture) }
+        }
 
         let clear = strong && r.margin >= Self.minMargin && !r.severalLanguages
         // Promos and energies without artwork. One misread digit is another valid card and there is no picture
@@ -184,6 +193,57 @@ public struct ScanTracker: Sendable {
         return .none
     }
 
+    /// A frame with a card that isn't there in the language it is written in.
+    private mutating func unknown(_ r: FrameResult, _ numberOnly: [String: Card], _ now: Double) -> Event {
+        present = true
+        absent = 0
+        let looks = Set((r.samePicture.map(\.card) + r.otherLanguages).map(\.id))
+        if let accepted, r.script?.fits(accepted.language) != false, !settled.isDisjoint(with: looks) {
+            restart()  // the card we already reported, whose number wasn't read this time
+            return .none
+        }
+        showsOther = !settled.isEmpty
+        if !samePicture.isEmpty, !r.samePicture.isEmpty, Set(samePicture.map(\.id)).isDisjoint(with: r.samePicture.map(\.card.id)) {
+            forgetUnknown()  // a different card
+            numbersSeen = [:]
+        }
+        if attemptStart == nil { attemptStart = now }
+        attemptFrames += 1
+        (streak, tieStreak) = (0, 0)
+        foreignFrames += 1
+        for n in r.printed { numbersSeen[n, default: 0] += 1 }
+        if let script = r.script { foreignScripts[script, default: 0] += 1 }
+        let read = Self.surest(foreignScripts, Self.scriptFrames)
+        if read == .latin {
+            // It may be one that is there without a picture. See below.
+            if let number = Self.surest(numbersSeen, 3), let card = numberOnly[number] { return accept(card, .numberOnly, [], now) }
+            if numbersSeen.keys.contains(where: { numberOnly[$0] != nil }) { return .none }
+        }
+        if r.samePicture.isEmpty {
+            if r.foreign, samePicture.isEmpty { foreign = read }
+        } else if read != nil, numbersSeen.values.contains(where: { $0 >= 2 }) || foreignFrames >= Self.chooseFrames {
+            // Its number would have said that it is there after all, so that is waited for, but not for long.
+            foreign = read
+            show(r.samePicture)
+        }
+        // What was reported before isn't in the hand any more.
+        if foreign != nil { (accepted, settled) = (nil, []) }
+        return .none
+    }
+
+    private mutating func show(_ same: [Candidate]) {
+        if samePicture.isEmpty { samePicture = Array(same.map(\.card).prefix(Self.choices)) }
+    }
+
+    private mutating func forgetUnknown() { (foreign, samePicture, foreignFrames, foreignScripts, otherNumbers) = (nil, [], 0, [:], [:]) }
+
+    /// What was read at least so often, and three times as often as anything else.
+    private static func surest<T>(_ read: [T: Int], _ times: Int) -> T? {
+        guard let most = read.max(by: { $0.value < $1.value }), most.value >= times,
+              read.allSatisfy({ $0.key == most.key || $0.value * 3 <= most.value }) else { return nil }
+        return most.key
+    }
+
     /// The user picked one of the offered cards.
     public mutating func picked(_ card: Card) {
         accepted = card
@@ -208,6 +268,6 @@ public struct ScanTracker: Sendable {
 
     private mutating func restart() {
         attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; scripts = [:]; stamps = 0; stampedIDs = []
-        foreign = nil; foreignFrames = 0
+        forgetUnknown()
     }
 }

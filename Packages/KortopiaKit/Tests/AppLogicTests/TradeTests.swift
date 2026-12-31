@@ -765,7 +765,7 @@ struct TradeScanModel {
     @Test func unknownSet() {
         model.setTrading(true)
         model.receive(ScanUpdate(present: true, other: true, unknownNumber: "12/86"))
-        #expect(model.state == .unknownSet("12/86") && trade.cards.isEmpty)
+        #expect(model.state == .unknownSet("12/86", coming: false) && trade.cards.isEmpty)
     }
 }
 

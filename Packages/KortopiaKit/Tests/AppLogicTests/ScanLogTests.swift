@@ -51,6 +51,15 @@ struct ScanLogFiles {
         #expect(scans.map(\.truth) == [.corrected("ja/sv1-002"), .unknown, .unknown])
     }
 
+    @Test func withoutCandidatesTheCardsWithTheSamePictureAreTheConsideredOnes() throws {
+        let log = ScanLog(directory: directory, source: source)
+        var result = FrameResult()
+        result.samePicture = [Candidate(card: card("sv1-002", language: "ja"), similarity: 0.25)]
+        log.abandoned(result: result, cards: 3, stamp: "1", frame: frame)
+        log.flush()
+        #expect(try lines().first?.contains(#""considered":[{"card":"ja\/sv1-002","similarity":0.25}]"#) == true)
+    }
+
     /// The lines of the app that is installed now, which the new ones go after.
     @Test func anEarlierLogIsGoneOnWith() throws {
         let file = directory.appending(path: "log.jsonl")
