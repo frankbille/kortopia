@@ -10,7 +10,7 @@ final class CardCopies {
     let card: SavedCard
     /// Something was to be done to a copy that isn't as it was shown. "Your portfolio has just changed".
     private(set) var changedElsewhere = false
-    /// Which line's picture is shown: chosen on a chip, or kept on a change to the line that was shown.
+    /// Which line's picture is shown: chosen on a chip, or kept on the line that was shown when a change is saved.
     private(set) var choice: CopyChoice
     @ObservationIgnored private let opened: String?
     @ObservationIgnored private let now: () -> Date
@@ -36,21 +36,17 @@ final class CardCopies {
     /// The line whose picture is shown, as the choice resolves it now.
     private var shownLine: CopyLine? { choice.line(in: lines) }
 
-    /// Keeps the picture on the line that was shown when a saved change is made to it: the choice is set to what
-    /// was changed, so that the picture follows it into another line instead of jumping to another copy. One copy
-    /// for `.one`, the line's copies otherwise. `shown` is the line that was shown before the change.
-    private func keepShown(_ line: CopyLine, _ which: Portfolio.Which, saved: Bool, shown: CopyLine?) {
-        if which == .one, saved, shown?.id == line.id, let copy = line.copies.first {
-            choice.choose(copyID: copy.id, version: line.version)
+    /// Keeps the picture where it was after a saved change: on the line that was shown before it, so that a change to
+    /// another line moves nothing. Only when the change was made to one copy of that very line is the choice that
+    /// copy, so that the picture follows it into another line. `changed` is that copy's line as it was before the
+    /// change, nil when no one copy of one line was changed or that copy is gone; `shown` is the line that was shown.
+    private func keepShown(changed: CopyLine?, saved: Bool, shown: CopyLine?) {
+        guard saved, let shown else { return }
+        if let changed, changed.id == shown.id, let copy = changed.copies.first {
+            choice.choose(copyID: copy.id, version: changed.version)
         } else {
-            keepShown([line], saved: saved, shown: shown)
+            choice.choose(shown)
         }
-    }
-
-    /// Among several lines, the one that was shown.
-    private func keepShown(_ lines: [CopyLine], saved: Bool, shown: CopyLine?) {
-        guard saved, let shown, lines.contains(where: { $0.id == shown.id }) else { return }
-        choice.choose(shown)
     }
 
     var names: [String: String] {
@@ -73,7 +69,7 @@ final class CardCopies {
     func addOne(to line: CopyLine) -> Bool {
         guard !paused else { return false }
         let shown = shownLine, saved = portfolio.addOne(like: line, card)
-        keepShown(line, .all, saved: saved, shown: shown)
+        keepShown(changed: nil, saved: saved, shown: shown)
         return added(saved)
     }
 
@@ -84,7 +80,8 @@ final class CardCopies {
         let line = lines.first { $0.id == line.id } ?? line
         guard !paused, line.count > 1 else { return false }
         let shown = shownLine, result = portfolio.change(line, .one, .remove)
-        keepShown(line, .all, saved: result == .done, shown: shown)
+        // The copy is gone, so the line is kept, not the copy.
+        keepShown(changed: nil, saved: result == .done, shown: shown)
         return came(of: result)
     }
 
@@ -95,7 +92,7 @@ final class CardCopies {
         let shown = shownLine
         return chosen {
             let result = portfolio.change(line, which, change)
-            keepShown(line, which, saved: result == .done, shown: shown)
+            keepShown(changed: which == .one ? line : nil, saved: result == .done, shown: shown)
             return result
         }
     }
@@ -108,7 +105,7 @@ final class CardCopies {
         let shown = shownLine
         return chosen {
             let result = portfolio.change(lines, change)
-            keepShown(lines, saved: result == .done, shown: shown)
+            keepShown(changed: nil, saved: result == .done, shown: shown)
             return result
         }
     }
@@ -121,7 +118,7 @@ final class CardCopies {
     @discardableResult
     func grade(_ line: CopyLine, _ grading: Grading?) -> Bool {
         let shown = shownLine, result = portfolio.change(line, .one, .grading(grading))
-        keepShown(line, .one, saved: result == .done, shown: shown)
+        keepShown(changed: line, saved: result == .done, shown: shown)
         return came(of: result)
     }
 
@@ -137,7 +134,7 @@ final class CardCopies {
     @discardableResult
     func remove(_ lines: [CopyLine]) -> Bool {
         let shown = shownLine, result = portfolio.change(lines, .remove)
-        keepShown(lines, saved: result == .done, shown: shown)
+        keepShown(changed: nil, saved: result == .done, shown: shown)
         return came(of: result)
     }
 

@@ -155,15 +155,46 @@ struct CardCopiesChoiceTests {
     }
 
     @Test func aChangeToAnotherLineThanTheShownOneMovesNoPicture() throws {
-        // The page shows the PSA 10; grading the ungraded copy leaves the picture where it was.
+        // The page shows the PSA 8; grading the ungraded copy as a PSA 10, which sorts before it, leaves the picture
+        // where it was.
         let database = try gradingDatabase(), pineco = card(versions: ["normal"])
         try addCopy(database, pineco, "normal", "", nil)
-        try addCopy(database, pineco, "normal", "", psa("8"))
-        let ten = try addCopy(database, pineco, "normal", "", psa("10"))
+        let eight = try addCopy(database, pineco, "normal", "", psa("8"))
         let page = CardCopies(portfolio: portfolio(database), card: SavedCard(pineco), opened: nil)
         let shown = try #require(page.choice.line(in: page.lines)), ungraded = try #require(page.lines.first { $0.grading == nil })
-        #expect(page.grade(ungraded, psa("7")))
+        #expect(shown.grading == psa("8"))
+        #expect(page.grade(ungraded, psa("10")))
         let now = try #require(page.choice.line(in: page.lines))
-        #expect(now.copies.contains { $0.id == ten } && now.grading == psa("10"))
+        #expect(now.copies.contains { $0.id == eight } && now.grading == psa("8"))
+    }
+
+    @Test func addingOneToAnotherLineThanTheShownOneMovesNoPicture() throws {
+        // Two PSA 9 slabs with a number each, so two lines, and the page shows the first. + on the second adds a slab
+        // without a number, which sorts first: the picture still stays on the line that was shown.
+        let database = try gradingDatabase(), pineco = card(versions: ["normal"])
+        let first = try addCopy(database, pineco, "normal", "", psa("9", "0000000001"))
+        try addCopy(database, pineco, "normal", "", psa("9", "0000000002"))
+        let page = CardCopies(portfolio: portfolio(database), card: SavedCard(pineco), opened: nil)
+        let shown = try #require(page.choice.line(in: page.lines))
+        #expect(shown.grading == psa("9", "0000000001") && page.lines.count == 2)
+        let second = try #require(page.lines.first { $0.id != shown.id })
+        #expect(page.addOne(to: second))
+        let now = try #require(page.choice.line(in: page.lines))
+        #expect(now.copies.contains { $0.id == first } && now.grading == psa("9", "0000000001"))
+    }
+
+    @Test func movingAnotherLineIntoTheShownLinesVersionMovesNoPicture() throws {
+        // A PSA 8 Normal is shown and there is a PSA 10 Reverse. Moving the PSA 10 to Normal, where it sorts before
+        // the PSA 8, leaves the picture on the PSA 8.
+        let database = try gradingDatabase(), pineco = card(versions: ["normal", "reverse"])
+        let eight = try addCopy(database, pineco, "normal", "", psa("8"))
+        try addCopy(database, pineco, "reverse", "", psa("10"))
+        let page = CardCopies(portfolio: portfolio(database), card: SavedCard(pineco), opened: "normal")
+        let shown = try #require(page.choice.line(in: page.lines))
+        #expect(shown.grading == psa("8") && shown.version == "normal")
+        let ten = try #require(page.lines.first { $0.version == "reverse" })
+        #expect(page.change(ten, .all, .version("normal")))
+        let now = try #require(page.choice.line(in: page.lines))
+        #expect(now.copies.contains { $0.id == eight } && now.grading == psa("8") && now.version == "normal")
     }
 }
