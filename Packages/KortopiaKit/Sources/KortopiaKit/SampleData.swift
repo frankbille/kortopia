@@ -255,6 +255,15 @@ public enum SampleData {
             moss("095", "Gladewing", "holo", 4, glade, conditions: ["near-mint", "good", "", "near-mint"],
                  gradings: [nil, Grading(company: "psa", grade: "9", number: "00000123"), Grading(company: "cgc", grade: "pristine-10", number: "0000000456")]),
             moss("097", "Duskhorn", "holo", 1, [price("holo", 112, 60)], gradings: [Grading(company: "psa", grade: "10", number: "00000789")]),
+            moss("096", "Solflare", "holo", 8, [price("holo", 55, 25)],
+                 gradings: [Grading(company: "psa", grade: "10", number: "00001234"), Grading(company: "cgc", grade: "10", number: "0000001234"),
+                            Grading(company: "bgs", grade: "9.5", number: "00012345"), Grading(company: "tag", grade: "10", number: "A0001234"),
+                            Grading(company: "ace", grade: "9", number: "001234"), Grading(company: "ap", grade: "9.5", number: "012345"),
+                            Grading(company: "moss", grade: "11", number: "0001"), Grading(company: "psa", grade: "8")]), // the last has no number
+            moss("098", "Pikachu with a Very Long Name That Should Not Break the Label", "holo", 1, [price("holo", 12, 5)],
+                 gradings: [Grading(company: "psa", grade: "9", number: "00005678")]),
+            sample("moss1-085", "ヒトカゲ", "085/098", "コケの谷", "holo", 1, [price("holo", 9, 4)], language: "ja",
+                   gradings: [Grading(company: "psa", grade: "10", number: "00009012")]),
             sample("moss1-012", "コイシ", "012/098", "コケの谷", "normal", 2, [price("normal", 1.3, 0.4)], language: "ja"),
         ]
     }

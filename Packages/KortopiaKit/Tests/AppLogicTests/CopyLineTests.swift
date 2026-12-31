@@ -93,6 +93,14 @@ struct CopyLines {
         try add(database, "normal", count: 4)
         #expect(CopyText.versions(portfolio(database).entries) == "4 Normal, 1 Reverse")
     }
+
+    @Test func whatALineSaysWhenItIsNotGraded() throws {
+        let database = try PortfolioDatabase.inMemory()
+        try add(database, "normal", "near-mint")
+        try add(database, "reverse")
+        // The best condition first, not set last; in the tests the localized key is its own text.
+        #expect(portfolio(database).lines(of: saved.id).map(\.conditionText) == ["Near Mint", "Condition not set"])
+    }
 }
 
 struct CopyLineWorth {

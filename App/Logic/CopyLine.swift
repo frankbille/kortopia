@@ -12,6 +12,10 @@ struct CopyLine: Identifiable, Equatable {
     /// The oldest copy: a line stays the same one while copies are added to it or taken from it, and when all of it is changed.
     var id: String { copies.last!.id }
     var count: Int { copies.count }
+    /// What the line says when it isn't graded: its condition, or that none is set.
+    var conditionText: String {
+        condition.isEmpty ? String(localized: "Condition not set") : CardCondition.name(condition)
+    }
     var shown: [ShownCopy] {
         copies.map { ShownCopy(id: $0.id, cardID: cardID, version: version, condition: $0.condition, grading: $0.grading) }
     }

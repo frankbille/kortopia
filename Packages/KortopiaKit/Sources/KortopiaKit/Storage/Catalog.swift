@@ -148,6 +148,14 @@ public final class Catalog: Sendable {
         }
     }
 
+    /// The set's release date, such as "2023-03-31". Nil when the set isn't known or has none.
+    public func releaseDate(ofSet id: String) -> String? {
+        try? db.read { db -> String? in
+            guard let row = try Row.fetchOne(db, sql: "SELECT releaseDate FROM cardSet WHERE id = ?", arguments: [id]) else { return nil }
+            return row["releaseDate"]
+        }
+    }
+
     /// Every card there is, in all languages, without holding up the caller: there are tens of thousands.
     public func allCards() async -> [SavedCard] {
         (try? await db.read { db in

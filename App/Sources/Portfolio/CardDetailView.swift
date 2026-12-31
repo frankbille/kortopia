@@ -21,6 +21,14 @@ struct CardDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.priceText) private var priceText
 
+    /// The chips under the picture are this wide, and as tall as a slab of that width is. The row is kept at that
+    /// height, so that it takes no room from the picture.
+    private static let chipWidth = 52.0
+    /// Space under the chips row. The list row's rounded bottom corner would otherwise cut the bottom corner of a
+    /// chip at one of its edges, also of one scrolled there. The picture keeps its size: it is bounded by the height
+    /// it is offered, not by the row.
+    private static let chipRowBottomSpace = 28.0
+
     /// - Parameter version: the one that was tapped, whose lines come first.
     init(portfolio: Portfolio, card: SavedCard, version: String? = nil, cardList: CardList? = nil) {
         (self.portfolio, self.cardList) = (portfolio, cardList)
@@ -30,16 +38,19 @@ struct CardDetailView: View {
     private var card: SavedCard { copies.card }
 
     var body: some View {
+        // Expensive, and needed in several places: worked out once here and passed on.
+        let lines = copies.lines, names = copies.names
+        let shown = copies.choice.line(in: lines), chipsShown = copies.choice.showsChips(in: lines)
         NavigationStack {
             GeometryReader { geometry in
                 if geometry.size.width > 600 {
                     HStack(spacing: 0) {
-                        picture.padding(20).frame(width: geometry.size.width * 0.45)
-                        list(pictureHeight: nil)
+                        pictureColumn(lines, names, shown, chipsShown).padding(20).frame(width: geometry.size.width * 0.45)
+                        list(pictureHeight: nil, lines, names, shown, chipsShown)
                     }
                 } else {
                     // Lower on a small phone, so that our copies show under it.
-                    list(pictureHeight: min(380, geometry.size.height * 0.45))
+                    list(pictureHeight: min(380, geometry.size.height * 0.45), lines, names, shown, chipsShown)
                 }
             }
             .navigationTitle(Text.name(of: card))
@@ -58,6 +69,7 @@ struct CardDetailView: View {
         // Set here and not from the start, so that it is presented.
         .onAppear {
             portfolio.prices.load([card.id])
+            if let copy = DebugLaunch.copy, copies.lines.indices.contains(copy) { copies.choose(copies.lines[copy]) }
             if DebugLaunch.screen == "condition-help" { conditionHelp = true }
             if DebugLaunch.screen?.hasPrefix("grading") == true {
                 grading = copies.lines.first { ($0.grading != nil) == (DebugLaunch.screen == "grading-edit") }
@@ -72,18 +84,124 @@ struct CardDetailView: View {
         openSet = SetModel(id: card.setKey, name: card.setName, portfolio: portfolio, list: cardList)
     }
 
-    private var picture: some View {
-        CardImageView(card, size: .large)
-            .shadow(radius: 8, y: 4)
+    private func slabLabel(for grading: Grading) -> SlabLabel {
+        SlabLabel.label(card: card, releaseDate: copies.releaseDate, grading: grading, list: portfolio.gradings, designs: SlabDesign.codes)
     }
 
-    private func list(pictureHeight: CGFloat?) -> some View {
-        let lines = copies.lines, names = copies.names, count = lines.reduce(0) { $0 + $1.count }
+    /// The large picture: the slab when the shown line is graded, the card's picture as before otherwise.
+    private func picture(_ shown: CopyLine?) -> some View {
+        Group {
+            if let line = shown, let grading = line.grading {
+                let label = slabLabel(for: grading)
+                SlabView(label: label, card: card, design: SlabDesign.design(for: grading, label: label))
+            } else {
+                CardImageView(card, size: .large)
+            }
+        }
+        .shadow(radius: 8, y: 4)
+    }
+
+    @ViewBuilder
+    private func pictureColumn(_ lines: [CopyLine], _ names: [String: String], _ shown: CopyLine?, _ chipsShown: Bool) -> some View {
+        if chipsShown {
+            VStack(spacing: 12) {
+                picture(shown)
+                chips(lines, names, shown)
+            }
+        } else {
+            picture(shown)
+        }
+    }
+
+    @ViewBuilder
+    private func pictureRow(maxHeight: CGFloat, _ lines: [CopyLine], _ names: [String: String], _ shown: CopyLine?, _ chipsShown: Bool) -> some View {
+        if chipsShown {
+            VStack(spacing: 10) {
+                picture(shown)
+                    .frame(maxHeight: maxHeight)
+                    .frame(maxWidth: .infinity)
+                chips(lines, names, shown)
+                    .padding(.bottom, Self.chipRowBottomSpace)
+            }
+        } else {
+            picture(shown)
+                .frame(maxHeight: maxHeight)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func chips(_ lines: [CopyLine], _ names: [String: String], _ shown: CopyLine?) -> some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 10) {
+                    ForEach(lines) { line in
+                        chip(for: line, shown: shown?.id == line.id,
+                             label: ChipText.label(for: line, in: lines, names: names, gradings: portfolio.gradings))
+                            .id(line.id)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .onAppear { scrollToShown(reader, shown) }
+            // The -copy launch argument chooses the line in the page's own onAppear, so the first scroll can come
+            // from here too: the shown chip is scrolled to whenever the shown line changes, that choice included.
+            .onChange(of: shown?.id) { scrollToShown(reader, shown) }
+            // The height of one chip, so that the row takes no room from the picture above it.
+            .frame(height: Self.chipWidth / SlabView.aspect)
+        }
+    }
+
+    /// Scrolls the chips row to the shown chip, centered, animated unless motion is reduced.
+    private func scrollToShown(_ reader: ScrollViewProxy, _ shown: CopyLine?) {
+        guard let shown else { return }
+        withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(shown.id, anchor: .center) }
+    }
+
+    private func chip(for line: CopyLine, shown: Bool, label: String) -> some View {
+        Group {
+            if let grading = line.grading {
+                let slab = slabLabel(for: grading)
+                SlabView(label: slab, card: card, design: SlabDesign.design(for: grading, label: slab), compact: true)
+            } else {
+                // The condition (and the version's name when the lines span several versions) on the picture's bottom
+                // edge, so that two ungraded chips never look the same. The same words as the VoiceOver label.
+                CardImageView(card, size: .small, standinText: false)
+                    .overlay(alignment: .bottom) { caption(label) }
+            }
+        }
+        .frame(width: Self.chipWidth, height: Self.chipWidth / SlabView.aspect)
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(shown ? Color.accentColor : .clear, lineWidth: 2)
+        }
+        .onTapGesture { copies.choose(line) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(shown ? .isSelected : [])
+    }
+
+    /// What an ungraded chip says on the picture: small, on a dark pill so that it reads over any picture, and
+    /// shrinking or wrapping instead of breaking the chip's layout.
+    private func caption(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: 8, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .padding(.bottom, 3)
+    }
+
+    private func list(pictureHeight: CGFloat?, _ lines: [CopyLine], _ names: [String: String], _ shown: CopyLine?, _ chipsShown: Bool) -> some View {
+        let count = lines.reduce(0) { $0 + $1.count }
         return List {
             if let pictureHeight {
-                picture
-                    .frame(maxHeight: pictureHeight)
-                    .frame(maxWidth: .infinity)
+                pictureRow(maxHeight: pictureHeight, lines, names, shown, chipsShown)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
@@ -117,7 +235,7 @@ struct CardDetailView: View {
             }
         }
         .animation(reduceMotion ? nil : .default, value: lines)
-        .alert(question, isPresented: $confirmRemove) {
+        .alert(question(lines, names), isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
                 // Nothing is left of the card: back to where it was opened.
                 if copies.remove(removing), copies.lines.isEmpty { dismiss() }
@@ -134,11 +252,11 @@ struct CardDetailView: View {
     }
 
     /// By what tells the copies from the others, when there are any.
-    private var question: Text {
+    private func question(_ lines: [CopyLine], _ names: [String: String]) -> Text {
         // A slab is always told apart, also when it is all there is.
-        let alone = copies.lines.count <= 1
+        let alone = lines.count <= 1
         guard removing.count == 1, let line = removing.first, !alone || line.grading != nil else { return Text("Remove \(card.name)?") }
-        let what = [alone ? card.name : copies.names[line.version] ?? line.version, line.condition.isEmpty ? "" : CardCondition.name(line.condition),
+        let what = [alone ? card.name : names[line.version] ?? line.version, line.condition.isEmpty ? "" : CardCondition.name(line.condition),
                     line.grading.map(portfolio.gradings.name) ?? "", line.grading?.number ?? ""].filter { !$0.isEmpty }
         return Text("Remove \(what.isEmpty ? card.name : what.joined(separator: ", "))?")
     }

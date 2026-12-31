@@ -50,6 +50,16 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    # The grading companies' logos from the shared folder, copied into the app when they are there.
+    # Runs after the resources are copied, on every build: the folder changes on its own.
+    postBuildScripts:
+      - path: scripts/copy_grading_logos.sh
+        name: Copy grading logos
+        basedOnDependencyAnalysis: false
+        # Declared so that Xcode knows the phase changes the app: without it a build that only added or removed
+        # logos says success but leaves the old signature, and codesign --verify fails.
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/grading-logos
   SignInWindow:
     type: framework
     platform: iOS

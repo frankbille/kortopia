@@ -55,20 +55,22 @@ struct CardImageView: View {
     let name: String
     let number: String
     var size = CardImageSize.small
+    /// The name and number drawn where there is no picture. False in a small chip, where they would only wrap.
+    var standinText = true
 
     @Environment(CardImages.self) private var images
     @State private var loaded: (id: String, image: UIImage)?
 
     private struct Wanted: Hashable { let cardID: String, tries: Int }
 
-    init(_ card: Card, size: CardImageSize = .small) {
+    init(_ card: Card, size: CardImageSize = .small, standinText: Bool = true) {
         (cardID, name, number) = (card.id, card.name, card.displayNumber)
-        self.size = size
+        (self.size, self.standinText) = (size, standinText)
     }
 
-    init(_ card: SavedCard, size: CardImageSize = .small) {
+    init(_ card: SavedCard, size: CardImageSize = .small, standinText: Bool = true) {
         (cardID, name, number) = (card.id, card.name, card.number)
-        self.size = size
+        (self.size, self.standinText) = (size, standinText)
     }
 
     var body: some View {
@@ -85,8 +87,10 @@ struct CardImageView: View {
                             .clipShape(shape)
                     } else {
                         VStack(spacing: 4) {
-                            Text(name).font(.system(size: max(9, geometry.size.width * 0.11), weight: .semibold))
-                            Text(number).font(.system(size: max(8, geometry.size.width * 0.09)))
+                            if standinText {
+                                Text(name).font(.system(size: max(9, geometry.size.width * 0.11), weight: .semibold))
+                                Text(number).font(.system(size: max(8, geometry.size.width * 0.09)))
+                            }
                         }
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
