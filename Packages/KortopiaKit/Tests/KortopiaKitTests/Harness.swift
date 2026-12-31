@@ -86,7 +86,14 @@ final class PretendServer: Sendable {
         var newKeys = 0
         var busy = 0, mostAtOnce = 0
     }
-    enum Trouble { case noAnswer, loseAnswer, cutOff, status(Int, String?), answer(Int, String), slow(Duration), meanwhile(@Sendable () async throws -> Void) }
+    enum Trouble {
+        case noAnswer, loseAnswer, cutOff, status(Int, String?), answer(Int, String), slow(Duration)
+        /// The answer comes 90 seconds later, or at once with CancellationError when the request is cancelled, as a request to a
+        /// real server does. The tests that use it have a one-minute time limit, which always comes first: with a broken app the
+        /// test fails with its name, and the run ends by itself when the 90 seconds are over.
+        case held
+        case meanwhile(@Sendable () async throws -> Void)
+    }
 
     /// Two companies that don't exist.
     static var companies: [[String: Any]] {
@@ -204,6 +211,7 @@ final class PretendServer: Sendable {
             switch trouble {
             case .loseAnswer: throw URLError(.networkConnectionLost)
             case .cutOff: return (answer.0.prefix(answer.0.count / 2), answer.1)
+            case .held: try await Task.sleep(for: .seconds(90))
             case .meanwhile(let work): try await work()
             default: break
             }

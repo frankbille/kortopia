@@ -176,9 +176,9 @@ import os
 
     // MARK: The engine
 
-    @Test func aStoppedEngineEndsAndStaysStopped() async throws {
+    @Test(.timeLimit(.minutes(1))) func aStoppedEngineEndsAndStaysStopped() async throws {
         let phone = try Phone(server)
-        server.change { $0.trouble = [.slow(.seconds(10))] }
+        server.change { $0.trouble = [.held] }
         let run = Task { try await phone.engine.sync(.everything) }
         try await until { !server.paths.isEmpty }
         await phone.engine.stop()
