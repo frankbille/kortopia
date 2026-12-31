@@ -24,7 +24,7 @@ final class ScannerStart {
             camera = .running
             return
         }
-        if DebugLaunch.frames == nil {
+        if DebugLaunch.frames == nil, DebugLaunch.seen == nil {
             device = Camera(queue: pipeline.queue, onFrame: { pipeline.process($0) }, onState: { [weak self] state in
                 Task { @MainActor in self?.camera = state }
             })
@@ -150,6 +150,10 @@ final class Scanner {
         case .offSoon: device?.stop(after: ScannerUse.delay)
         case .off: device?.stop()
         }
+        #if DEBUG
+        // There is no camera to stop then, but what happens when it has stopped is to happen.
+        if DebugLaunch.seen != nil { camera = use.camera == .on ? .running : .stopped }
+        #endif
     }
 
     private func look() {

@@ -679,6 +679,10 @@ GitHub starts the app.
 - DEBUG: `-screen recent -add YES` shows scanned cards with and without copies added, also of two versions.
 - DEBUG: `-add YES` adds every found card, and the one in the preview of `-screen choose-preview`. With `-screen found-preview` that is before
   the larger view opens. `-screen scan -add YES`, then `-screen portfolio`, shows that adding is saved.
+- DEBUG: `-results ask|on|off|closed`, with `-preview`, is the sample user's answer about sending scan results: none yet (`-screen portfolio` asks), yes, no,
+  or yes while the server takes none. `-section scans` scrolls `-screen settings` there.
+- DEBUG: `-seen <id,id,...>`, without `-preview` and `-screen`, scans those cards as the recogniser would and saves them, for a signed-in user in the simulator.
+  `gave-up` is a card that is never decided, `ask:<id>+<id>` a question between two.
 
 ## Pitfalls
 
