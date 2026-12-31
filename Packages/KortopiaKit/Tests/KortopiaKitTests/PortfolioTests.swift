@@ -223,7 +223,7 @@ import Testing
 /// Changes to copies as they were shown.
 struct ShownCopies {
     private func shown(_ id: String, version: String = "normal", condition: String = "") -> ShownCopy {
-        ShownCopy(id: id, cardID: "en/sv01-001", version: version, condition: condition)
+        ShownCopy(id: id, cardID: "en/sv01-001", version: version, condition: condition, grading: nil)
     }
 
     /// Three copies, sent: the queue is empty.
@@ -266,16 +266,16 @@ struct ShownCopies {
         #expect(try queue(database).isEmpty)
     }
 
-    @Test(arguments: [ShownCopy(id: "gone", cardID: "en/sv01-001", version: "normal", condition: ""),
-                      ShownCopy(id: "", cardID: "en/sv01-002", version: "normal", condition: ""),
-                      ShownCopy(id: "", cardID: "en/sv01-001", version: "reverse", condition: ""),
-                      ShownCopy(id: "", cardID: "en/sv01-001", version: "normal", condition: "good"),
-                      ShownCopy(id: "twice", cardID: "en/sv01-001", version: "normal", condition: "")])
+    @Test(arguments: [ShownCopy(id: "gone", cardID: "en/sv01-001", version: "normal", condition: "", grading: nil),
+                      ShownCopy(id: "", cardID: "en/sv01-002", version: "normal", condition: "", grading: nil),
+                      ShownCopy(id: "", cardID: "en/sv01-001", version: "reverse", condition: "", grading: nil),
+                      ShownCopy(id: "", cardID: "en/sv01-001", version: "normal", condition: "good", grading: nil),
+                      ShownCopy(id: "twice", cardID: "en/sv01-001", version: "normal", condition: "", grading: nil)])
     func oneThatIsNotAsShownStopsAll(other: ShownCopy) throws {
         let database = try PortfolioDatabase.inMemory(), ids = try three(database), before = try copies(database)
         // "" stands for the third copy, "twice" for the first once more.
         let last = other.id == "gone" ? other
-            : ShownCopy(id: other.id == "" ? ids[2] : ids[0], cardID: other.cardID, version: other.version, condition: other.condition)
+            : ShownCopy(id: other.id == "" ? ids[2] : ids[0], cardID: other.cardID, version: other.version, condition: other.condition, grading: nil)
         #expect(throws: PortfolioError.changed) { try database.change([shown(ids[0]), shown(ids[1]), last], .remove) }
         #expect(try copies(database) == before && queue(database).isEmpty)
     }

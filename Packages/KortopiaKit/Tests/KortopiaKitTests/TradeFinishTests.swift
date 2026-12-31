@@ -62,8 +62,8 @@ private struct Table {
                  TradeCard(card: card("sv01-003"), side: .theirs, version: received, condition: "poor", place: 3),
                  TradeCard(card: card("sv01-002"), side: .ours, version: "normal", condition: "played", copy: second, place: 2),
                  TradeCard(card: card(), side: .ours, version: "normal", condition: "good", copy: out, place: 1)]
-        taking = [ShownCopy(id: second, cardID: "en/sv01-002", version: "normal", condition: "played"),
-                  ShownCopy(id: out, cardID: "en/sv01-001", version: "normal", condition: "good")]
+        taking = [ShownCopy(id: second, cardID: "en/sv01-002", version: "normal", condition: "played", grading: nil),
+                  ShownCopy(id: out, cardID: "en/sv01-001", version: "normal", condition: "good", grading: nil)]
         try portfolio.saveTrade(cards)
     }
 
@@ -134,7 +134,7 @@ private struct Table {
         case .gone: try table.portfolio.remove([table.out])
         case .condition: try table.portfolio.change([table.out], condition: "poor")
         case .version: try table.portfolio.change([table.out], to: "reverse")
-        case .card: taking[1] = ShownCopy(id: table.out, cardID: "en/sv01-009", version: "normal", condition: "good")
+        case .card: taking[1] = ShownCopy(id: table.out, cardID: "en/sv01-009", version: "normal", condition: "good", grading: nil)
         case .twice: taking.append(taking[0])
         }
         let before = try dump(table.portfolio)
@@ -179,7 +179,7 @@ private struct Table {
         let cards = [TradeCard(card: card("sv01-003"), side: .theirs, version: "reverse", place: 2),
                      TradeCard(card: card(), side: .ours, version: "normal", copy: id, place: 1)]
         try database.saveTrade(cards)
-        _ = try database.finishTrade(cards, taking: [ShownCopy(id: id, cardID: "en/sv01-001", version: "normal", condition: "")])
+        _ = try database.finishTrade(cards, taking: [ShownCopy(id: id, cardID: "en/sv01-001", version: "normal", condition: "", grading: nil)])
         database.close()
         database = try PortfolioDatabase(url: url, owner: "mira")
         #expect(try database.tradeCards().isEmpty && database.entries().map(\.card.id) == ["en/sv01-003"])
@@ -385,7 +385,7 @@ private struct Table {
         let id = table.other, before = try table.phone.kept
         let cards = [TradeCard(card: card(), side: .ours, version: "reverse", copy: id, place: 1)]
         try table.portfolio.saveTrade(cards, removing: table.cards.map(\.id))
-        let trade = try table.portfolio.finishTrade(cards, taking: [ShownCopy(id: id, cardID: "en/sv01-001", version: "reverse", condition: "")])
+        let trade = try table.portfolio.finishTrade(cards, taking: [ShownCopy(id: id, cardID: "en/sv01-001", version: "reverse", condition: "", grading: nil)])
         try await table.sync()
         try table.portfolio.undoTrade(trade)
         try await table.sync()
@@ -447,8 +447,8 @@ private struct Table {
     @Test func aColumnThatComesLaterIsPutBackToo() throws {
         let table = try Table(server)
         try table.portfolio.db.write { db in
-            try db.execute(sql: "ALTER TABLE copy ADD COLUMN grade TEXT")
-            try db.execute(sql: "UPDATE copy SET grade = 'psa-10' WHERE id = ?", arguments: [table.out])
+            try db.execute(sql: "ALTER TABLE copy ADD COLUMN sticker TEXT")
+            try db.execute(sql: "UPDATE copy SET sticker = 'gold' WHERE id = ?", arguments: [table.out])
         }
         let rows = try dump(table.portfolio, "copy")
         try table.portfolio.undoTrade(try table.finish())

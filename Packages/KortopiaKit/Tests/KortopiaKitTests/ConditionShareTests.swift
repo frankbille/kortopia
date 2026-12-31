@@ -14,33 +14,41 @@ struct ConditionShareRule {
     @Test(arguments: [("", 1250), ("mint", 1250), ("near-mint", 1250), ("excellent", 1125), ("good", 938), ("light-played", 688), ("played", 500),
                       ("poor", 375)])
     func theShareIsRoundedUp(condition: String, cents: Int) {
-        #expect(shares.cents(of: price, condition: condition) == cents)
+        #expect(shares.cents(of: price, condition: condition, graded: false) == cents)
     }
 
     @Test func eachCopyIsRoundedByItself() {
-        #expect(shares.cents(of: price, condition: "good")! * 2 == 1876)
+        #expect(shares.cents(of: price, condition: "good", graded: false)! * 2 == 1876)
     }
 
     @Test func aCentStaysACent() {
-        #expect(shares.cents(of: VersionPrice(version: "normal", eur: 0.01), condition: "poor") == 1)
+        #expect(shares.cents(of: VersionPrice(version: "normal", eur: 0.01), condition: "poor", graded: false) == 1)
     }
 
     @Test func theLowestOfferIsThePriceAsItIs() {
         let low = VersionPrice(version: "normal", eurLow: 4)
         for condition in ["", "mint", "good", "poor"] {
-            #expect(shares.cents(of: low, condition: condition) == 400)
-            #expect(shares.share(of: low, condition: condition) == nil)
+            #expect(shares.cents(of: low, condition: condition, graded: false) == 400)
+            #expect(shares.share(of: low, condition: condition, graded: false) == nil)
         }
     }
 
+    @Test(arguments: ["", "mint", "near-mint", "excellent", "good", "light-played", "played", "poor", "psa-10"])
+    func aGradedCopyIsWorthThePriceAsItIs(condition: String) {
+        #expect(shares.cents(of: price, condition: condition, graded: true) == 1250)
+        #expect(shares.share(of: price, condition: condition, graded: true) == nil)
+        #expect(shares.cents(of: VersionPrice(version: "normal", eurLow: 4), condition: condition, graded: true) == 400)
+        #expect(shares.cents(of: VersionPrice(version: "normal"), condition: condition, graded: true) == nil)
+    }
+
     @Test func withoutASharePricesAreAsTheyAre() {
-        for condition in ["", "good", "poor"] { #expect(ConditionShares().cents(of: price, condition: condition) == 1250) }
-        #expect(shares.cents(of: price, condition: "psa-10") == 1250 && shares.share(of: price, condition: "psa-10") == nil)
-        #expect(ConditionShares(["good": 75]).cents(of: price, condition: "poor") == 1250)
+        for condition in ["", "good", "poor"] { #expect(ConditionShares().cents(of: price, condition: condition, graded: false) == 1250) }
+        #expect(shares.cents(of: price, condition: "psa-10", graded: false) == 1250 && shares.share(of: price, condition: "psa-10", graded: false) == nil)
+        #expect(ConditionShares(["good": 75]).cents(of: price, condition: "poor", graded: false) == 1250)
     }
 
     @Test func noPriceIsWorthNothingThatCanBeSaid() {
-        #expect(shares.cents(of: VersionPrice(version: "normal"), condition: "good") == nil)
+        #expect(shares.cents(of: VersionPrice(version: "normal"), condition: "good", graded: false) == nil)
     }
 }
 

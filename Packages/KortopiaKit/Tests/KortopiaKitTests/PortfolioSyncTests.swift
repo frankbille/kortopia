@@ -304,7 +304,7 @@ import Testing
         try agree(phone, tablet)
     }
 
-    private func shown(_ id: String) -> ShownCopy { ShownCopy(id: id, cardID: "en/sv01-001", version: "normal", condition: "") }
+    private func shown(_ id: String) -> ShownCopy { ShownCopy(id: id, cardID: "en/sv01-001", version: "normal", condition: "", grading: nil) }
 
     private func sizes(after: Int) -> [Int] {
         server.change { Array($0.requests.dropFirst(after)) }.filter { $0.path == "/portfolio/sync" }.map {
@@ -421,16 +421,29 @@ import Testing
         try agree(phone)
     }
 
+    private func agreeOnGradings(_ phones: Phone..., sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let there = server.gradings()
+        for phone in phones {
+            let copies = try phone.portfolio.entries().flatMap(\.copies)
+            let here = Dictionary(uniqueKeysWithValues: copies.compactMap { copy in copy.grading.map { (copy.id, $0) } })
+            #expect(here == there, sourceLocation: sourceLocation)
+        }
+    }
+
     /// Two devices, and everything that can go wrong, in an order nobody thought of.
     @Test(arguments: 0..<300) func anythingInAnyOrder(seed: Int) async throws {
         let story = Story(seed: seed)
+        // It takes gradings, or not yet.
+        if story.roll(0...3) > 0 { server.takeGradings() }
         let devices = [try Phone(server), try Phone(server)]
         server.change { $0.pageSize = story.roll(1...5) }
         var backup: [String: PretendServer.User]?, putBack = false
         for _ in 0..<40 {
             let device = devices[story.roll(0...1)]
-            switch story.roll(0...11) {
+            switch story.roll(0...13) {
             case 0...5: try story.act(on: device)
+            case 12: server.change { $0.gradingCompanies = nil }
+            case 13: server.takeGradings()
             case 6: server.change { $0.epoch += 1 }
             case 7: backup = server.change { $0.users }
             case 8 where backup != nil:
@@ -452,9 +465,11 @@ import Testing
                 try? await device.engine.sync(.portfolio)
             }
         }
+        server.takeGradings()
         server.change { $0.trouble = [] }
         for device in devices + devices { try await device.engine.sync(.portfolio) }
         try agree(devices[0], devices[1])
+        try agreeOnGradings(devices[0], devices[1])
         try agreeOnConditions(devices[0], devices[1])
         let there = Set(server.copies("mira").keys)
         #expect(story.added.subtracting(story.removed).subtracting(there).isEmpty, "lost")
@@ -475,7 +490,10 @@ private final class Story: @unchecked Sendable {
 
     func act(on phone: Phone) throws {
         let here = try phone.copies.keys.sorted().shuffled(using: &dice), version = ["normal", "reverse", "holo"][roll(0...2)]
-        switch roll(0...4) {
+        let gradings = [nil, Grading(company: "moss", grade: "9", number: "00000123"), Grading(company: "moss", grade: "10"),
+                        Grading(company: "cove", grade: "9", number: "ABC00042")]
+        switch roll(0...6) {
+        case 5, 6: try phone.portfolio.change(Array(here.prefix(3)), grading: gradings[roll(0...3)])
         case 0, 1: added.formUnion(try phone.portfolio.add(card("sv01-00\(roll(1...3))"), version: version, count: roll(1...3)))
         case 2:
             removed.formUnion(here.prefix(2))

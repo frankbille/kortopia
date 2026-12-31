@@ -38,7 +38,11 @@ let picture: Data = {
 
 /// A server as the contract describes it, in memory: users, their keys and portfolios, cards and prices. It can lose answers, refuse and start over.
 final class PretendServer: Sendable {
-    struct Copy { var card: SavedCard, version: String, condition: String, addedAt: Int64, removed: Bool, rev: Int }
+    struct Copy {
+        var card: SavedCard, version: String, condition: String, addedAt: Int64, removed: Bool, rev: Int
+        /// "company", "grade" and perhaps "number". Nil: it isn't graded.
+        var grading: [String: String]?
+    }
     struct Value: Sendable {
         var day: String, value: Int
         var fromPrices: Int?
@@ -69,6 +73,8 @@ final class PretendServer: Sendable {
         var refusedVersions: Set<String> = []
         /// What each condition is worth. Nil: a server from before there was any.
         var shares: [String: Int]?
+        /// The companies that grade cards. Nil: a server from before there were gradings. It may still have some, from when it knew them.
+        var gradingCompanies: [[String: Any]]?
         /// The answer with the exchange rates and its tag. Nil: the server has none.
         var rates: (body: String, tag: String)?
         /// The tag each time the rates were asked for. They aren't among `requests`, nor is `trouble` theirs: they are asked for beside the rest.
@@ -81,6 +87,34 @@ final class PretendServer: Sendable {
         var busy = 0, mostAtOnce = 0
     }
     enum Trouble { case noAnswer, loseAnswer, cutOff, status(Int, String?), answer(Int, String), slow(Duration), meanwhile(@Sendable () async throws -> Void) }
+
+    /// Two companies that don't exist.
+    static var companies: [[String: Any]] {
+        [company("moss", "Moss", "^[0-9]{5,10}$", "00000000", ["10", "9", "8.5"]), company("cove", "Cove", "^[A-Z0-9]{6,12}$", "A0000000", ["pristine-10", "10", "9"])]
+    }
+
+    private static func company(_ code: String, _ name: String, _ pattern: String, _ example: String, _ grades: [String]) -> [String: Any] {
+        ["code": code, "name": name, "numberPattern": pattern, "numberExample": example, "grades": grades.map { ["code": $0, "name": $0] }]
+    }
+
+    /// From now on it takes gradings, or does again.
+    func takeGradings(_ companies: [[String: Any]] = PretendServer.companies) {
+        state.withLockUnchecked { $0.gradingCompanies = companies }
+    }
+
+    /// What a change says about the grading, checked as the server does it. Nil: refused. `.some(nil)`: it isn't graded any more.
+    private static func grading(_ sent: Any, _ companies: [[String: Any]]) -> [String: String]?? {
+        guard let sent = sent as? [String: String], let code = sent["company"] else { return nil }
+        if code.isEmpty { return sent.count == 1 ? .some(nil) : nil }
+        guard let company = companies.first(where: { $0["code"] as? String == code }), let grade = sent["grade"],
+              (company["grades"] as! [[String: String]]).contains(where: { $0["code"] == grade }),
+              Set(sent.keys).isSubset(of: ["company", "grade", "number"])
+        else { return nil }
+        if let number = sent["number"], number.range(of: company["numberPattern"] as! String, options: .regularExpression) != number.startIndex..<number.endIndex {
+            return nil
+        }
+        return .some(sent)
+    }
 
     let state = OSAllocatedUnfairLock(uncheckedState: State())
     let address = ServerAddress("cards.example.org")!
@@ -276,6 +310,10 @@ final class PretendServer: Sendable {
         let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
         let cursor = body["cursor"] as? String
         return change { state in
+            // A field that it doesn't know makes it refuse all of the request.
+            if state.gradingCompanies == nil, (body["changes"] as! [[String: Any]]).contains(where: { $0["grading"] != nil }) {
+                return problem(request, 400, "bad_request")
+            }
             guard let after = position(cursor, epoch: state.epoch) else { return problem(request, 410, "cursor_expired") }
             var mine = state.users[user] ?? User()
             var refused: [[String: String]] = [], stillRemoved: [String] = []
@@ -285,13 +323,19 @@ final class PretendServer: Sendable {
                 if mine.seen.contains(id) { continue }
                 func refuse(_ code: String) { refused.append(["id": id, "code": code, "detail": ""]) }
                 if let version = change["version"] as? String, state.refusedVersions.contains(version) { refuse("invalid"); continue }
+                var grading: [String: String]??
+                if let sent = change["grading"], !(sent is NSNull) {
+                    grading = Self.grading(sent, state.gradingCompanies!)
+                    if grading == nil { refuse("invalid"); continue }
+                }
                 if type == "add" {
                     if let there = mine.copies[copy] {
                         if there.removed { stillRemoved.append(copy) }
                     } else {
                         let card = try! JSONDecoder().decode(SavedCard.self, from: JSONSerialization.data(withJSONObject: change["card"]!))
                         mine.copies[copy] = Copy(card: card, version: change["version"] as! String, condition: change["condition"] as? String ?? "",
-                                                 addedAt: (change["at"] as! NSNumber).int64Value, removed: false, rev: rev)
+                                                 addedAt: (change["at"] as! NSNumber).int64Value, removed: false, rev: rev,
+                                                 grading: grading ?? nil)
                     }
                 } else {
                     guard mine.copies[copy] != nil else { refuse("unknown_copy"); continue }
@@ -300,6 +344,7 @@ final class PretendServer: Sendable {
                     if type == "change" {
                         if let version = change["version"] as? String { mine.copies[copy]!.version = version }
                         if let condition = change["condition"] as? String { mine.copies[copy]!.condition = condition }
+                        if let grading { mine.copies[copy]!.grading = grading }
                     }
                 }
                 mine.seen.insert(id)
@@ -309,7 +354,8 @@ final class PretendServer: Sendable {
             // What ends as it began isn't sent to anybody.
             for (id, copy) in mine.copies {
                 let old = before[id]
-                if old == nil || old!.version != copy.version || old!.condition != copy.condition || old!.removed != copy.removed {
+                if old == nil || old!.version != copy.version || old!.condition != copy.condition || old!.grading != copy.grading
+                    || old!.removed != copy.removed {
                     mine.copies[id]!.rev = rev
                     mine.rev = rev
                 }
@@ -319,13 +365,16 @@ final class PretendServer: Sendable {
             let left = mine.copies.filter { id, copy in after.map { (copy.rev, id) > ($0.rev, $0.id) } ?? !copy.removed }.sorted { ($0.value.rev, $0.key) < ($1.value.rev, $1.key) }
             let page = left.prefix(size), more = left.count > size
             let next = more ? "\(state.epoch).\(page.last!.value.rev).\(page.last!.key)" : "\(state.epoch).\(mine.rev).~"
+            let graded = state.gradingCompanies != nil
             let copies: [[String: Any]] = page.filter { !$0.value.removed }.map { id, copy in
                 ["id": id, "version": copy.version, "condition": copy.condition, "addedAt": copy.addedAt,
                  "card": try! JSONSerialization.jsonObject(with: JSONEncoder().encode(copy.card))]
+                    .merging((graded ? copy.grading : nil).map { ["grading": $0 as Any] } ?? [:]) { $1 }
             }
             var answer: [String: Any] = ["cursor": next, "more": more, "refused": refused, "copies": copies,
                                          "removed": page.filter(\.value.removed).map(\.key) + stillRemoved]
             if let shares = state.shares { answer["conditionShares"] = shares }
+            if let companies = state.gradingCompanies { answer["gradingCompanies"] = companies }
             return reply(request, 200, answer)
         }
     }

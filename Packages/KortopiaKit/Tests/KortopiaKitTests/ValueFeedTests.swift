@@ -214,6 +214,32 @@ import Testing
         #expect(cards.map(\.copy) == [nil, played])
         let request = try await database.nextRequest()
         #expect(request.cursor == "1.8.~" && request.changes.map(\.type) == [.add, .change, .remove])
+        #expect(try database.entries().flatMap(\.copies).allSatisfy { $0.grading == nil } && cards.allSatisfy { $0.grading == nil })
+        #expect(try database.gradingCompanies().isEmpty)
+        #expect(try database.entries().map(\.quantity) == [1, 1, 2] && database.shares().percent.count == 7)
+    }
+
+    @Test func opensAVersion5Database() async throws {
+        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
+        try fixture("v5.sqlite").write(to: url)
+        try Data().write(to: URL(filePath: url.path + "-wal")) // as the app leaves it
+        let database = try PortfolioDatabase(url: url, owner: "mira")
+        let entries = try database.entries()
+        #expect(entries.map(\.card.id) == ["en/sv01-004", "en/sv01-003", "en/sv01-001", "en/sv01-005"])
+        let moss = Grading(company: "moss", grade: "9", number: "00000123"), cove = Grading(company: "cove", grade: "9", number: "ABC00042")
+        #expect(entries.map { $0.copies.map(\.grading) } == [[nil], [cove], [nil, nil], [moss]])
+        #expect(entries[1].copies[0].condition == "good" && entries[3].copies[0].condition == "good")
+        #expect(try database.gradingCompanies().map(\.code) == ["moss", "cove"])
+        #expect(try database.gradingCompanies()[0].grade("10")?.title == "Gem Mint")
+        #expect(try database.days().map(\.value) == [900, 1250, 1810])
+        #expect(try database.shares().percent.count == 7)
+        let cards = try database.tradeCards()
+        #expect(cards.map(\.card.id) == ["en/sv01-005", "en/sv08.5-074", "en/sv01-001"])
+        #expect(cards.map(\.grading) == [moss, nil, nil] && cards[0].copy == entries[3].copies[0].id)
+        #expect(try database.unsent() == 3)
+        let request = try await database.nextRequest()
+        #expect(request.cursor == "1.8.~" && request.changes.map(\.type) == [.add, .change, .remove, .change])
+        #expect(request.changes.map(\.grading) == [nil, nil, nil, GradingChange(cove)])
     }
 
     // MARK: The sample
@@ -232,7 +258,7 @@ import Testing
         let shares = try database.shares(), catalog = try SampleData.catalog(), entries = try database.entries()
         let prices = catalog.prices(entries.map(\.card.id))
         let worth = entries.reduce(0) { sum, entry in
-            entry.copies.reduce(sum) { $0 + shares.cents(of: prices[entry.card.id]!.price(for: entry.version)!, condition: $1.condition)! }
+            entry.copies.reduce(sum) { $0 + shares.cents(of: prices[entry.card.id]!.price(for: entry.version)!, condition: $1.condition, graded: $1.grading != nil)! }
         }
         #expect(days.last?.value == worth)
         #expect(SampleData.days(count) == days)

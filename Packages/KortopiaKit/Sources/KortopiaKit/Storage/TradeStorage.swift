@@ -24,6 +24,12 @@ public struct FinishedTrade: Sendable {
     }
 }
 
+/// Without the rows as they were: they are plain columns, and the number on a label is one of them.
+extension FinishedTrade: CustomStringConvertible, CustomReflectable {
+    public var description: String { "a trade: \(removed.count) out, \(added.count) in" }
+    public var customMirror: Mirror { Mirror(self, children: ["cards": cards, "removedCopies": removedCopies, "added": added]) }
+}
+
 /// The comparison of two sides of a trade. It is only on this phone: nothing of it is queued or sent. The portfolio is only touched when the
 /// user finishes the trade, or undoes that.
 extension PortfolioDatabase {

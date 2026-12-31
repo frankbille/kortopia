@@ -17,5 +17,9 @@ and three days saved as a sync saves them.
 `v4.sqlite` is the same for schema version "v4", which added the comparison of a trade, and `opensAVersion4Database` opens a copy of it: the same as in `v3.sqlite`,
 and two cards in the comparison, one of ours and one of theirs.
 
+`v5.sqlite` is the same for schema version "v5", which added gradings, and `opensAVersion5Database` opens a copy of it. It began as a copy of
+`v4.sqlite` that the app upgraded: then a graded copy with a number and the list of two invented companies, saved as the server answered them, a
+grading of another copy that waits in the queue, and a graded card of ours in the comparison.
+
 Each new migration adds a new fixture (`v5.sqlite`, ...) with its own test. The old ones are never regenerated,
 edited or removed: they stand for databases that are on someone's phone.
