@@ -16,6 +16,8 @@ nonisolated struct ScanUpdate: Sendable, Equatable {
     var foreign: CardScript?
     /// Names the saved frame, for `accept` and `choose`.
     var stamp: String?
+    /// For `accept` and `choose`: cards the scanner considered, the best first, without the one it accepted.
+    var alike: [Card] = []
     /// The scanner doesn't work, and why.
     var failure: String?
 }
@@ -42,7 +44,8 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     /// Why there are no cards.
     private var failure: String?
     private var tracker = ScanTracker()
-    private var lastSeen: CIImage?
+    /// The latest frame with a card in view, and what it showed.
+    private var lastSeen: (frame: CIImage, result: FrameResult)?
     private var errors = 0
     /// The user is asked which card it is. No frames are recognised meanwhile: a card recognised while the choices are shown
     /// would count as reported, and never be reported again.
@@ -118,25 +121,35 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         let unknown = tracker.unknownNumber(setSizes: setSizes)
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign)
         update.other = tracker.present && (tracker.undecided || tracker.showsOther || tracker.numbersSeen.values.contains { $0 >= 2 })
-        if tracker.present { lastSeen = frame }
+        if tracker.present { lastSeen = (frame, result) }
+        let count = recognizer.index?.cards.count ?? 0
 
         switch event {
         case .accept(let card, let how):
             unreported = before
             update.stamp = ScanLog.stamp()
+            update.alike = Self.alike(result, without: card.id)
             log?.scan(card, how: how, ms: tracker.lastAttempt.ms + result.totalMs, frames: tracker.lastAttempt.frames,
-                      similarity: result.candidates.first?.similarity ?? 0, margin: result.margin, stamp: update.stamp!, frame: frame)
+                      result: result, cards: count, stamp: update.stamp!, frame: frame)
         case .choose(let cards):
             unreported = before
             asking = true
             update.stamp = ScanLog.stamp()
-            log?.choose(cards, stamp: update.stamp!, frame: frame)
+            update.alike = Self.alike(result, first: cards)
+            log?.choose(cards, result: result, cards: count, stamp: update.stamp!, frame: frame)
         case .abandoned:
-            if let lastSeen { log?.abandoned(stamp: ScanLog.stamp(), frame: lastSeen) }
+            if let lastSeen { log?.abandoned(result: lastSeen.result, cards: count, stamp: ScanLog.stamp(), frame: lastSeen.frame) }
         case .none:
             break
         }
         send(update)
+    }
+
+    /// The cards the user most likely means, if the answer is another than the one given.
+    private static func alike(_ result: FrameResult, first: [Card] = [], without: String? = nil) -> [Card] {
+        var seen = Set(without.map { [$0] } ?? [])
+        let cards = first + result.candidates.map(\.card) + result.sharing + result.otherLanguages
+        return Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))
     }
 
     /// The user answered which card it is, or left the question: nil.

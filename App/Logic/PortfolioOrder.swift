@@ -21,13 +21,10 @@ extension Portfolio {
 
     /// The cards that match the search, in order. Equal cards are newest first, in both directions.
     func groups(_ order: Order, matching search: String = "") -> [Group] {
-        let words = Self.fold(search).split(separator: " ")
+        let words = SearchText.words(search)
         let found = words.isEmpty ? entries : entries.filter { entry in
-            let card = entry.card
-            let text = Self.fold("\(card.name) \(card.number) \(card.setName)")
-            // A card in another language is also found by it and by the set's code, from the start of a word.
-            let label = card.isEnglish ? [] : Self.fold(card.setLabel).split(separator: " ")
-            return words.allSatisfy { word in text.contains(word) || label.contains { $0.hasPrefix(word) } }
+            let text = SearchText(entry.card)
+            return words.allSatisfy(text.has)
         }
         if found.isEmpty { return [] }
         let list: [PortfolioEntry]
@@ -62,9 +59,4 @@ extension Portfolio {
     }
 
     private static func copies(_ entries: [PortfolioEntry]) -> Int { entries.reduce(0) { $0 + $1.quantity } }
-
-    private static func fold(_ text: String) -> String {
-        // Half and full width alike: "ﾋﾟ" is "ピ".
-        text.precomposedStringWithCompatibilityMapping.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-    }
 }

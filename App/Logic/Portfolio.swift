@@ -24,6 +24,14 @@ final class Portfolio {
         let copy: String
         let cardID: String
         var version: String
+        /// The saved scan it was added from, if that says which card the scan showed.
+        var stamp: String?
+    }
+
+    /// A copy that `takeBack` took away, with what it takes to put it back.
+    struct Taken: Equatable {
+        let copy: PortfolioDatabase.NewCopy
+        let stamp: String?
     }
 
     /// What one or more copies are worth.
@@ -64,7 +72,11 @@ final class Portfolio {
     private(set) var shares = ConditionShares()
     private(set) var gradings = GradingList()
     /// The copies added by scanning since the app was opened that are still in the portfolio, oldest first. Only in memory.
-    private(set) var additions: [Addition] = []
+    private(set) var additions: [Addition] = [] { didSet { answers?.follow(additions + tradedAway) } }
+    /// Those that left in a finished trade: they were the right cards all the same.
+    @ObservationIgnored private var tradedAway: [Addition] = []
+    /// Tells the scanner's log which saved scans the additions say the answer of.
+    @ObservationIgnored var answers: ScanAnswers?
     /// Why there is no portfolio. The file is left as it is.
     private(set) var problem: Problem?
     /// The whole portfolio has come from the server once. Before that, an empty one says nothing.
@@ -110,11 +122,11 @@ final class Portfolio {
 
     // MARK: Changes
 
-    /// False if the card was not saved. `scan`: the scanned card it is added from, so that it can be undone there.
+    /// False if the card was not saved. `scan`: the scanned card it is added from, so that it can be undone there. `stamp`: the saved scan.
     @discardableResult
-    func add(_ card: Card, version: String, scan: UUID? = nil) -> Bool {
+    func add(_ card: Card, version: String, scan: UUID? = nil, stamp: String? = nil) -> Bool {
         guard let copy = save([card.id], { try $0.add(SavedCard(card), version: version)[0] }) else { return false }
-        if let scan { additions.append(Addition(scan: scan, copy: copy, cardID: card.id, version: version)) }
+        if let scan { additions.append(Addition(scan: scan, copy: copy, cardID: card.id, version: version, stamp: stamp)) }
         prices.load([card.id])
         return true
     }
@@ -124,6 +136,33 @@ final class Portfolio {
     func undo(scan: UUID, version: String) -> Bool {
         guard let addition = additions.last(where: { $0.scan == scan && $0.version == version }) else { return false }
         return save([addition.cardID]) { try $0.remove([addition.copy]) } != nil
+    }
+
+    /// Takes away every copy added from this scan, all or none. Nil if that was not saved.
+    func takeBack(scan: UUID) -> [Taken]? {
+        let added = additions.filter { $0.scan == scan }
+        if added.isEmpty { return [] }
+        // As they are in the portfolio now.
+        let taken = added.compactMap { addition in
+            entries(of: addition.cardID).lazy.compactMap { entry in
+                entry.copies.first { $0.id == addition.copy }.map {
+                    Taken(copy: .init(version: entry.version, condition: $0.condition, grading: $0.grading), stamp: addition.stamp)
+                }
+            }.first
+        }
+        guard save(Set(added.map(\.cardID)), { try $0.remove(added.map(\.copy)) }) != nil else { return nil }
+        return taken
+    }
+
+    /// Adds them again, as new copies that were added from this scan. False, and nothing added, if they were not saved.
+    func putBack(_ taken: [Taken], card: Card, scan: UUID) -> Bool {
+        if taken.isEmpty { return true }
+        guard let copies = save([card.id], { try $0.add(SavedCard(card), copies: taken.map(\.copy)) }) else { return false }
+        additions += zip(taken, copies).map {
+            Addition(scan: scan, copy: $1, cardID: card.id, version: $0.copy.version, stamp: $0.stamp)
+        }
+        prices.load([card.id])
+        return true
     }
 
     // What the user looked at is what they changed: these copies, as they were. So nothing is undone that another device did meanwhile.
@@ -190,16 +229,25 @@ final class Portfolio {
     /// Takes our copies out and puts the cards we get in, and empties the comparison, all of it or nothing.
     func finishTrade(_ cards: [TradeCard], taking: [ShownCopy]) -> TradeResult {
         let ids = Set(cards.map(\.card.id) + taking.map(\.cardID)), before = additions
+        // Set aside before the copies go, so that their going takes no answer back.
+        let away = tradedAway, leaving = Set(taking.map(\.id))
+        tradedAway += additions.filter { leaving.contains($0.copy) }
         do {
             let trade = try commit(ids) { try $0.finishTrade(cards, taking: taking) }
             additionsBeforeTrade = before
+            // The cards that came in from a scan are added from it, like any other.
+            additions += trade.arrived.compactMap { card, copy in
+                card.stamp.map { Addition(scan: card.id, copy: copy, cardID: card.card.id, version: card.version, stamp: $0) }
+            }
             return .done(trade)
         } catch PortfolioError.changed {
+            tradedAway = away
             // A sync may have saved something that hasn't been read yet.
             changes += 1
             read(ids)
             return .changed
         } catch {
+            tradedAway = away
             saveFailed = true
             return .failed
         }
@@ -211,7 +259,11 @@ final class Portfolio {
         // The scanned cards whose copies come back have added them again, in their old place. What was added since comes after.
         let now = Dictionary(uniqueKeysWithValues: additions.map { ($0.copy, $0) }), old = Set(additionsBeforeTrade.map(\.copy))
         additions = additionsBeforeTrade.compactMap { now[$0.copy] ?? (back.contains($0.copy) ? $0 : nil) } + additions.filter { !old.contains($0.copy) }
-        if save(trade.cardIDs, { try $0.undoTrade(trade) }) != nil { return true }
+        if save(trade.cardIDs, { try $0.undoTrade(trade) }) != nil {
+            // Those that came back are additions again.
+            tradedAway.removeAll { back.contains($0.copy) }
+            return true
+        }
         additions = kept
         return false
     }
@@ -275,7 +327,10 @@ final class Portfolio {
         var versions: [String: String] = [:]
         for entry in new { for copy in entry.copies where added.contains(copy.id) { versions[copy.id] = entry.version } }
         additions = additions.compactMap { addition in
-            versions[addition.copy].map { Addition(scan: addition.scan, copy: addition.copy, cardID: addition.cardID, version: $0) }
+            guard let version = versions[addition.copy] else { return nil }
+            var now = addition
+            now.version = version
+            return now
         }
     }
 
@@ -364,12 +419,20 @@ final class Portfolio {
     /// A card the scanner found, with the names, number and versions that the server has.
     func named(_ card: Card) -> Card {
         guard let saved = catalog.card(card.id) else { return card }
+        let known = Card(saved)
+        return Card(id: card.id, name: known.name, number: known.number, setID: card.setID, setName: known.setName, official: known.official,
+                    pictured: card.pictured, printed: card.printed, versions: known.versions.isEmpty ? card.versions : known.versions,
+                    reprinted: card.reprinted, stamped: card.stamped, illustrator: card.illustrator, numberOnRight: card.numberOnRight)
+    }
+}
+
+nonisolated extension Card {
+    /// A card as the portfolio or the catalog has it, with what the scanner's list has of it. It knows nothing about how to recognise it.
+    init(_ saved: SavedCard) {
         // "001/198" or "#044"
         let parts = saved.number.split(separator: "/", maxSplits: 1), plain = saved.number.hasPrefix("#")
-        return Card(id: card.id, name: saved.name, number: plain ? String(saved.number.dropFirst()) : String(parts.first ?? ""), setID: card.setID,
-                    setName: saved.setName, official: plain || parts.count < 2 ? 0 : Int(parts[1]) ?? 0, pictured: card.pictured, printed: card.printed,
-                    versions: saved.versions.isEmpty ? card.versions : saved.versions, reprinted: card.reprinted, stamped: card.stamped,
-                    illustrator: card.illustrator, numberOnRight: card.numberOnRight)
+        self.init(id: saved.id, name: saved.name, number: plain ? String(saved.number.dropFirst()) : String(parts.first ?? ""), setID: saved.setID,
+                  setName: saved.setName, official: plain || parts.count < 2 ? 0 : Int(parts[1]) ?? 0, printed: nil, versions: saved.versions)
     }
 }
 

@@ -123,7 +123,7 @@ enum DebugScreens {
         func sample(_ name: String) -> Card? { cards.first { $0.name == name || $0.id == id(name) } }
         func found(_ name: String) {
             guard let card = sample(name) else { return }
-            model.receive(ScanUpdate(event: .accept(card, how: .number), present: true))
+            model.receive(ScanUpdate(event: .accept(card, how: .number), present: true, stamp: stamp()))
         }
         /// Past the pause after a tap, which a launch doesn't wait for.
         func add(_ version: String? = nil) {
@@ -171,6 +171,13 @@ enum DebugScreens {
             found(DebugLaunch.card ?? "Eevee")
             if DebugLaunch.add { model.add() }
             model.previewFound()
+        case "wrong-card":
+            let card = sample(DebugLaunch.card ?? "Eevee"), rest = cards.filter { $0.id != card?.id }
+            guard let card else { break }
+            var seen = Set<String>()
+            model.receive(ScanUpdate(event: .accept(card, how: .number), present: true, stamp: stamp(), alike: Array(rest.filter { seen.insert($0.id).inserted }.prefix(6))))
+            if DebugLaunch.add { model.add() }
+            model.reject()
         case "choose-language":
             let cards = ["sv03.5-025", "ja/SV2a-025", "zh-tw/SV2a-006"].compactMap(sample)
             model.receive(ScanUpdate(event: .choose(cards), present: true))
@@ -178,6 +185,8 @@ enum DebugScreens {
         case "choose-many":
             var seen = Set<String>()
             model.receive(ScanUpdate(event: .choose(Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))), present: true))
+        case "number-only":
+            if let card = sample(DebugLaunch.card ?? "Eevee") { model.receive(ScanUpdate(event: .accept(card, how: .numberOnly), present: true)) }
         case "looking": model.receive(ScanUpdate(present: true))
         case "unknown-set": model.receive(ScanUpdate(present: true, unknownNumber: "12/86"))
         case "other-language", "other-language-coming": model.receive(ScanUpdate(present: true, foreign: .japanese))
@@ -195,14 +204,17 @@ enum DebugScreens {
         }
     }
 
+    /// Names a scan that has no saved frame, so that what is done about it can be seen in the log.
+    private static func stamp() -> String { "debug-\(ScanLog.stamp())-\(Int.random(in: 100...999))" }
+
     /// Trade mode, with cards scanned as the recogniser would.
     private static func trade(portfolio: Portfolio, model: ScanModel, choices: [Card]) {
         let trade = model.trade
         model.setTrading(true)
-        func scan(_ card: Card) { model.receive(ScanUpdate(event: .accept(card, how: .number), present: true)) }
+        func scan(_ card: Card) { model.receive(ScanUpdate(event: .accept(card, how: .number), present: true, stamp: stamp())) }
         guard DebugLaunch.preview else {
             for id in DebugLaunch.card?.split(separator: ",") ?? [] {
-                if let saved = portfolio.catalog.card(self.id(String(id))) { scan(card(saved)) }
+                if let saved = portfolio.catalog.card(self.id(String(id))) { scan(Card(saved)) }
             }
             return
         }
@@ -215,7 +227,7 @@ enum DebugScreens {
         for card in wanted.reversed() {
             if let index = ours.firstIndex(where: { $0.id == card }) { ours.insert(ours.remove(at: index), at: 0) }
         }
-        let theirs = SampleData.otherCards(invented: DebugLaunch.invented).map(card)
+        let theirs = SampleData.otherCards(invented: DebugLaunch.invented).map { Card($0) }
         let count = DebugLaunch.trade
         var scanned: [String: Int] = [:]
         for index in 0..<count {
@@ -279,18 +291,9 @@ enum DebugScreens {
         if let card = rows.first { trade.setCondition(card.condition == "poor" ? "played" : "poor", of: card.id) }
     }
 
-    private static func card(_ saved: SavedCard) -> Card {
-        let number = saved.number.drop { $0 == "#" }.split(separator: "/")
-        return Card(id: saved.id, name: saved.name, number: String(number[0]), setID: saved.setID, setName: saved.setName,
-                    official: number.count > 1 ? Int(number[1]) ?? 0 : 0, printed: nil,
-                    versions: saved.versions)
-    }
-
     /// The cards of the sample portfolio.
     static func sampleCards() -> [Card] {
         let entries = (try? SampleData.database(asian: true, invented: DebugLaunch.invented).entries()) ?? []
-        return entries.map { entry in
-            card(entry.card)
-        }
+        return entries.map { Card($0.card) }
     }
 }

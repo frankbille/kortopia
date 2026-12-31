@@ -38,6 +38,30 @@ struct RecentScan: Identifiable, Equatable {
     var version: String
     /// Not removed from the list. A removed one is kept, so that it can come back in its place.
     var listed = true
+    /// The saved frame of the latest time the scanner reported it.
+    var stamp: String?
+    /// The cards the scanner also considered then.
+    var alike: [Card] = []
+    /// The card the scanner said, when the user searched for this one instead.
+    var insteadOf: String?
+
+    /// What a copy added from here says is right. Nothing, when the search has said it already.
+    var answer: String? { insteadOf == nil ? stamp : nil }
+}
+
+/// A card that was said to be wrong, while the user searches for the one it was. It has what it takes to undo that exactly.
+struct Rejection: Identifiable {
+    let id = UUID()
+    fileprivate let scan: RecentScan
+    fileprivate let index: Int
+    fileprivate let removals: [Set<UUID>]
+    fileprivate let numberOnly: Bool
+    fileprivate let taken: [Portfolio.Taken]
+    /// What the scanner also considered, to choose among.
+    let alike: [SavedCard]
+
+    /// The wrong card.
+    var card: Card { scan.card }
 }
 
 /// What the scan screen shows, decided from the recogniser's updates.
@@ -79,7 +103,6 @@ final class ScanModel {
     private struct Current {
         let scan: UUID
         let numberOnly: Bool
-        var stamp: String?
     }
 
     private var phase = Phase.idle
@@ -94,6 +117,8 @@ final class ScanModel {
     private(set) var previewed: Card?
     /// Rises with every copy added from the preview: for the haptic and the announcement.
     private(set) var chosenCount = 0
+    /// While it is set, the user searches for the card it really was, and nothing else happens.
+    private(set) var rejected: Rejection?
 
     @ObservationIgnored private var others = 0
     @ObservationIgnored private var absences = 0
@@ -101,6 +126,7 @@ final class ScanModel {
     /// until it has been away: it is nothing to look at.
     @ObservationIgnored private var discarded = false
     @ObservationIgnored private var chooseStamp: String?
+    @ObservationIgnored private var chooseAlike: [Card] = []
     /// When each scan was last added to or undone.
     @ObservationIgnored private var changed: [UUID: Date] = [:]
     @ObservationIgnored private let now: () -> Date
@@ -125,6 +151,7 @@ final class ScanModel {
         self.portfolio = portfolio
         self.log = log
         self.answered = answered
+        if let log { portfolio.answers = ScanAnswers(log) }
     }
 
     var state: State {
@@ -173,8 +200,9 @@ final class ScanModel {
         }
         // Nothing the camera sees changes the choices: the user leaves them.
         if case .choose = phase { return true }
-        // Nor the result while it is looked at closely. Scanning has stopped by then, but the last frame can come in just after the tap.
-        if previewed != nil {
+        // Nor the result while it is looked at closely, or while another is searched for. Scanning has stopped by then, but the last frame can
+        // come in just after the tap.
+        if previewed != nil || rejected != nil {
             switch update.event {
             case .accept, .choose: return false
             case .none, .abandoned: return true
@@ -188,13 +216,20 @@ final class ScanModel {
         if case .failed = phase { phase = .idle }
         switch update.event {
         case .accept(let found, let how):
+            // The card that the user searched for instead is still in the hand.
+            if phase == .found, let current, scan(current.scan)?.insteadOf == found.id {
+                others = 0
+                return true
+            }
             let card = portfolio.named(found)
             if trade.isOn {
-                trade.scanned(card, numberOnly: how == .numberOnly)
+                trade.scanned(card, numberOnly: how == .numberOnly, stamp: update.stamp)
                 // It may still be in view, and is nothing to look at.
                 becomeReady()
             } else {
-                show(scan(for: card), numberOnly: how == .numberOnly, stamp: update.stamp)
+                var scan = scan(for: card)
+                (scan.stamp, scan.alike, scan.insteadOf) = (update.stamp, update.alike, nil)
+                show(scan, numberOnly: how == .numberOnly)
                 foundCount += 1
             }
         case .choose(let cards):
@@ -206,6 +241,7 @@ final class ScanModel {
             others = 0
             discarded = false
             chooseStamp = update.stamp
+            chooseAlike = update.alike
             phase = .choose(cards.map(portfolio.named))
         case .none, .abandoned:
             others = update.other ? others + 1 : 0
@@ -236,15 +272,11 @@ final class ScanModel {
         return RecentScan(card: card, version: card.versions.first ?? "")
     }
 
-    private func show(_ scan: RecentScan, numberOnly: Bool, stamp: String?) {
+    private func show(_ scan: RecentScan, numberOnly: Bool) {
         others = 0
         absences = 0
         discarded = false
-        if current?.scan == scan.id {
-            current?.stamp = stamp
-        } else {
-            current = Current(scan: scan.id, numberOnly: numberOnly, stamp: stamp)
-        }
+        if current?.scan != scan.id { current = Current(scan: scan.id, numberOnly: numberOnly) }
         list(scan)
         phase = .found
         portfolio.prices.load([scan.card.id])
@@ -286,7 +318,7 @@ final class ScanModel {
         guard let card = previewed else { return false }
         if trade.isOn {
             // The first version is what it would be guessed to be, not a choice.
-            trade.scanned(card, version: version == card.versions.first ?? "" ? nil : version)
+            trade.scanned(card, version: version == card.versions.first ?? "" ? nil : version, stamp: chooseStamp)
             answered(card)
             log?.picked(card, stamp: chooseStamp)
             previewed = nil
@@ -302,13 +334,14 @@ final class ScanModel {
             return true
         }
         var scan = scan(for: card)
-        guard portfolio.add(card, version: version, scan: scan.id) else { return false }
+        guard portfolio.add(card, version: version, scan: scan.id, stamp: chooseStamp) else { return false }
         scan.version = version
+        (scan.stamp, scan.alike, scan.insteadOf) = (chooseStamp, chooseAlike.filter { $0.id != card.id }, nil)
         changed[scan.id] = now()
         answered(card)
         log?.picked(card, stamp: chooseStamp)
         previewed = nil
-        show(scan, numberOnly: false, stamp: chooseStamp)
+        show(scan, numberOnly: false)
         chosenCount += 1
         return true
     }
@@ -329,6 +362,7 @@ final class ScanModel {
         leaveChoices()
         previewed = nil
         current = nil
+        rejected = nil
         change()
         others = 0
         absences = 0
@@ -361,20 +395,59 @@ final class ScanModel {
         phase = .idle
     }
 
-    /// The user says it is the wrong card. Copies added from this scan are taken away again.
+    /// The user says it is the wrong card. Copies added from this scan are taken away again, and `rejected` asks which card it was.
     func reject() {
-        guard phase == .found, let current, let scan = scan(current.scan) else { return }
-        for (version, count) in portfolio.added(from: scan.id) {
-            for _ in 0..<count {
-                // What can't be saved stays, and so does the card.
-                guard portfolio.undo(scan: scan.id, version: version) else { return }
-            }
-        }
-        log?.wrong(scan.card, stamp: current.stamp)
-        scans.removeAll { $0.id == scan.id }
+        guard phase == .found, let current, let index = scans.firstIndex(where: { $0.id == current.scan }) else { return }
+        let scan = scans[index]
+        // What can't be saved stays, and so does the card.
+        guard let taken = portfolio.takeBack(scan: scan.id) else { return }
+        previewed = nil
+        log?.wrong(scan.card, stamp: scan.stamp)
+        let alike = scan.alike.map { SavedCard(portfolio.named($0)) }.filter { $0.id != scan.card.id }
+        rejected = Rejection(scan: scan, index: index, removals: removals, numberOnly: current.numberOnly, taken: taken, alike: alike)
+        scans.remove(at: index)
         removals = removals.map { $0.subtracting([scan.id]) }.filter { !$0.isEmpty }
         self.current = nil
         phase = .looking
+        changed[scan.id] = now()
+    }
+
+    /// The card it really was. It becomes the result, as if it had been found.
+    func correct(_ saved: SavedCard) {
+        guard let rejected else { return }
+        let wrong = rejected.scan
+        if saved.id == wrong.card.id { return keepRejected() }
+        let card = Card(saved)
+        if let stamp = wrong.stamp { log?.corrected(card, stamp: stamp) }
+        let scan = RecentScan(card: card, version: card.versions.first ?? "", stamp: wrong.stamp,
+                              alike: (wrong.alike + [wrong.card]).filter { $0.id != card.id }, insteadOf: wrong.card.id)
+        self.rejected = nil
+        show(scan, numberOnly: false)
+        changed[scan.id] = now()
+        foundCount += 1
+    }
+
+    /// Nobody knows which card it was: it stays wrong.
+    func skipRejected() { rejected = nil }
+
+    /// "Wrong card" was tapped by mistake: everything as before. If the copies can't be saved, the question stays, to try again.
+    func keepRejected() {
+        guard let rejected else { return }
+        let scan = rejected.scan
+        guard portfolio.putBack(rejected.taken, card: scan.card, scan: scan.id) else { return }
+        // Copies that were added from this saved scan have confirmed it again.
+        if let stamp = scan.stamp, !rejected.taken.contains(where: { $0.stamp == stamp }) {
+            if scan.insteadOf == nil { log?.undone(stamp: stamp) } else { log?.corrected(scan.card, stamp: stamp) }
+        }
+        scans.insert(scan, at: min(rejected.index, scans.count))
+        removals = rejected.removals
+        current = Current(scan: scan.id, numberOnly: rejected.numberOnly)
+        others = 0
+        absences = 0
+        discarded = false
+        phase = .found
+        changed[scan.id] = now()
+        self.rejected = nil
     }
 
     func select(version: String) {
@@ -402,7 +475,7 @@ final class ScanModel {
     /// Adds a copy from a scan. False if it was not saved, or right after the last change.
     @discardableResult
     func add(to id: UUID, version: String) -> Bool {
-        guard let scan = scan(id), !paused(id), portfolio.add(scan.card, version: version, scan: id) else { return false }
+        guard let scan = scan(id), !paused(id), portfolio.add(scan.card, version: version, scan: id, stamp: scan.answer) else { return false }
         changed[id] = now()
         // Removed from the list and then added on the panel: what was added must show.
         list(scan)

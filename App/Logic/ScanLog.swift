@@ -3,28 +3,35 @@ import CoreImage
 import Foundation
 import KortopiaKit
 
-/// Frames and what was made of them, in the format `cardtool photos` reads: material for improving the scanner.
-nonisolated final class ScanLog: Sendable {
-    private struct Line: Encodable {
-        var event: String
-        var frame: String?
-        var card: String?
-        var cards: [String]?
-        var how: String?
-        var ms: Double?
-        var frames: Int?
-        var similarity: Float?
-        var margin: Float?
-    }
+/// What scanned: saved with each scan, as it can't be found again later. Nothing about who.
+nonisolated struct ScanSource: Sendable {
+    /// Such as "1.0 (12)", "26.5.1" and "iPhone18,1".
+    var app, system, device: String
 
+    static var current: ScanSource {
+        func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "?" }
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        var name = utsname()
+        uname(&name)
+        let device = withUnsafeBytes(of: &name.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return ScanSource(app: "\(info("CFBundleShortVersionString")) (\(info("CFBundleVersion")))",
+                          system: "\(system.majorVersion).\(system.minorVersion)" + (system.patchVersion > 0 ? ".\(system.patchVersion)" : ""),
+                          device: device)
+    }
+}
+
+/// Frames and what was made of them, as `ScanLogLine` has it: material for improving the scanner. `SavedScan` reads it.
+nonisolated final class ScanLog: Sendable {
     let directory: URL
     private let keep: Int
+    private let source: ScanSource
     private let queue = DispatchQueue(label: "scan.log", qos: .utility)
     private let context = CIContext(options: [.cacheIntermediates: false])
 
-    init(directory: URL, keep: Int = 300) {
+    init(directory: URL, keep: Int = 300, source: ScanSource = .current) {
         self.directory = directory
         self.keep = keep
+        self.source = source
     }
 
     static func stamp() -> String { String(Int(Date().timeIntervalSince1970 * 1000)) }
@@ -39,29 +46,59 @@ nonisolated final class ScanLog: Sendable {
         return FolderSize(files: frames, bytes: bytes)
     }
 
-    func scan(_ card: Card, how: ScanTracker.Match, ms: Double, frames: Int, similarity: Float, margin: Float,
-              stamp: String, frame: CIImage) {
-        write(Line(event: "scan", frame: stamp, card: id(card), how: how.rawValue, ms: ms, frames: frames,
-                   similarity: similarity, margin: margin), image: frame)
+    /// - Parameters:
+    ///   - result: what the saved frame showed.
+    ///   - count: how many cards the scanner had.
+    func scan(_ card: Card, how: ScanTracker.Match, ms: Double, frames: Int, result: FrameResult, cards count: Int, stamp: String, frame: CIImage) {
+        write(.scan, stamp, image: frame) { [source] line in
+            line.card = Self.id(card)
+            (line.how, line.ms, line.frames) = (how.rawValue, ms, frames)
+            (line.similarity, line.margin) = (result.candidates.first?.similarity ?? 0, result.margin)
+            Self.describe(&line, result, count, source)
+        }
     }
 
-    func choose(_ cards: [Card], stamp: String, frame: CIImage) {
-        write(Line(event: "choose", frame: stamp, cards: cards.map(id)), image: frame)
+    func choose(_ cards: [Card], result: FrameResult, cards count: Int, stamp: String, frame: CIImage) {
+        write(.choose, stamp, image: frame) { [source] line in
+            line.cards = cards.map(Self.id)
+            Self.describe(&line, result, count, source)
+        }
     }
 
-    func abandoned(stamp: String, frame: CIImage) { write(Line(event: "abandoned", frame: stamp), image: frame) }
-    func picked(_ card: Card, stamp: String?) { write(Line(event: "picked", frame: stamp, card: id(card))) }
-    func wrong(_ card: Card, stamp: String?) { write(Line(event: "wrong", frame: stamp, card: id(card))) }
+    /// - Parameter result: of the last frame that showed the card.
+    func abandoned(result: FrameResult?, cards count: Int, stamp: String, frame: CIImage) {
+        write(.abandoned, stamp, image: frame) { [source] in Self.describe(&$0, result, count, source) }
+    }
+
+    // What the user did about a scan. `ScanLogLine.Event` says what each means.
+
+    func picked(_ card: Card, stamp: String?) { write(.picked, stamp) { $0.card = Self.id(card) } }
+    func wrong(_ card: Card, stamp: String?) { write(.wrong, stamp) { $0.card = Self.id(card) } }
+    func confirmed(_ cardID: String, stamp: String) { write(.confirmed, stamp) { $0.card = ScanLogLine.short(cardID) } }
+    func corrected(_ card: Card, stamp: String) { write(.corrected, stamp) { $0.card = Self.id(card) } }
+    func undone(stamp: String) { write(.undone, stamp) }
 
     /// Waits until everything is written.
     func flush() { queue.sync {} }
 
-    /// English ids are written without the language, as in the earlier logs.
-    private func id(_ card: Card) -> String { card.language == "en" ? String(card.id.dropFirst(3)) : card.id }
+    private static func id(_ card: Card) -> String { ScanLogLine.short(card.id) }
 
-    /// A failure only costs a line of the log: there is nobody to tell.
-    private func write(_ line: Line, image: CIImage? = nil) {
+    private static func describe(_ line: inout ScanLogLine, _ result: FrameResult?, _ count: Int, _ source: ScanSource) {
+        if let result {
+            if !result.candidates.isEmpty { line.considered = result.candidates.map { .init(card: id($0.card), similarity: $0.similarity) } }
+            if !result.printed.isEmpty { line.numbers = result.printed }
+            if result.stamped { line.stamped = true }
+        }
+        (line.app, line.system, line.device) = (source.app, source.system, source.device)
+        line.data = "\(CardRecognizer.method)/\(count)"
+    }
+
+    /// The line is made and written behind the scanning. A failure only costs a line of the log: there is nobody to tell.
+    private func write(_ event: ScanLogLine.Event, _ stamp: String?, image: CIImage? = nil,
+                       fill: @escaping @Sendable (inout ScanLogLine) -> Void = { _ in }) {
         queue.async { [self] in
+            var line = ScanLogLine(event, frame: stamp)
+            fill(&line)
             let files = FileManager.default, frames = directory.appending(path: "frames")
             try? files.createDirectory(at: frames, withIntermediateDirectories: true)
             var folder = directory, values = URLResourceValues()
