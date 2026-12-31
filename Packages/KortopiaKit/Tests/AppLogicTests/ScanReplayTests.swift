@@ -7,7 +7,7 @@ import Testing
 private let pineco = card(), eevee = card("sv08.5-074", name: "Eevee")
 
 /// What a version of the scanner answers for the saved pictures.
-struct ScanReplayTests {
+@Suite(.serialized) struct ScanReplayTests {
     private let phone = Collector()
     private var server: ScanServer { phone.server }
     private var results: ScanResults { phone.results }

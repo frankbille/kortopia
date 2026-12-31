@@ -317,6 +317,8 @@ final class Collector {
     var log: ScanLog
     var results: ScanResults
     let connection: ServerConnection
+    /// Saves real pictures. Otherwise a small file stands for each, as making them takes long on GitHub's Macs, and everybody waits meanwhile.
+    private let pictures: Bool
     private var last = Int64(Date().timeIntervalSince1970 * 1000) - 60_000
 
     static func temporary() -> URL { FileManager.default.temporaryDirectory.appending(path: "ScanResults-\(UUID().uuidString)") }
@@ -330,10 +332,11 @@ final class Collector {
     }
 
     init(_ server: ScanServer = ScanServer(), user: String = "mira", scans: URL? = nil, folder: URL? = nil, connection: ServerConnection? = nil,
-         source: ScanSource = ScanSource(app: "1.0 (12)", system: "26.5", device: "iPhone18,1")) {
+         source: ScanSource = ScanSource(app: "1.0 (12)", system: "26.5", device: "iPhone18,1"), pictures: Bool = false) {
         self.server = server
         self.user = user
         self.source = source
+        self.pictures = pictures
         self.scans = scans ?? Self.temporary()
         self.folder = folder ?? Self.temporary()
         try! FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true)
@@ -373,7 +376,12 @@ final class Collector {
     @discardableResult
     func scan(_ card: Card = pineco, result: FrameResult = Collector.result(), how: ScanTracker.Match = .artwork, stamp: String? = nil) -> String {
         let stamp = stamp ?? self.stamp()
-        log.scan(card, how: how, ms: 4321.5, frames: 4, result: result, cards: 3, stamp: stamp, frame: Self.frame)
+        log.scan(card, how: how, ms: 4321.5, frames: 4, result: result, cards: 3, stamp: stamp, frame: pictures ? Self.frame : .empty())
+        if !pictures {
+            let file = log.frame(stamp)
+            try! FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! Data("JFIF".utf8).write(to: file)
+        }
         return stamp
     }
 

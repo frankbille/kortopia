@@ -9,8 +9,8 @@ import Testing
 private let pineco = card(), eevee = card("sv08.5-074", name: "Eevee"), heracross = card("sv01-002", name: "Heracross", versions: ["holo"])
 
 /// What is on the wire.
-struct ScanResultsWireTests {
-    private let phone = Collector()
+@Suite(.serialized) struct ScanResultsWireTests {
+    private let phone = Collector(pictures: true)
     private var server: ScanServer { phone.server }
     private var results: ScanResults { phone.results }
 
@@ -240,7 +240,7 @@ struct ScanResultsWireTests {
 }
 
 /// What the app does with each answer in the contract's table.
-struct ScanResultsAnswerTests {
+@Suite(.serialized) struct ScanResultsAnswerTests {
     private let phone = Collector()
     private var server: ScanServer { phone.server }
     private var results: ScanResults { phone.results }

@@ -16,7 +16,7 @@ private func stir(_ phone: Collector) async {
 }
 
 /// Nothing without a yes, and nothing that was scanned without one.
-struct ScanResultsConsentTests {
+@Suite(.serialized) struct ScanResultsConsentTests {
     private let phone = Collector()
     private var server: ScanServer { phone.server }
     private var results: ScanResults { phone.results }
@@ -147,6 +147,7 @@ struct ScanResultsConsentTests {
         server.change { $0.receiving = receiving }
         for _ in 0..<3 {
             results.opened()
+            try await eventually { results.isClosed }
             try await settle()
             phone.clock.time += ScanResults.look
         }
@@ -262,7 +263,7 @@ struct ScanResultsConsentTests {
 }
 
 /// A yes and a scan are one user's, also on a phone where the log is shared.
-struct ScanResultsWhoseTests {
+@Suite(.serialized) struct ScanResultsWhoseTests {
     private let server = ScanServer()
     private let scans = Collector.temporary()
     private let store: AccountStore
