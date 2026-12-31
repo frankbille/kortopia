@@ -10,6 +10,8 @@ final class CardCopies {
     let card: SavedCard
     /// Something was to be done to a copy that isn't as it was shown. "Your portfolio has just changed".
     private(set) var changedElsewhere = false
+    /// Which line's picture is shown, chosen on a chip.
+    private(set) var choice: CopyChoice
     @ObservationIgnored private let opened: String?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var movedAt: Date?
@@ -17,11 +19,14 @@ final class CardCopies {
     @ObservationIgnored private var mine: [CopyLine] = []
     /// Read once, when it is asked for: the page is made anew each time the screen behind it is.
     @ObservationIgnored private lazy var listed = portfolio.catalog.card(card.id)?.versions ?? []
+    /// The set's release date, for the year on the label. Read once, when it is asked for.
+    @ObservationIgnored private(set) lazy var releaseDate: String? = portfolio.catalog.releaseDate(ofSet: card.setKey)
 
     init(portfolio: Portfolio, card: SavedCard, opened version: String?, now: @escaping () -> Date = Date.init) {
         self.portfolio = portfolio
         self.card = card
         opened = version
+        choice = CopyChoice(opened: version)
         self.now = now
     }
 
@@ -33,6 +38,9 @@ final class CardCopies {
     }
 
     func noted() { changedElsewhere = false }
+
+    /// Shows the line of a chip under the picture.
+    func choose(_ line: CopyLine) { choice.choose(line) }
 
     /// After they were drawn. When another line may have come under the finger, or another device has changed one, taps on a count do nothing for a moment.
     func changed(_ old: [CopyLine], _ new: [CopyLine]) {
