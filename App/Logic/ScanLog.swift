@@ -33,7 +33,8 @@ nonisolated final class ScanLog: Sendable {
     }
     private let mark = OSAllocatedUnfairLock(initialState: String?.none)
     private let queue = DispatchQueue(label: "scan.log", qos: .utility)
-    private let context = CIContext(options: [.cacheIntermediates: false])
+    /// One for all logs: each has a queue of its own in the graphics driver, which on GitHub's Macs crashes when there are many, as in the tests.
+    private static let context = CIContext(options: [.cacheIntermediates: false])
 
     init(directory: URL, keep: Int = 300, source: ScanSource = .current) {
         self.directory = directory
@@ -144,7 +145,7 @@ nonisolated final class ScanLog: Sendable {
             try? folder.setResourceValues(values)
 
             if let image, let stamp = line.frame,
-               let jpeg = context.jpegRepresentation(of: image, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) {
+               let jpeg = Self.context.jpegRepresentation(of: image, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) {
                 try? jpeg.write(to: frames.appending(path: "\(stamp).jpg"))
                 let saved = (try? files.contentsOfDirectory(atPath: frames.path))?.sorted() ?? []
                 for old in saved.dropLast(keep) { try? files.removeItem(at: frames.appending(path: old)) }
