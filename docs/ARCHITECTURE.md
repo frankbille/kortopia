@@ -527,6 +527,11 @@ A user can say yes to sending what came of their scans to the server, **never th
 
 - **What is sent** has a known answer: confirmed or corrected. Also what the scanner gave up on. "Wrong card" without the right one, and everything else that is unknown, is only sent about a scan that the server has already, so that it
   hears when an answer is taken back.
+- **A card that isn't here goes as one that the scanner gave up on** (`gave-up`), as there is no other answer in the contract. With it go the numbers read and the cards considered: for a known picture those that have
+  it, as the panel shows them. The contract has no field for the picture being known, the language or the message, so they aren't sent.
+- **While any cards are still being fetched, nothing that the scanner gave up on is sent**, also not later. The card may be one of those, the server would count it as a failure of the scanner, and the contract can't
+  say otherwise. Such a scan is saved without a `pile`. What counts is what its last frame was compared with (`ScanPipeline.use(_:isWhole:)`). A card that is found meanwhile is sent as always, and `data` says how many
+  cards there were.
 - **Whose a scan is, is decided when it is scanned.** While the user has said yes, its first line in the log is marked with their `pile`, a random id. Only scans with the user's own pile are ever sent. So these never are: scans from before
   the yes, or while it was turned off, by anybody else, and from before the app had piles. Nobody has to work it out afterwards.
 - **A pile belongs to one collection on the server.** When the user deletes what was sent, here or on another device (409), another pile begins, and what was scanned until then stays here for good. It is also the namespace that the ids of
@@ -701,7 +706,7 @@ GitHub starts the app.
 - DEBUG: `-results ask|on|off|closed`, with `-preview`, is the sample user's answer about sending scan results: none yet (`-screen portfolio` asks), yes, no,
   or yes while the server takes none. `-section scans` scrolls `-screen settings` there.
 - DEBUG: `-seen <id,id,...>`, without `-preview` and `-screen`, scans those cards as the recogniser would and saves them, for a signed-in user in the simulator.
-  `gave-up` is a card that is never decided, `ask:<id>+<id>` a question between two.
+  `gave-up` is a card that is never decided, `ask:<id>+<id>` a question between two, and `picture:<id>` one that isn't here but has the picture of this card.
 
 ## Pitfalls
 

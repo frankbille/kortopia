@@ -37,7 +37,7 @@ final class ScannerStart {
     /// With the cards that are on the phone.
     func load(_ catalog: Catalog, _ store: FingerprintStore?) {
         guard !Self.still else { return }
-        pipeline.load { try store.flatMap { try KnownCards.index($0, catalog) } }
+        pipeline.load { try store.flatMap { try KnownCards.scannerIndex($0, catalog) } }
     }
 }
 

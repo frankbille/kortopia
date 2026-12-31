@@ -43,11 +43,13 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     // Only touched on `queue`.
     private var deliver: (@MainActor @Sendable (ScanUpdate) -> Void)?
     private var recognizer = CardRecognizer()
+    /// It has all the cards there are: no language is still being fetched.
+    private var isWhole = false
     /// Why there are no cards.
     private var failure: String?
     private var tracker = ScanTracker()
-    /// The latest frame with a card in view, and what it showed.
-    private var lastSeen: (frame: CIImage, result: FrameResult)?
+    /// The latest frame with a card in view, what it showed, and whether that was compared with all the cards there are.
+    private var lastSeen: (frame: CIImage, result: FrameResult, isWhole: Bool)?
     private var errors = 0
     /// The user is asked which card it is. No frames are recognised meanwhile: a card recognised while the choices are shown
     /// would count as reported, and never be reported again.
@@ -69,11 +71,11 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     }
 
     /// The slow part, begun before there is anybody to deliver to.
-    /// - Parameter index: makes the index, or nil when there are no cards yet. They come with `use` then.
-    func load(_ index: @escaping @Sendable () throws -> CardIndex?) {
+    /// - Parameter index: makes what `use` takes, or nil when there are no cards yet. They come with `use` then.
+    func load(_ index: @escaping @Sendable () throws -> (index: CardIndex, isWhole: Bool)?) {
         queue.async { [self] in
             do {
-                if let index = try index() { recognizer = recognizer.with(index) }
+                if let (index, isWhole) = try index() { (recognizer, self.isWhole) = (recognizer.with(index), isWhole) }
             } catch {
                 failure = error.localizedDescription
             }
@@ -82,7 +84,10 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     }
 
     /// Goes on with other cards, between two frames. What has been seen of the card in view still counts.
-    func use(_ index: CardIndex) { queue.async { [self] in recognizer = recognizer.with(index) } }
+    /// - Parameter isWhole: no language is still being fetched.
+    func use(_ index: CardIndex, isWhole: Bool) {
+        queue.async { [self] in (recognizer, self.isWhole) = (recognizer.with(index), isWhole) }
+    }
 
     /// After `load`.
     /// - Parameters:
@@ -124,7 +129,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign,
                                 samePicture: tracker.samePicture)
         update.other = tracker.present && (tracker.undecided || tracker.showsOther || tracker.numbersSeen.values.contains { $0 >= 2 })
-        if tracker.present { lastSeen = (frame, result) }
+        if tracker.present { lastSeen = (frame, result, isWhole) }
         let count = recognizer.index?.cards.count ?? 0
 
         switch event {
@@ -141,7 +146,10 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
             update.alike = Self.alike(result, first: cards)
             log?.choose(cards, frames: tracker.lastAttempt.frames, result: result, cards: count, stamp: update.stamp!, frame: frame)
         case .abandoned:
-            if let lastSeen { log?.abandoned(frames: tracker.lastAttempt.frames, result: lastSeen.result, cards: count, stamp: ScanLog.stamp(), frame: lastSeen.frame) }
+            if let lastSeen {
+                log?.abandoned(frames: tracker.lastAttempt.frames, result: lastSeen.result, cards: count, isWhole: lastSeen.isWhole, stamp: ScanLog.stamp(),
+                               frame: lastSeen.frame)
+            }
         case .none:
             break
         }

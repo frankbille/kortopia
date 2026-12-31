@@ -81,9 +81,12 @@ nonisolated final class ScanLog: Sendable {
         }
     }
 
-    /// - Parameter result: of the last frame that showed the card.
-    func abandoned(frames: Int? = nil, result: FrameResult?, cards count: Int, stamp: String, frame: CIImage) {
-        write(.abandoned, stamp, image: frame) { [source, pile] line in
+    /// - Parameters:
+    ///   - result: of the last frame that showed the card.
+    ///   - isWhole: it was compared with all the cards there are. Otherwise the card may be one that is still being fetched. That isn't the scanner
+    ///     giving up, and nothing that is sent could say so: it is saved, and never sent.
+    func abandoned(frames: Int? = nil, result: FrameResult?, cards count: Int, isWhole: Bool = true, stamp: String, frame: CIImage) {
+        write(.abandoned, stamp, image: frame) { [source, pile = isWhole ? pile : nil] line in
             line = Self.line(.abandoned, result, cards: count, source: source)
             (line.frames, line.pile) = (frames, pile)
         }

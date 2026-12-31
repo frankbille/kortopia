@@ -28,7 +28,7 @@ enum DebugSeen {
     }
 
     private nonisolated struct Item: Sendable {
-        enum Kind: Sendable { case found, gaveUp, asked }
+        enum Kind: Sendable { case found, gaveUp, asked, knownPicture }
         let kind: Kind
         /// None for `gave-up`.
         let ids: [String]
@@ -38,6 +38,8 @@ enum DebugSeen {
                 (kind, ids) = (.gaveUp, [])
             } else if text.hasPrefix("ask:") {
                 (kind, ids) = (.asked, text.dropFirst(4).split(separator: "+").map { Self.full(String($0)) })
+            } else if text.hasPrefix("picture:") {
+                (kind, ids) = (.knownPicture, [Self.full(String(text.dropFirst(8)))])
             } else {
                 (kind, ids) = (.found, [Self.full(text)])
             }
@@ -57,7 +59,8 @@ enum DebugSeen {
         let others = Array(index.cards.lazy.filter { !item.ids.contains($0.id) }.prefix(3))
         guard others.count == 3 else { return }
         let top = wanted.first ?? others[0], rest = others.filter { $0.id != top.id }
-        let result: FrameResult, frames: Int
+        var result: FrameResult
+        let frames: Int
         switch item.kind {
         case .found:
             result = FrameResult(candidates: [Candidate(card: top, similarity: 0.83), Candidate(card: rest[0], similarity: 0.71),
@@ -73,18 +76,22 @@ enum DebugSeen {
             result = FrameResult(candidates: [Candidate(card: wanted[0], similarity: 0.83), Candidate(card: wanted[1], similarity: 0.81),
                                               Candidate(card: others[0], similarity: 0.64)])
             frames = 12
+        case .knownPicture:
+            result = FrameResult(printed: ["7/9"])
+            (result.foreign, result.script, result.samePicture) = (true, .simplified, [Candidate(card: top, similarity: 0.91)])
+            frames = 15
         }
         let gone = FrameResult(candidates: [Candidate(card: top, similarity: 0.3)])
         let colours = [CIColor.blue, .green, .red, .yellow, .cyan, .magenta, .gray]
         let picture = CIImage(color: colours[number % colours.count]).cropped(to: CGRect(x: 0, y: 0, width: 1080, height: 1920))
-        pipeline.queue.async {
+        pipeline.queue.async { [result] in
             func see(_ result: FrameResult, _ times: Int) {
                 for _ in 0..<times { pipeline.decide(result, frame: picture, numberOnly: [:], setSizes: []) }
             }
             // The card before is taken away, so that this is a scan of its own.
             see(gone, 10)
             see(result, frames)
-            if item.kind == .gaveUp { see(gone, 10) }
+            if item.kind == .gaveUp || item.kind == .knownPicture { see(gone, 10) }
         }
     }
 }

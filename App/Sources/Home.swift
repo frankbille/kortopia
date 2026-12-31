@@ -41,7 +41,7 @@ final class Home {
         let catalog = (try? Catalog(folder: folder)) ?? .inMemory()
         let store = try? FingerprintStore(folder: folder, method: CardRecognizer.method)
         start.load(catalog, store)
-        let known = KnownCards(catalog: catalog, store: store) { [pipeline = start.pipeline] in pipeline.use($0) }
+        let known = KnownCards(catalog: catalog, store: store) { [pipeline = start.pipeline] in pipeline.use($0, isWhole: $1) }
         let portfolio = Portfolio(catalog: catalog) { try accounts.portfolio(of: account) }
         let history = ValueHistory(database: portfolio.database)
         let currency = CurrencyModel(catalog: catalog, defaults: .standard)

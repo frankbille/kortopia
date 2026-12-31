@@ -366,7 +366,7 @@ final class Collector {
         return String(last)
     }
 
-    static let frame = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 24, height: 32))
+    nonisolated static let frame = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 24, height: 32))
 
     static func result(_ cards: [(Card, Float)] = [(pineco, 0.83), (eevee, 0.71)], printed: [String] = ["1/198"]) -> FrameResult {
         FrameResult(candidates: cards.map { Candidate(card: $0.0, similarity: $0.1) }, printed: printed)
