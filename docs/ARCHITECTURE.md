@@ -469,11 +469,11 @@ loaded, and **0 wrong** is what counts in each:
 |---|---|---|---|---|---|
 | `scan 45 --each --language=en` | 856 | 770 | 81, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
 | `scan 300 --language=ja` | 300 | 289 | 11 | 0 | 0 |
-| `scan 300 --language=zh-tw` | 300 | 261 | 35 | 4 | 0 |
-| `scan 300 --language=zh-cn`, all there are | 48 | 26 | 20 | 2 | 0 |
+| `scan 300 --language=zh-tw` | 300 | 266 | 26 | 8 | 0 |
+| `scan 300 --language=zh-cn`, all there are | 48 | 27 | 18 | 3 | 0 |
 
 Many simplified Chinese ones are asked about because the set is mostly trainers and energies with little text on them, so the language can't be read. The right card is then the
-only choice. There are no real photos of Asian cards yet. `scan 400 --unknown`: 2 to 3%
+only choice. There are no saved scans of Asian cards yet, only photos of 16 cards that aren't here, which were tried once. `scan 400 --unknown`: 2 to 3%
 accepted as another card, nearly all on a number shared with a card that looks faintly alike. Simulated scans are easier than real ones and
 only good for catching regressions, and there are no real photos of cards from before 2023.
 
