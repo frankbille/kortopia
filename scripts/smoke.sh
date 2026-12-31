@@ -33,7 +33,7 @@ picture() { xcrun simctl io "$sim" screenshot "$out/$name.png" >/dev/null 2>&1; 
 # <name> <launch arguments...>
 open() {
   name=$1; shift; began=$(date +%s) state="stayed empty"
-  pid=$(xcrun simctl launch --terminate-running-process "$sim" "$id" "$@" -pictures "$shared" -AppleLanguages "$language" -AppleLocale $region | sed 's/.*: //')
+  pid=$(xcrun simctl launch --terminate-running-process "$sim" "$id" "$@" -pictures "$shared" -no-logos -AppleLanguages "$language" -AppleLocale $region | sed 's/.*: //')
   while [ "$state" != ok ] && [ $(($(date +%s) - began)) -lt 30 ]; do
     sleep 1
     if picture && drawn "$out/$name.png"; then sleep 2; picture || true; state=ok; fi # the rest of the screen may still be on its way

@@ -148,6 +148,14 @@ public final class Catalog: Sendable {
         }
     }
 
+    /// The set's release date, such as "2023-03-31". Nil when the set isn't known or has none.
+    public func releaseDate(ofSet id: String) -> String? {
+        try? db.read { db -> String? in
+            guard let row = try Row.fetchOne(db, sql: "SELECT releaseDate FROM cardSet WHERE id = ?", arguments: [id]) else { return nil }
+            return row["releaseDate"]
+        }
+    }
+
     public func pictures(_ cardID: String) -> CardPictures? {
         try? db.read { db -> CardPictures? in
             try Row.fetchOne(db.cachedStatement(sql: "SELECT small, large FROM card WHERE id = ?"), arguments: [cardID])

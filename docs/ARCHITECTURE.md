@@ -420,6 +420,7 @@ how fingerprints are made, has to reach it too.
 | `scanner` | The cards, fingerprints and pictures for checking the scanner | `scripts/scanner_data.py` makes them again |
 | `scan-photos` | Real camera frames with the right answers | **Gone.** Never delete or change them: they can't be made again, and are the best test there is |
 | `images` | Pictures of English cards from when the repo made the card data. `scripts/smoke.sh` and `-pictures` show them for the sample cards | The sample cards show name and number |
+| `grading-logos` | The grading companies' logos, named by the company's code, built into the app when they are there | The company's name is written as text on the label |
 
 - Never delete or replace anything while another session may be working.
 - `cardtool` takes turns between worktrees, with a lock on the folder: "waiting for another worktree" is not an error.

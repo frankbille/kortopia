@@ -21,6 +21,8 @@ import Foundation
 /// in it, of which the later parts can be left out. `grading-edit` is that of the first graded copy, `grading-help` with the help open, and
 /// `grading-code` with the reader of the label over it, to which `-code <text>` is given as a QR code and `-shopcode <text>` as an EAN one.
 /// `-camera denied` is as when the camera isn't allowed.
+/// On the card screen, `-copy <n>` shows the copy of the n-th line (0 first) in the large picture, and `-no-logos` draws the company's
+/// name as text where its logo would be, also when logos are built into the app.
 /// `sign-in-again` is the portfolio when the session has ended, `first-sync` before the cards have come, and `no-answer` when they can't.
 /// `fetching` is the scanner before its cards have come, of which `-share <0 to 1>` is there, `fetching-no-answer` when they can't come,
 /// and `other-language` a card in a language that has none like it, `other-language-coming` while those are still being fetched.
@@ -50,6 +52,8 @@ enum DebugLaunch {
     static let shopCode = value("shopcode")
     static let camera = value("camera")
     static let trade = value("trade").flatMap { Int($0) } ?? 4
+    static let copy = value("copy").flatMap { Int($0) }
+    static let noLogos = value("no-logos") != nil
 
     private static func value(_ name: String) -> String? {
         #if DEBUG
