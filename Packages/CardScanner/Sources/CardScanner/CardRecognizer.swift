@@ -22,6 +22,10 @@ public struct FrameResult: Sendable {
     public var otherLanguages: [Card] = []
     /// It is written with something that no card like it is: `script` says what.
     public var foreign = false
+    /// When it is `foreign`: cards in other languages with the same picture. None if none is alike enough to be sure of that.
+    public var samePicture: [Candidate] = []
+    /// A card in a language that is ruled out looks much more like it than the candidates, so what they look like says nothing.
+    public var outdone = false
     public var usedEdges = false
     public var edgesMs = 0.0, artMs = 0.0, numberMs = 0.0, scriptMs = 0.0
 
@@ -127,6 +131,7 @@ public final class CardRecognizer: Sendable {
         result.artMs += Self.now() - t
         return result
     }
+
 
     // MARK: Steps
 

@@ -97,6 +97,14 @@ struct Languages {
 
     init(_ lists: [[Candidate]]) { self.lists = lists.filter { !$0.isEmpty } }
 
+    /// How much less alike than the best match in any language a card may be when its number was read. More, and it is a card that isn't in the data,
+    /// whose number another one has too.
+    static let numberBehind: Float = 0.20
+    /// The same when there is no number to go by. A language that is further behind doesn't have the card.
+    static let artworkBehind: Float = 0.10
+    /// As alike as this, it is the same picture, and not only one that looks a little like it.
+    static let samePicture: Float = 0.80
+
     /// The best match of all languages.
     var top: Candidate? { lists.compactMap(\.first).max { $0.similarity < $1.similarity } }
 
@@ -106,7 +114,7 @@ struct Languages {
         guard let top else { return [] }
         return lists.compactMap { list in
             let numbers = readable(for: list[0].card)
-            return Self.near(list).first { $0.similarity > top.similarity - 0.2 && $0.card.printed.map(numbers.contains) == true }
+            return Self.near(list).first { $0.similarity > top.similarity - Self.numberBehind && $0.card.printed.map(numbers.contains) == true }
         }
     }
 
@@ -141,6 +149,14 @@ struct Languages {
         return possible.count > 1 || possible.contains { CardScript(language: $0) != .latin } || confirmed.isEmpty && top.similarity >= ScanTracker.minSimilarity
     }
 
+    /// The cards with the picture that is in view, the most alike first. Often another one is almost as alike, so it can be any of them.
+    private func samePicture(without languages: Set<String>) -> [Candidate] {
+        guard let top else { return [] }
+        let near = lists.joined().filter { $0.similarity > top.similarity - ScanTracker.minMargin }.sorted { $0.similarity > $1.similarity }
+        let rest = sharing.filter { card in !near.contains { $0.card.id == card.id } }
+        return (near + rest.map { card in lists.joined().first { $0.card.id == card.id } ?? Candidate(card: card, similarity: 0) }).filter { !languages.contains($0.card.language) }
+    }
+
     /// Goes on with the one language that is left, or says that there are several.
     func settle(into result: inout FrameResult, sharing: (Card) -> [Card]) {
         result.printed = printed
@@ -154,6 +170,7 @@ struct Languages {
             // It is written with something that none of the cards it looks like is. Then it isn't any of them.
             guard lists.contains(where: { fitting.contains($0[0].card.language) && $0[0].similarity >= ScanTracker.presentSimilarity }) else {
                 result.foreign = true
+                if let top, top.similarity >= Self.samePicture { result.samePicture = samePicture(without: fitting) }
                 return
             }
             possible.formIntersection(fitting)
@@ -161,7 +178,18 @@ struct Languages {
         }
         let lists = lists.filter { possible.contains($0[0].card.language) }
         result.candidates = Array(lists.joined().sorted { $0.similarity > $1.similarity }.prefix(lists.count > 1 ? 50 : 25))
-        guard let top = result.candidates.first else { return }
+        guard let top = result.candidates.first, let best = self.top else { return }
+        // What the text is written with has ruled out the languages where cards look much more like it, so the one that is left doesn't have it.
+        // Its number may still say that it does, if the picture isn't too far off.
+        if best.similarity - top.similarity >= Self.artworkBehind, !confirmed.contains(where: { possible.contains($0.card.language) }) {
+            if best.similarity >= Self.samePicture {
+                (result.candidates, result.foreign) = ([], true)
+                result.samePicture = samePicture(without: possible)
+            } else {
+                result.outdone = true
+            }
+            return
+        }
         func own(_ card: Card) -> [Card] { sharing(card).filter { possible.contains($0.language) } }
         if top.similarity >= ScanTracker.presentSimilarity || !confirmed.isEmpty { result.sharing = own(top.card) }
         // Several languages that are written alike: the number or the artwork may still tell them apart, as two cards in one language.
@@ -174,7 +202,8 @@ struct Languages {
         if certain {
             let numbers = readable(for: top.card)
             func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
-            result.confirmed = lists.flatMap(Self.near).sorted { $0.similarity > $1.similarity }.first { $0.similarity > top.similarity - 0.2 && read($0.card) }?.card ?? result.sharing.first(where: read)
+            result.confirmed = lists.flatMap(Self.near).sorted { $0.similarity > $1.similarity }
+                .first { $0.similarity > best.similarity - Self.numberBehind && read($0.card) }?.card ?? result.sharing.first(where: read)
         } else {
             result.severalLanguages = true
             let numbered = lists.compactMap { list in confirmed.first { $0.card.language == list[0].card.language } }

@@ -418,3 +418,19 @@ struct SeveralLanguages {
         #expect(CardScript(of: []) == nil)
     }
 }
+
+/// A card that isn't in the data, in a language that only has a few others. Their sets are often of the same size, so its number fits one of them.
+struct PictureKnownInAnotherLanguage {
+    private let known = card("bird", printed: "24/98", language: "zh-tw"), wrong = card("fish", printed: "1/24", language: "zh-cn")
+
+    @Test func theNumberOfACardThatLooksLessLikeItIsNoMatch() {
+        var run = Run()
+        #expect(run.events(frame([(known, 0.91), (wrong, 0.67)], read: ["1/24"], script: .simplified), times: 30) == [])
+    }
+
+    @Test func norIsItsArtwork() {
+        var run = Run()
+        let far = card("tree", printed: "9/24", language: "zh-cn")
+        #expect(run.events(frame([(known, 0.95), (wrong, 0.72), (far, 0.60)], script: .simplified), times: 30) == [])
+    }
+}

@@ -40,9 +40,11 @@ public struct ScanTracker: Sendable {
     }
     private var scripts: [CardScript: Int] = [:]
 
-    /// What the card in view is written with, when none like it is there in a language that is written so.
+    /// What the card in view is written with, when it isn't there in a language that is written so. Read the same way often enough, like `script`.
     public private(set) var foreign: CardScript?
-    private var foreignFrames = 0
+    private var foreignScripts: [CardScript: Int] = [:]
+    /// With `foreign`: cards in other languages with the same picture, the most alike first. They stay the same while the card is in view.
+    public private(set) var samePicture: [Card] = []
 
     private var streak = 0, tieStreak = 0
     private var streakCard: String?
@@ -73,11 +75,19 @@ public struct ScanTracker: Sendable {
             absent = 0
             attemptFrames += 1
             (streak, tieStreak) = (0, 0)
-            foreignFrames += 1
-            if foreignFrames >= Self.scriptFrames { foreign = r.script }
+            if let script = r.script { foreignScripts[script, default: 0] += 1 }
+            // Not when it was read as two things about as often.
+            let read = foreignScripts.max { $0.value < $1.value }
+            foreign = read.flatMap { most in most.value >= Self.scriptFrames && foreignScripts.allSatisfy { $0.key == most.key || $0.value * 3 <= most.value } ? most.key : nil }
+            if let foreign {
+                let same = r.samePicture.map(\.card)
+                if !same.isEmpty, Set(samePicture.map(\.id)).isDisjoint(with: same.map(\.id)) { samePicture = Array(same.prefix(Self.choices)) }
+                // Another card than the one that was reported, which isn't in the hand any more.
+                if let accepted, !foreign.fits(accepted.language) { showsOther = true }
+            }
             return .none
         }
-        if r.script != nil || r.confirmed != nil { (foreign, foreignFrames) = (nil, 0) }
+        if r.script != nil || r.confirmed != nil { (foreign, foreignScripts, samePicture) = (nil, [:], []) }
         guard let top = r.candidates.first else { return .none }
         present = top.similarity >= Self.presentSimilarity || r.confirmed != nil
         guard present else {
@@ -143,7 +153,7 @@ public struct ScanTracker: Sendable {
         if let script = r.script { scripts[script, default: 0] += 1 }
         for n in r.printed { numbersSeen[n, default: 0] += 1 }
 
-        let clear = strong && r.margin >= Self.minMargin && !r.severalLanguages
+        let clear = strong && r.margin >= Self.minMargin && !r.severalLanguages && !r.outdone
         // Promos and energies without artwork. One misread digit is another valid card and there is no picture
         // to catch it, so: same reading three times, no close rival reading, and no artwork that clearly matches.
         let reads = numbersSeen.sorted { $0.value > $1.value }
@@ -155,7 +165,7 @@ public struct ScanTracker: Sendable {
         let onlyOne = r.sharing.isEmpty && !top.card.reprinted
         streak = clear ? (top.card.id == streakCard ? streak + 1 : 1) : 0
         let numbered = r.severalLanguages && top.card.printed.map(r.printed.contains) == true
-        tieStreak = (strong || numbered) && !(clear && onlyOne) ? tieStreak + 1 : 0
+        tieStreak = (strong || numbered) && !r.outdone && !(clear && onlyOne) ? tieStreak + 1 : 0
         if strong { streakCard = top.card.id }
         // The same number was read twice and it is not this card's: don't trust the artwork alone.
         // A promo code counts at once: promos often reuse the artwork of a normal card.
@@ -208,6 +218,6 @@ public struct ScanTracker: Sendable {
 
     private mutating func restart() {
         attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; scripts = [:]; stamps = 0; stampedIDs = []
-        foreign = nil; foreignFrames = 0
+        foreign = nil; foreignScripts = [:]; samePicture = []
     }
 }
