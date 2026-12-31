@@ -2,13 +2,13 @@ import KortopiaKit
 import SwiftUI
 
 /// After "Wrong card": which card it really was. Leaving it out is one tap, and so is taking "Wrong card" back.
+/// The same search as the one by hand, without the lists to choose from.
 struct RightCardView: View {
     let model: ScanModel
     let rejected: Rejection
     @State private var search: CardSearch
     @State private var text = ""
     @State private var typing: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(model: ScanModel, rejected: Rejection) {
         (self.model, self.rejected) = (model, rejected)
@@ -51,22 +51,6 @@ struct RightCardView: View {
     }
 
     private func row(_ card: SavedCard) -> some View {
-        // With very large text the picture is above, to leave the text the whole width.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        return Button { model.correct(card) } label: {
-            layout {
-                CardImageView(card).frame(width: 46, height: 64)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.name(of: card).font(.headline)
-                    Text(verbatim: "\(card.setLabel) · \(card.number)").font(.subheadline).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        // As the sheet, which is lighter on an iPad.
-        .listRowBackground(Color.clear)
-        .accessibilityLabel(Text(CardLabel.list(card.spokenName, [card.setLabel, card.number])))
+        SearchRow(card: card) { model.correct(card) }
     }
 }

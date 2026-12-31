@@ -23,7 +23,8 @@ struct FoundPanel: View {
                     HStack(spacing: 8) {
                         note
                         Spacer(minLength: 0)
-                        wrongCard
+                        // Not for a card the user chose by hand: no scan is behind it.
+                        if !result.byHand { wrongCard }
                     }
                     Spacer(minLength: 0)
                     VersionChips(versions: result.card.versions, version: result.version, prices: result.prices,

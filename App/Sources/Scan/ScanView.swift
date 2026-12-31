@@ -23,9 +23,11 @@ struct ScanView: View {
         }
         .background(CoverWatcher { if scanner.cover != $0 { scanner.cover = $0 } })
         .sheet(isPresented: $showRecent) { RecentView(model: scanner.model) }
+        .overlay { SearchPresenter(model: scanner.model, searching: searching) }
         .onChange(of: returns) {
             showRecent = false
             askCancel = false
+            scanner.model.searching = false
             scanner.model.closePreview()
             scanner.model.closeCloserLook()
             scanner.model.skipRejected()
@@ -63,6 +65,11 @@ struct ScanView: View {
     }
 
     private var trade: Trade { scanner.model.trade }
+
+    /// The search by hand, open while the model says so: a sheet like the others, and closed with them.
+    private var searching: Binding<Bool> {
+        Binding(get: { scanner.model.searching }, set: { scanner.model.searching = $0 })
+    }
 
     private struct Opened: Identifiable { let id: UUID }
 
@@ -255,6 +262,11 @@ struct ScanView: View {
     private var controls: some View {
         GlassEffectContainer {
             HStack(spacing: 12) {
+                // First, so that nothing that is there moves: the row grows into the space beside it.
+                Button { scanner.model.searching = true } label: {
+                    Image(systemName: "magnifyingglass").frame(width: 30, height: 34)
+                }
+                .accessibilityLabel(Text("Search for a card"))
                 if trade.isOn { doneButton.kept(!trade.cards.isEmpty, reduceMotion: reduceMotion) }
                 Button { scanner.toggleTorch() } label: {
                     Image(systemName: scanner.torch ? "flashlight.on.fill" : "flashlight.off.fill").frame(width: 30, height: 34)
@@ -347,5 +359,25 @@ private extension View {
             if visible { transition(.opacity) }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
+    }
+}
+
+/// Presents the search by hand: a sheet on a phone, the whole screen where there is room for the lists beside each other.
+/// A presenter of its own, so that how it presents is only for this sheet and not for the others on the scan screen.
+private struct SearchPresenter: View {
+    let model: ScanModel
+    let searching: Binding<Bool>
+    @State private var wide = false
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 >= 700 }
+            .sheet(isPresented: Binding(get: { searching.wrappedValue && !wide }, set: { searching.wrappedValue = $0 })) {
+                SearchView(model: model)
+            }
+            .fullScreenCover(isPresented: Binding(get: { searching.wrappedValue && wide }, set: { searching.wrappedValue = $0 })) {
+                SearchView(model: model)
+            }
     }
 }

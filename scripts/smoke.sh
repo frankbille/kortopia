@@ -66,6 +66,10 @@ look trade-undo -preview -screen trade-undo
 look trade-changed -preview -screen trade-changed
 look found-preview -preview -screen found-preview
 look wrong-card -preview -screen wrong-card
+look search -preview -screen search -invented YES
+look search-chosen -preview -screen search-chosen -invented YES
+look picked -preview -screen picked -invented YES -card moss1-090
+look trade-picked -preview -screen trade-picked -invented YES -card moss1-090
 look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
 look choose-language -preview -screen choose-language

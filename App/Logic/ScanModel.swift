@@ -127,6 +127,8 @@ final class ScanModel {
     private(set) var chosenCount = 0
     /// While it is set, the user searches for the card it really was, and nothing else happens.
     private(set) var rejected: Rejection?
+    /// While it is on, the search for a card by hand is open. Nothing is scanned behind it.
+    var searching = false
     /// The card with the same picture that is looked at. Only looked at: it isn't the card in the hand.
     private(set) var closerLook: Card?
 
@@ -452,6 +454,7 @@ final class ScanModel {
         leftPicture = nil
         current = nil
         rejected = nil
+        searching = false
         change()
         others = 0
         absences = 0
@@ -525,6 +528,7 @@ final class ScanModel {
     /// be guessed to, with no saved scan behind it either.
     func pickByHand(_ saved: SavedCard) {
         guard rejected == nil else { return }
+        searching = false
         let card = Card(saved)
         leaveChoices()
         previewed = nil
