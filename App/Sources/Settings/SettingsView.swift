@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var askSignOut = false
     @State private var leaving = false
     @State private var askDelete = false
+    @State private var results = ScanResultsPrompt()
     @State private var path: [Page] = []
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
@@ -62,6 +63,7 @@ struct SettingsView: View {
                 about(settings)
                 sources
             }
+            .modifier(ScrolledToScans())
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -69,6 +71,7 @@ struct SettingsView: View {
             }
             .navigationDestination(for: Page.self) { _ in CurrencyView(currency: home.currency) }
             .navigationDestination(item: $home.again) { SignInView(model: $0) }
+            .modifier(ScanResultsAlerts(results: home.results, prompt: $results))
             .alert("Sign out?", isPresented: $askSignOut) {
                 Button("Sign out", role: .destructive) {
                     leaving = true
@@ -93,6 +96,7 @@ struct SettingsView: View {
         // Whether everything is on the server, before somebody signs out.
         .task { if home.again == nil { await sync.sync() } }
         .task { await settings.load() }
+        .task { await home.results.refresh() }
         // Set here and not from the start, so that the push happens.
         .onAppear { if DebugLaunch.screen == "currency" { path = [.currency] } }
         .onChange(of: home.again?.finished) { if home.again?.finished == true { dismiss() } }
@@ -161,8 +165,13 @@ struct SettingsView: View {
                     ProgressView().accessibilityLabel("Counting")
                 }
             }
+            .id(ScrolledToScans.id)
+            if home.results.isShown { ScanResultsRows(results: home.results, prompt: $results) }
         } footer: {
-            Text("Pictures of the latest scans, for making the scanner better. They never leave this device by themselves.")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Pictures of the latest scans, for making the scanner better. They never leave this device by themselves.")
+                if home.results.isOn && home.results.isClosed { Text("The server doesn't take results right now.") }
+            }
         }
     }
 
@@ -191,5 +200,20 @@ struct SettingsView: View {
 
     private func source(_ what: LocalizedStringKey, _ names: String) -> some View {
         LabeledContent(what) { Text(verbatim: names) }
+    }
+}
+
+/// With `-section scans`, for a picture of what is further down.
+private struct ScrolledToScans: ViewModifier {
+    static let id = "scans"
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { list in
+            content.task {
+                guard DebugLaunch.section == Self.id else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                list.scrollTo(Self.id, anchor: .top)
+            }
+        }
     }
 }

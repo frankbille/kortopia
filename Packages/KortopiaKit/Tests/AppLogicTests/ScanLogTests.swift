@@ -82,6 +82,34 @@ struct ScanLogFiles {
         #expect(source.system.first?.isNumber == true)
     }
 
+    @Test func aLineSaysHowManyFramesItTookAndWhoseItIs() throws {
+        let log = ScanLog(directory: directory, source: source)
+        log.scan(card(), how: .number, ms: 1, frames: 1, result: FrameResult(), cards: 3, stamp: "1", frame: frame)
+        log.pile = "a"
+        log.scan(card(), how: .number, ms: 1, frames: 2, result: FrameResult(), cards: 3, stamp: "2", frame: frame)
+        log.choose([card()], frames: 12, result: FrameResult(), cards: 3, stamp: "3", frame: frame)
+        log.abandoned(frames: 9, result: nil, cards: 3, stamp: "4", frame: frame)
+        log.confirmed("en/sv01-001", stamp: "2")
+        log.pile = nil
+        log.abandoned(result: nil, cards: 3, stamp: "5", frame: frame)
+        log.flush()
+        let file = try Data(contentsOf: directory.appending(path: "log.jsonl"))
+        let scans = SavedScan.read(file)
+        #expect(scans.map(\.line.frames) == [1, 2, 12, 9, nil])
+        #expect(scans.map(\.line.pile) == [nil, "a", "a", "a", nil])
+        #expect(SavedScan.read(file, pile: "a").map(\.frame) == ["2", "3", "4"])
+        // Only the line of the scan itself says whose it is.
+        #expect(try lines().filter { $0.contains(#""pile":"a""#) }.count == 3)
+    }
+
+    @Test func savedFramesAreTheOnesWhosePictureIsThere() async throws {
+        let log = ScanLog(directory: directory, keep: 2, source: source)
+        #expect(await log.savedFrames().isEmpty)
+        for stamp in ["1", "2", "3"] { log.abandoned(result: nil, cards: 0, stamp: stamp, frame: frame) }
+        log.flush()
+        #expect(await log.savedFrames() == ["2", "3"])
+    }
+
     @Test func onlyTheNewestFramesAreKept() throws {
         let log = ScanLog(directory: directory, keep: 2)
         for stamp in ["1", "2", "3", "4"] { log.abandoned(result: nil, cards: 0, stamp: stamp, frame: frame) }

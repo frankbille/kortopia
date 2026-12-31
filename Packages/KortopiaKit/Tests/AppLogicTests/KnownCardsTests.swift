@@ -9,14 +9,19 @@ import Testing
 struct KnownCardsTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "KnownCardsTests-\(UUID().uuidString)")
     private let catalog: Catalog, store: FingerprintStore
-    private let used = OSAllocatedUnfairLock<[CardIndex]>(initialState: [])
+    private let used = OSAllocatedUnfairLock<[CardIndex]>(initialState: []), whole = OSAllocatedUnfairLock<[Bool]>(initialState: [])
 
     init() throws {
         catalog = .inMemory()
         store = try FingerprintStore(folder: folder, method: CardRecognizer.method)
     }
 
-    private func known() -> KnownCards { KnownCards(catalog: catalog, store: store) { [used] index in used.withLock { $0.append(index) } } }
+    private func known() -> KnownCards {
+        KnownCards(catalog: catalog, store: store) { [used, whole] index, isWhole in
+            used.withLock { $0.append(index) }
+            whole.withLock { $0.append(isWhole) }
+        }
+    }
 
     /// Cards that are all there, the last of them without a picture.
     private func cards(_ language: String, _ numbers: [String], official: Int = 198) throws {
@@ -67,6 +72,22 @@ struct KnownCardsTests {
         #expect(index.cards.allSatisfy { $0.pictured })
     }
 
+    @Test func theScannerHearsWhenNothingIsOnItsWayAnyMore() async throws {
+        let known = known()
+        for language in CardLanguage.all {
+            try cards(language, ["001"])
+            // It has begun to come.
+            try await prints(language, [], more: true)
+            await known.changed()
+            try await prints(language, ["001"])
+            #expect(try KnownCards.scannerIndex(store, catalog)?.isWhole == (language == CardLanguage.all.last))
+        }
+        await known.changed()
+        // Nothing at all to scan with came first, and then one more language each time.
+        #expect(used.withLock { $0.map(\.languages.count) } == [1, 2, 3, 4])
+        #expect(whole.withLock { $0 } == [false, false, false, true])
+    }
+
     @Test func aCardWithoutAPictureAndReplacedPictures() async throws {
         try cards("en", ["001", "002"])
         try await prints("en", ["001"])
@@ -79,7 +100,7 @@ struct KnownCardsTests {
     }
 
     @Test func withoutRoomForThemItSaysThatTheyAreMissing() {
-        #expect(KnownCards(catalog: catalog, store: nil) { _ in }.fetching != nil)
+        #expect(KnownCards(catalog: catalog, store: nil) { _, _ in }.fetching != nil)
     }
 
     @Test func whyNothingComes() async throws {

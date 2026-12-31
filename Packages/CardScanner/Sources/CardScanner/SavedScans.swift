@@ -45,6 +45,8 @@ public struct ScanLogLine: Codable, Equatable, Sendable {
     public var stamped: Bool?
     /// What scanned it: the versions of the app and of iOS, the kind of device, and the scanner's data. They can't be found again later.
     public var app: String?, system: String?, device: String?, data: String?
+    /// The scans it may be sent to the server with, by a random name that only the user who scanned has. Nil: it is never sent.
+    public var pile: String?
 
     public init(_ event: Event, frame: String?) { (self.event, self.frame) = (event, frame) }
 
@@ -78,6 +80,8 @@ public struct SavedScan: Equatable, Sendable {
     public internal(set) var truth: Truth
     /// The line with everything that was saved about the scan.
     public let line: ScanLogLine
+    /// The number of lines about it, with the first one. The log is only added to, so more is said about it each time this is higher.
+    public internal(set) var revision = 1
 
     /// The card it really is, if that is known.
     public var right: String? {
@@ -87,12 +91,20 @@ public struct SavedScan: Equatable, Sendable {
         }
     }
 
+    /// What every version can read of a line.
+    private struct Named: Decodable { var frame: String }
+
     /// All scans of a log, in their order. Lines that can't be read, and events of other versions, are left out.
-    public static func read(_ log: Data) -> [SavedScan] {
+    /// - Parameter pile: only the scans that belong to it.
+    public static func read(_ log: Data, pile: String? = nil) -> [SavedScan] {
         let decoder = JSONDecoder()
         var scans: [SavedScan] = [], places: [String: Int] = [:]
         for text in log.split(separator: 0x0A) {
-            guard let line = try? decoder.decode(ScanLogLine.self, from: text), let frame = line.frame else { continue }
+            guard let line = try? decoder.decode(ScanLogLine.self, from: text), let frame = line.frame else {
+                // Something that another version has said about it counts as a line all the same.
+                if let place = (try? decoder.decode(Named.self, from: text)).flatMap({ places[$0.frame] }) { scans[place].revision += 1 }
+                continue
+            }
             let card = line.card.map(ScanLogLine.full)
             let answer: Answer? = switch line.event {
             case .scan: card.map(Answer.card)
@@ -100,8 +112,9 @@ public struct SavedScan: Equatable, Sendable {
             case .abandoned: .gaveUp
             default: nil
             }
+            if let place = places[frame] { scans[place].revision += 1 }
             if let answer {
-                guard places[frame] == nil else { continue }
+                guard places[frame] == nil, pile == nil || line.pile == pile else { continue }
                 places[frame] = scans.count
                 scans.append(SavedScan(frame: frame, answer: answer, truth: .unknown, line: line))
                 continue
