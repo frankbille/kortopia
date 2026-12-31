@@ -26,20 +26,25 @@ struct GradingSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    companies
-                    if draft.company != nil { grades }
-                    number
-                    if draft.original != nil { remove }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        companies
+                        if draft.company != nil { grades }
+                        number.padding(.bottom, 8).id(Self.numberPlace)
+                        if draft.original != nil { remove }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                // The keyboard of an iPad on its side would cover what is said below the number.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in showNumber(scroll) }
+                .onChange(of: draft.numberIsWrong || draft.duplicate != nil) { showNumber(scroll) }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Graded card")
+            .navigationTitle("Graded")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
@@ -68,6 +73,12 @@ struct GradingSheet: View {
             }
         }
         .onAppear(perform: launched)
+    }
+
+    private static let numberPlace = "number"
+
+    private func showNumber(_ scroll: ScrollViewProxy) {
+        if typing { withAnimation { scroll.scrollTo(Self.numberPlace, anchor: .bottom) } }
     }
 
     private var companies: some View {
@@ -118,6 +129,7 @@ struct GradingSheet: View {
                     .autocorrectionDisabled()
                     .monospacedDigit()
                     .focused($typing)
+                    .accessibilityLabel(Text("Number on the label"))
                     .padding(.leading, 12)
                     .frame(minHeight: 44)
                 Button {

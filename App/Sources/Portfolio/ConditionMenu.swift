@@ -30,7 +30,7 @@ struct ConditionMenu: View {
                 Section("Graded copies") {
                     ForEach(graded, id: \.self) { each in
                         Toggle(isOn: Binding(get: { grading == each }, set: { if $0 { chooseGrading(each) } })) {
-                            Text(verbatim: [gradings.name(each), each.number].compactMap(\.self).joined(separator: " · "))
+                            Text(verbatim: [gradings.name(each), each.number].compactMap(\.self).joined(separator: "\u{A0}· "))
                         }
                     }
                 }

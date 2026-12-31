@@ -802,13 +802,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Stand på %lld kort, der ikke er gradet"
+                  "value" : "Stand for %lld kort, der ikke er gradet"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Stand på %lld kort, der ikke er gradede"
+                  "value" : "Stand for %lld kort, der ikke er gradede"
                 }
               }
             }
@@ -1030,12 +1030,12 @@
         }
       }
     },
-    "Graded card" : {
+    "Graded" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gradet kort"
+            "value" : "Gradet"
           }
         }
       }
