@@ -171,7 +171,7 @@ private struct CopyLineRow<Choices: View>: View {
     /// What the line says of its copies: the grade, or else the condition.
     private var condition: String {
         if let grading = line.grading { return [gradings.name(grading), gradings.title(grading)].compactMap(\.self).joined(separator: ", ") }
-        return line.condition.isEmpty ? String(localized: "Condition not set") : CardCondition.name(line.condition)
+        return line.conditionText
     }
 
     private var what: some View {

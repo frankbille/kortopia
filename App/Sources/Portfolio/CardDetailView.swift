@@ -27,7 +27,12 @@ struct CardDetailView: View {
     init(portfolio: Portfolio, card: SavedCard, version: String? = nil, cardList: CardList? = nil) {
         (self.portfolio, self.cardList) = (portfolio, cardList)
         _copies = State(initialValue: CardCopies(portfolio: portfolio, card: card, opened: version))
+        // Read once, not on every render: the label's year comes from the set's release date.
+        releaseDate = portfolio.catalog.releaseDate(ofSet: card.setKey)
     }
+
+    /// The set's release date, for the year on the label.
+    private let releaseDate: String?
 
     private var card: SavedCard { copies.card }
 
@@ -81,15 +86,8 @@ struct CardDetailView: View {
         return lines.first { $0.id == shownLine } ?? lines.first { $0.grading != nil } ?? lines.first
     }
 
-    /// The set's release year, when it is known and has one.
-    private var year: String? {
-        guard let text = portfolio.catalog.releaseDate(ofSet: card.setKey).map({ String($0.prefix(4)) }),
-              text.count == 4, text.allSatisfy(\.isNumber) else { return nil }
-        return text
-    }
-
     private func slabLabel(for grading: Grading) -> SlabLabel {
-        SlabLabel.label(card: card, year: year, grading: grading, list: portfolio.gradings, designs: Set(SlabDesign.all.keys))
+        SlabLabel.label(card: card, releaseDate: releaseDate, grading: grading, list: portfolio.gradings, designs: SlabDesign.codes)
     }
 
     /// The large picture: the slab when the shown line is graded, the card's picture as before otherwise.
@@ -174,7 +172,7 @@ struct CardDetailView: View {
 
     private func chipLabel(for line: CopyLine) -> String {
         if let grading = line.grading { return portfolio.gradings.name(grading) }
-        return line.condition.isEmpty ? String(localized: "Condition not set") : CardCondition.name(line.condition)
+        return line.conditionText
     }
 
     private func list(pictureHeight: CGFloat?) -> some View {

@@ -104,7 +104,7 @@ extension SlabView {
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: max(0.5, w * 0.005))
                 .frame(width: w - 2 * seam, height: h - 2 * seam)
                 .offset(x: seam, y: seam)
-            // The logo outside the label (BGS) or over its top edge (TAG).
+            // The logo over the label's top edge (TAG).
             if let loose = design.looseLogo {
                 looseLogoView(loose, labelWidth: labelW, labelHeight: labelH, top: top,
                               labelInset: labelInset, outlineInset: outlineInset)

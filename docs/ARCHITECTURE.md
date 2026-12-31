@@ -232,7 +232,7 @@ A company has judged the card, given it a grade and sealed it in a case, a slab.
 the card's picture as before otherwise. Opening the page shows the first graded line, else the first; when there are several lines and one is
 graded, a chip per line under the picture chooses another. Lists, the grid, scanning and trade keep the plain picture.
 
-- `SlabLabel` (App/Logic) decides what the label says, from the card, the set's year, the grading and the list; the view only draws it. A company
+- `SlabLabel` (App/Logic) decides what the label says, from the card, the set's release date, the grading and the list; the view only draws it. A company
   or grade the list doesn't know gets the neutral design, shown by its code. The number is left out of everything printed, as with `Grading`.
 - `SlabDesign` holds one small description per company, found by the company's code: colors, which text sits in which column or row, the code's
   kind, where the logo goes. `SlabView` draws them all with the same code. The designs imitate the companies' current labels, and BGS's panel

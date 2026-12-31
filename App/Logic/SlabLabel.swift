@@ -19,15 +19,22 @@ struct SlabLabel: Equatable {
     /// The company's page for the number, nil when there is none.
     var page: URL?
 
+    /// - Parameter releaseDate: the set's, such as "2023-03-31", for the year on the label.
     /// - Parameter designs: the company codes that have a design of their own.
-    static func label(card: SavedCard, year: String?, grading: Grading, list: GradingList, designs: Set<String>) -> SlabLabel {
+    static func label(card: SavedCard, releaseDate: String?, grading: Grading, list: GradingList, designs: Set<String>) -> SlabLabel {
         let company = list[grading.company], grade = company?.grade(grading.grade)
         return SlabLabel(design: grade != nil && designs.contains(grading.company) ? grading.company : nil,
                          company: company?.name ?? grading.company,
                          grade: grade?.name ?? grading.grade,
                          gradeTitle: grade?.title,
-                         name: card.name, set: card.setName, year: year, number: card.number,
+                         name: card.name, set: card.setName, year: year(from: releaseDate), number: card.number,
                          cert: grading.number, page: list.page(grading))
+    }
+
+    /// The year of a set's release date, such as "2023" out of "2023-03-31". Nil when there is none, or it isn't a year.
+    static func year(from releaseDate: String?) -> String? {
+        guard let year = releaseDate.map({ String($0.prefix(4)) }), year.count == 4, year.allSatisfy(\.isNumber) else { return nil }
+        return year
     }
 }
 

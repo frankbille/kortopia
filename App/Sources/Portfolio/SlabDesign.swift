@@ -79,7 +79,7 @@ struct SlabDesign {
     var frosted = false
     /// Extra space above the columns, as a share of the label's height, for a logo over the top edge (TAG).
     var topInset = 0.0
-    /// The logo outside the label or over its edge, and the color of the company's name as text there.
+    /// The logo over the label's edge, and the color of the company's name as text there.
     var looseLogo: (place: LooseLogo, color: Color)? = nil
     var code: Code = .none
     /// The code's modules and background. Nil: black on white.
@@ -96,6 +96,9 @@ extension SlabDesign {
     static let all: [String: SlabDesign] = [
         "psa": psa, "cgc": cgc, "bgs": bgs(grade: "9.5"), "tag": tag, "ace": ace, "ap": ap,
     ]
+
+    /// The company codes that have a design of their own.
+    static let codes: Set<String> = Set(all.keys)
 
     /// The design for a grading: the company's own, with BGS's panel colored by its grade, else the neutral one.
     static func design(for grading: Grading, label: SlabLabel) -> SlabDesign {

@@ -12,12 +12,12 @@ struct SlabLabelTests {
         SavedCard(id: "en/sv01-001", name: name, number: number, setID: "sv01", setName: set, versions: ["normal"])
     }
 
-    private func label(_ grading: Grading, year: String? = nil, card: SavedCard? = nil, designs: Set<String>? = nil) -> SlabLabel {
-        SlabLabel.label(card: card ?? saved(), year: year, grading: grading, list: gradingList, designs: designs ?? self.designs)
+    private func label(_ grading: Grading, releaseDate: String? = nil, card: SavedCard? = nil, designs: Set<String>? = nil) -> SlabLabel {
+        SlabLabel.label(card: card ?? saved(), releaseDate: releaseDate, grading: grading, list: gradingList, designs: designs ?? self.designs)
     }
 
     @Test func knownCompanyAndGrade() {
-        let slab = label(psa("9", "00012345"), year: "2023")
+        let slab = label(psa("9", "00012345"), releaseDate: "2023-03-31")
         #expect(slab.design == "psa")
         #expect(slab.company == "PSA" && slab.grade == "9" && slab.gradeTitle == "Mint")
         #expect(slab.name == "Pineco" && slab.set == "Scarlet & Violet" && slab.number == "001/198")
@@ -48,9 +48,14 @@ struct SlabLabelTests {
         #expect(label(Grading(company: "moss", grade: "11"), designs: ["moss"]).design == nil)
     }
 
-    @Test func theYearIsCarriedThrough() {
-        #expect(label(psa(), year: "2025").year == "2025")
-        #expect(label(psa(), year: nil).year == nil)
+    @Test func theYearComesFromTheSetsReleaseDate() {
+        #expect(label(psa(), releaseDate: "2023-03-31").year == "2023")
+        #expect(label(psa(), releaseDate: "2023").year == "2023")
+        // No year when the set has no release date, or one that isn't a year.
+        #expect(label(psa(), releaseDate: nil).year == nil)
+        #expect(label(psa(), releaseDate: "").year == nil)
+        #expect(label(psa(), releaseDate: "unknown").year == nil)
+        #expect(label(psa(), releaseDate: "23-03-31").year == nil)
     }
 
     @Test func noNumber() {
