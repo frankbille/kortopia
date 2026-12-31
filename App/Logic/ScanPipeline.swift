@@ -136,9 +136,9 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
             asking = true
             update.stamp = ScanLog.stamp()
             update.alike = Self.alike(result, first: cards)
-            log?.choose(cards, result: result, cards: count, stamp: update.stamp!, frame: frame)
+            log?.choose(cards, frames: tracker.lastAttempt.frames, result: result, cards: count, stamp: update.stamp!, frame: frame)
         case .abandoned:
-            if let lastSeen { log?.abandoned(result: lastSeen.result, cards: count, stamp: ScanLog.stamp(), frame: lastSeen.frame) }
+            if let lastSeen { log?.abandoned(frames: tracker.lastAttempt.frames, result: lastSeen.result, cards: count, stamp: ScanLog.stamp(), frame: lastSeen.frame) }
         case .none:
             break
         }
@@ -150,6 +150,25 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         var seen = Set(without.map { [$0] } ?? [])
         let cards = first + result.candidates.map(\.card) + result.sharing + result.otherLanguages
         return Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))
+    }
+
+    /// What it compares with, as the log has it. Nil without any cards.
+    func data() async -> String? {
+        await withCheckedContinuation { done in queue.async { [self] in done.resume(returning: recognizer.index.map { ScanLog.data($0.cards.count) }) } }
+    }
+
+    /// What the scanner answers now for a saved frame, as a line of the log. Nil if it can't say, and while it scans, which never waits for this.
+    func replay(_ frame: URL, source: ScanSource) async -> ScanLogLine? {
+        await withCheckedContinuation { done in
+            queue.async { [self] in
+                let line: ScanLogLine? = autoreleasepool {
+                    guard !active, let index = recognizer.index, let image = CIImage(contentsOf: frame),
+                          let answer = try? recognizer.replay(image) else { return nil }
+                    return ScanLog.line(answer.event, answer.result, cards: index.cards.count, source: source)
+                }
+                done.resume(returning: line)
+            }
+        }
     }
 
     /// The user answered which card it is, or left the question: nil.

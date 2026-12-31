@@ -69,7 +69,8 @@ enum DebugScreens {
         }
         if screen == "fetching-no-answer" { known.trouble = { SyncModel.Trouble.noAnswer.text } }
         let home = Home(account: account, portfolio: portfolio, catalog: catalog, images: CardImages(catalog: catalog, store: pictures), sync: sync, known: known,
-                        scans: screen == "settings" ? sampleScans() : nil, picture: UserPicture(image: DebugLaunch.avatar ? sampleAvatar() : nil))
+                        scans: screen == "settings" ? sampleScans() : nil, picture: UserPicture(image: DebugLaunch.avatar ? sampleAvatar() : nil),
+                        results: ScanResults(sample: ScanResultsState()))
         prepare(portfolio: portfolio, scanner: home.scanner)
         return home
     }

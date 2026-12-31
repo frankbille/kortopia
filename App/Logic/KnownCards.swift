@@ -19,6 +19,9 @@ final class KnownCards {
     /// The languages that are still on their way.
     private(set) var coming: Set<String> = []
 
+    /// All there is has come.
+    var isComplete: Bool { fetching == nil && coming.isEmpty }
+
     /// Why nothing comes, in words for the user.
     @ObservationIgnored var trouble: () -> String? = { nil }
     @ObservationIgnored private let catalog: Catalog?

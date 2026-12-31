@@ -45,7 +45,10 @@ final class ScannerStart {
 @Observable
 final class Scanner {
     let model: ScanModel
-    var camera = Camera.State.stopped
+    var camera = Camera.State.stopped { didSet { look() } }
+    /// Nothing is scanned, and the camera has stopped or can't run: a time for what would be in the way otherwise.
+    @ObservationIgnored private(set) var resting = false
+    @ObservationIgnored var rests: () -> Void = {}
     private(set) var torch = false
     /// The frame from the Mac that stands in for the camera picture.
     private(set) var frame: UIImage?
@@ -136,6 +139,7 @@ final class Scanner {
         let app = ended ? .background : app
         let use = ScannerUse(visible: visible, cover: reading ? .covered : cover, app: app)
         pipeline.active = use.scans
+        defer { look() }
         if !use.keepsTorch, torch { toggleTorch() }
         UIApplication.shared.isIdleTimerDisabled = visible && app != .background
         // Only when it changes: asking to stop again would begin the delay anew.
@@ -146,6 +150,13 @@ final class Scanner {
         case .offSoon: device?.stop(after: ScannerUse.delay)
         case .off: device?.stop()
         }
+    }
+
+    private func look() {
+        let now = !pipeline.active && camera != .running
+        guard now != resting else { return }
+        resting = now
+        if now { rests() }
     }
 
     private func feedFrames() {

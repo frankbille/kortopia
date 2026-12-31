@@ -35,6 +35,7 @@
 		496D0F275EB39BFBFF6D1B71 /* CardSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 741D4DF584632FD8AF1D8391 /* CardSearch.swift */; };
 		49E0AAB6F90608897839F554 /* CardLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D1A79CC6DA90628558A33E4 /* CardLabel.swift */; };
 		4BF43DB412203842AF73FF80 /* CopiesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E95E7CC6DFCB8874C23CB038 /* CopiesSection.swift */; };
+		4EB5804462FE0C4D20D0561A /* ScanResultsFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E57F2173594906D3B17C48 /* ScanResultsFile.swift */; };
 		51112BCDD738074DC8ECA23F /* SetHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DA1146BB72D35415C2961F4 /* SetHeader.swift */; };
 		52D5DECE5F435F6AD5D9F66B /* TradeBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B3F811114FDF4DAD8946EF /* TradeBoard.swift */; };
 		5483086986B97BF692ED0D74 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AD313D153A14B5F44A37C59A /* Assets.xcassets */; };
@@ -99,6 +100,7 @@
 		EEBB2E6968119EE78D620225 /* Portfolio.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBDCCA36BC6717197C3CF46E /* Portfolio.swift */; };
 		EED83ACBAFAF190FB0779EAD /* LabelCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC543BC1C15F04779498251 /* LabelCode.swift */; };
 		F3C1B4554F3CCD4AAF0134AA /* RightCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5337A3F5E456654D57CE7114 /* RightCardView.swift */; };
+		F4E7A1F836CF2B0FD60B18ED /* ScanResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF4BD47F179762647C67FEA1 /* ScanResults.swift */; };
 		F4F416ACB24C6736CD856F85 /* SortMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C17A9C2BD5C61854156A48B /* SortMenu.swift */; };
 		F680CEB902C8A3FA34226253 /* PriceText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3D507A47AB77B5AE4145C95 /* PriceText.swift */; };
 		F6BA04154A967F8BAEBC37B1 /* Trade.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD8A67930D99A9C951EA317 /* Trade.swift */; };
@@ -146,6 +148,7 @@
 		1671B5BE07E9655DA058878B /* AddControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddControls.swift; sourceTree = "<group>"; };
 		2489C05F0456CAC83098656D /* ValueSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValueSummary.swift; sourceTree = "<group>"; };
 		25C91A4204FC48BB3438AA30 /* CardSorting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardSorting.swift; sourceTree = "<group>"; };
+		26E57F2173594906D3B17C48 /* ScanResultsFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanResultsFile.swift; sourceTree = "<group>"; };
 		26F837DB74B2C132651165E4 /* PriceHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceHelp.swift; sourceTree = "<group>"; };
 		2A26F4A257036B661BBE10EF /* SignInWindowLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInWindowLoader.swift; sourceTree = "<group>"; };
 		2A892A02D8C4B6CD6888933D /* LatestCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LatestCard.swift; sourceTree = "<group>"; };
@@ -236,6 +239,7 @@
 		FABA01BA5FAEFB213514F1FF /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		FC886E9B1D0B5E085D873B33 /* CurrencyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyView.swift; sourceTree = "<group>"; };
 		FE8009E46470AC8276FCFBB6 /* SignInWindowOpener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInWindowOpener.swift; sourceTree = "<group>"; };
+		FF4BD47F179762647C67FEA1 /* ScanResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanResults.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -419,6 +423,8 @@
 				469A5D738B21B95982633DA6 /* ScanModel.swift */,
 				020021FF1F06128DC0C47805 /* ScannerUse.swift */,
 				2B4A5469ADE4B2FB6614E0B3 /* ScanPipeline.swift */,
+				FF4BD47F179762647C67FEA1 /* ScanResults.swift */,
+				26E57F2173594906D3B17C48 /* ScanResultsFile.swift */,
 				A76F395E96F1DAA105831B26 /* SetModel.swift */,
 				848A9B74D937E1449C946BF1 /* SettingsModel.swift */,
 				F1DD29936D349F26D629E6C5 /* SignInModel.swift */,
@@ -624,6 +630,8 @@
 				4005A84DC8CDEBDC2CC65F8C /* ScanModel.swift in Sources */,
 				AFB54A2F777BCFC54E34E59A /* ScanPipeline.swift in Sources */,
 				FE09F4DE0850677A42018057 /* ScanPreview.swift in Sources */,
+				F4E7A1F836CF2B0FD60B18ED /* ScanResults.swift in Sources */,
+				4EB5804462FE0C4D20D0561A /* ScanResultsFile.swift in Sources */,
 				E6CAD93CDC64F8D1DC1FB589 /* ScanView.swift in Sources */,
 				CC050C0038FC6F122F1F9E76 /* Scanner.swift in Sources */,
 				C30AA1562CCC63D5861033C9 /* ScannerUse.swift in Sources */,

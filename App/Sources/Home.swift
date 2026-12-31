@@ -16,6 +16,7 @@ final class Home {
     let settings: SettingsModel
     let currency: CurrencyModel
     let picture: UserPicture
+    let results: ScanResults
     /// Set while the user signs in again after the session has ended.
     var again: SignInModel?
     /// Nil with the sample data, which has no server.
@@ -24,10 +25,12 @@ final class Home {
     @ObservationIgnored private let engine: SyncEngine?
     @ObservationIgnored private let catalog: Catalog
     @ObservationIgnored private let store: FingerprintStore?
+    @ObservationIgnored private let known: KnownCards
     /// The scanner has loaded its cards. Nothing else is begun before that.
     @ObservationIgnored private var ready = false
     @ObservationIgnored private var active = false
     @ObservationIgnored private var closed = false
+    @ObservationIgnored private var charging: Task<Void, Never>?
 
     init(account: Account, accounts: AccountStore) {
         let log = ScanLog(directory: URL.documentsDirectory.appending(path: "scans"))
@@ -61,6 +64,7 @@ final class Home {
         (self.portfolio, self.history, self.cardList, self.images) = (portfolio, history, cardList, images)
         self.currency = currency
         picture = UserPicture(store: accounts.picture(of: connection))
+        results = ScanResults(folder: accounts.scansFolder(of: account), log: log, server: connection)
         settings = Self.settings(images, catalog, scans: log.directory)
         sync = SyncModel(portfolio: portfolio, defaults: .standard) { try await engine.sync($0) }
         known.trouble = { [sync] in
@@ -68,6 +72,13 @@ final class Home {
         }
         sync.behind = { history.isBehind(portfolio.prices.day) }
         scanner = Scanner(portfolio: portfolio, known: known, start: start)
+        self.known = known
+        scanner.rests = { [weak self] in self?.scannerRests() }
+        charging = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: UIDevice.batteryStateDidChangeNotification) {
+                if self?.scanner.resting == true { self?.scannerRests() }
+            }
+        }
         sync.reachable = { [weak self] in
             images.retry()
             self?.lookAtPicture()
@@ -77,8 +88,8 @@ final class Home {
 
     /// The sample data.
     init(account: Account, portfolio: Portfolio, catalog: Catalog, images: CardImages, sync: SyncModel, known: KnownCards, scans: URL?,
-         picture: UserPicture) {
-        self.picture = picture
+         picture: UserPicture, results: ScanResults) {
+        (self.picture, self.results, self.known) = (picture, results, known)
         settings = Self.settings(images, catalog, scans: scans)
         (self.account, self.portfolio, self.catalog, self.images, self.sync) = (account, portfolio, catalog, images, sync)
         (accounts, connection, engine, store) = (nil, nil, nil, nil)
@@ -117,6 +128,24 @@ final class Home {
     private func opened() {
         sync.opened()
         lookAtPicture()
+        results.opened()
+    }
+
+    /// The camera has stopped. What came of the scans is sent then, and the scanner is tested on them while the phone is charging.
+    private func scannerRests() {
+        guard connection != nil, active, !closed else { return }
+        Task(priority: .utility) {
+            // When the app is left, what the portfolio has to send goes first: see `enteredBackground`.
+            guard active else { return }
+            await results.send()
+            guard results.isOn else { return }
+            let device = UIDevice.current, pipeline = scanner.pipeline
+            device.isBatteryMonitoringEnabled = true
+            await results.replay(with: known.isComplete ? pipeline.data() : nil, while: { [self] in
+                active && !closed && scanner.resting && [.charging, .full].contains(device.batteryState)
+                    && ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+            }) { await pipeline.replay($0, source: .current) }
+        }
     }
 
     private func lookAtPicture() {
@@ -136,6 +165,7 @@ final class Home {
         task = application.beginBackgroundTask { MainActor.assumeIsolated { end() } }
         Task {
             await sync.closed()
+            await results.send()
             // The first cards go on coming for as long as the phone allows, and the rest when the app is opened again.
             while sync.running, task != .invalid { try? await Task.sleep(for: .seconds(0.5)) }
             end()
@@ -155,6 +185,8 @@ final class Home {
     /// Before the user is signed out: nothing is sent, scanned or saved any more.
     func close() async {
         closed = true
+        results.stop()
+        charging?.cancel()
         sync.stop()
         scanner.end()
         await engine?.stop()

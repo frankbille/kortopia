@@ -52,6 +52,10 @@ public final class AccountStore: Sendable {
         UserPictureStore(folder: users.appending(path: "\(connection.account.id)/picture"), server: connection)
     }
 
+    /// For what the user has said about sending the results of scans, and how far that has come. Among what is theirs too, but not in backups: a
+    /// yes is for this device.
+    public func scansFolder(of account: Account) -> URL { Self.withoutBackup(users.appending(path: "\(account.id)/scans")) }
+
     /// Cards, prices and pictures from this server.
     public func catalogFolder(of server: ServerAddress) -> URL { Self.withoutBackup(servers.appending(path: Self.name(server))) }
 
