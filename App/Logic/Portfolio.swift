@@ -443,5 +443,5 @@ extension SavedCard {
     }
 
     /// Language and set id: two languages can have the same set id.
-    var setKey: String { "\(id.prefix { $0 != "/" })/\(setID)" }
+    nonisolated var setKey: String { "\(id.prefix { $0 != "/" })/\(setID)" }
 }

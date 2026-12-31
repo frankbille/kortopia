@@ -26,6 +26,8 @@ struct ScanResult: Equatable {
     /// Copies added from this scan, per version, so that they can be undone.
     let added: [String: Int]
     let ownership: Ownership
+    /// Chosen by hand in the search: no scan is behind it, and "Wrong card" makes no sense.
+    let byHand: Bool
 
     var ownedCount: Int { owned.values.reduce(0, +) }
     var addedCount: Int { added[version] ?? 0 }
@@ -44,9 +46,11 @@ struct RecentScan: Identifiable, Equatable {
     var alike: [Card] = []
     /// The card the scanner said, when the user searched for this one instead.
     var insteadOf: String?
+    /// Chosen by hand in the search, not scanned: no saved scan is behind it, nothing is logged, and it isn't in the scanned cards.
+    var byHand = false
 
-    /// What a copy added from here says is right. Nothing, when the search has said it already.
-    var answer: String? { insteadOf == nil ? stamp : nil }
+    /// What a copy added from here says is right. Nothing, when the search has said it already, or no scan is behind it.
+    var answer: String? { insteadOf == nil && !byHand ? stamp : nil }
 }
 
 /// A card that was said to be wrong, while the user searches for the one it was. It has what it takes to undo that exactly.
@@ -179,7 +183,7 @@ final class ScanModel {
             guard let current, let scan = scan(current.scan) else { return .idle }
             return .found(ScanResult(scan: scan.id, card: scan.card, numberOnly: current.numberOnly, version: scan.version,
                                      prices: portfolio.prices[scan.card.id], owned: portfolio.owned(scan.card.id),
-                                     added: portfolio.added(from: scan.id), ownership: ownership(of: scan)))
+                                     added: portfolio.added(from: scan.id), ownership: ownership(of: scan), byHand: scan.byHand))
         }
     }
 
@@ -241,6 +245,11 @@ final class ScanModel {
             leftPicture = nil
             // The card that the user searched for instead is still in the hand.
             if phase == .found, let current, scan(current.scan)?.insteadOf == found.id {
+                others = 0
+                return true
+            }
+            // A card chosen by hand is still in the hand: the scanner reporting it says nothing new, and must not turn it into a scan.
+            if phase == .found, let current, let scan = scan(current.scan), scan.byHand, scan.card.id == found.id {
                 others = 0
                 return true
             }
@@ -317,9 +326,9 @@ final class ScanModel {
 
     /// The scan a found card belongs to, as it is to be shown. Changes nothing: see `show`.
     private func scan(for card: Card) -> RecentScan {
-        // The same card again right after keeps what was chosen and added.
-        if let current, let scan = scan(current.scan), scan.card.id == card.id { return scan }
-        // Also a discarded one, as long as nothing was added from it.
+        // The same card again right after keeps what was chosen and added. Not one chosen by hand: a scanner report makes a real scan.
+        if let current, let scan = scan(current.scan), scan.card.id == card.id, !scan.byHand { return scan }
+        // Also a discarded one, as long as nothing was added from it. One chosen by hand is never listed, so it isn't found here.
         if var scan = scans.first(where: \.listed), scan.card.id == card.id, portfolio.added(from: scan.id).isEmpty {
             scan.version = card.versions.first ?? ""
             return scan
@@ -338,7 +347,14 @@ final class ScanModel {
     }
 
     /// Keeps a listed scan in its place. A new or removed one goes to the top, and then removing can no longer be undone.
+    /// A card chosen by hand is kept, but never listed: it isn't a scanned card.
     private func list(_ scan: RecentScan) {
+        if scan.byHand {
+            var scan = scan
+            scan.listed = false
+            if let index = scans.firstIndex(where: { $0.id == scan.id }) { scans[index] = scan } else { scans.insert(scan, at: 0) }
+            return
+        }
         if let index = scans.firstIndex(where: { $0.id == scan.id }), scans[index].listed {
             scans[index] = scan
         } else {
@@ -469,8 +485,9 @@ final class ScanModel {
     }
 
     /// The user says it is the wrong card. Copies added from this scan are taken away again, and `rejected` asks which card it was.
+    /// Not for a card chosen by hand: no scan is behind it.
     func reject() {
-        guard phase == .found, let current, let index = scans.firstIndex(where: { $0.id == current.scan }) else { return }
+        guard phase == .found, let current, let index = scans.firstIndex(where: { $0.id == current.scan }), !scans[index].byHand else { return }
         let scan = scans[index]
         // What can't be saved stays, and so does the card.
         guard let taken = portfolio.takeBack(scan: scan.id) else { return }
@@ -502,6 +519,27 @@ final class ScanModel {
 
     /// Nobody knows which card it was: it stays wrong.
     func skipRejected() { rejected = nil }
+
+    /// A card chosen by hand in the search. It becomes the result, as if it had been scanned, but no scan is behind it: nothing is
+    /// logged or sent, it isn't in the scanned cards, and "Wrong card" isn't offered. In trade mode it goes to the side a scan would
+    /// be guessed to, with no saved scan behind it either.
+    func pickByHand(_ saved: SavedCard) {
+        guard rejected == nil else { return }
+        let card = Card(saved)
+        leaveChoices()
+        previewed = nil
+        closerLook = nil
+        if trade.isOn {
+            _ = trade.scanned(card, numberOnly: false, stamp: nil)
+            becomeReady()
+            return
+        }
+        var scan = RecentScan(card: card, version: card.versions.first ?? "")
+        scan.byHand = true
+        show(scan, numberOnly: false)
+        changed[scan.id] = now()
+        foundCount += 1
+    }
 
     /// "Wrong card" was tapped by mistake: everything as before. If the copies can't be saved, the question stays, to try again.
     func keepRejected() {
