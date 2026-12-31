@@ -40,6 +40,7 @@ struct ScanView: View {
         .saveFailedAlert(scanner.model.portfolio, active: !showRecent && front.wrappedValue == nil && !trade.reviewing)
         .sensoryFeedback(.success, trigger: scanner.model.foundCount)
         .onChange(of: scanner.model.foundCount) { announce() }
+        .onChange(of: knownPicture) { if let knownPicture { AccessibilityNotification.Announcement(knownPicture).post() } }
         // In trade mode that is a card like any scanned one.
         .sensoryFeedback(trigger: scanner.model.chosenCount) { _, _ in trade.isOn ? nil : .success }
         .onChange(of: scanner.model.chosenCount) { announceAdded() }
@@ -94,6 +95,12 @@ struct ScanView: View {
             model.closeCloserLook()
             model.skipRejected()
         })
+    }
+
+    /// What the panel says when only the picture is known.
+    private var knownPicture: String? {
+        guard case .knownPicture(let script, _) = scanner.model.state else { return nil }
+        return String(localized: ResultPanel.knownPicture(script))
     }
 
     private var denied: some View {

@@ -41,7 +41,7 @@ struct ResultPanel: View {
         VStack(spacing: 12) {
             Image(systemName: symbol).font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
             text.font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-            if let detail { Text(verbatim: detail).font(.caption2).foregroundStyle(.secondary).lineLimit(3) }
+            if let detail { Text(verbatim: detail).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(3) }
         }
         .padding(20)
     }
@@ -53,7 +53,7 @@ struct ResultPanel: View {
     /// Cards with the same picture as the one in the hand. Faded, so that none of them passes for a found card.
     private func knownPicture(_ script: CardScript?, _ cards: [Card]) -> some View {
         // Each says its language: that is what tells them from the card in the hand.
-        row(Self.knownPicture(script), cards, mixed: true, pictureOpacity: 0.6, leave: model.leaveKnownPicture, tap: model.lookCloser)
+        row(Text(Self.knownPicture(script)), cards, mixed: true, pictureOpacity: 0.6, leave: model.leaveKnownPicture, tap: model.lookCloser)
     }
 
     private func row(_ title: Text, _ cards: [Card], mixed: Bool, pictureOpacity: Double = 1, leave: @escaping () -> Void,
@@ -125,14 +125,14 @@ struct ResultPanel: View {
     }
 
     /// Whole sentences, as the language can't be put into one in Danish.
-    static func knownPicture(_ script: CardScript?) -> Text {
+    static func knownPicture(_ script: CardScript?) -> LocalizedStringResource {
         switch script {
-        case nil: Text("We know this picture, but not this card")
-        case .latin: Text("We know this picture, but not in this language")
-        case .japanese: Text("We know this picture, but not in Japanese")
-        case .traditional: Text("We know this picture, but not in Traditional Chinese")
-        case .simplified: Text("We know this picture, but not in Simplified Chinese")
-        case .chinese: Text("We know this picture, but not in Chinese")
+        case nil: "We know this picture, but not this card"
+        case .latin: "We know this picture, but not in this language"
+        case .japanese: "We know this picture, but not in Japanese"
+        case .traditional: "We know this picture, but not in Traditional Chinese"
+        case .simplified: "We know this picture, but not in Simplified Chinese"
+        case .chinese: "We know this picture, but not in Chinese"
         }
     }
 

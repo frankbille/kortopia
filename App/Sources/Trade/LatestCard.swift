@@ -23,7 +23,7 @@ struct LatestCard: View {
                 message(ResultPanel.otherLanguage(script, coming: coming, hindrance: model.known.hindrance))
             // Without the cards: there is no room for them, and a trade is no time to look.
             case .knownPicture(let script, _):
-                message(Notice(text: ResultPanel.knownPicture(script)))
+                message(Notice(text: Text(ResultPanel.knownPicture(script))))
             case .fetching(let fetching) where trade.latestID == nil && trade.lastRemoval == nil && trade.finished == nil:
                 FetchingCards(fetching: fetching, hindrance: model.known.hindrance, small: true)
             default:
