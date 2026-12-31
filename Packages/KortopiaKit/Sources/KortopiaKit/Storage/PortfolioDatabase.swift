@@ -179,6 +179,9 @@ public final class PortfolioDatabase: Sendable {
                 t.column("gap", .boolean).notNull()
             }
         }
+        migrator.registerMigration("v6") { db in
+            try db.alter(table: "tradeCard") { t in t.add(column: "stamp", .text) }
+        }
         return migrator
     }
 
@@ -327,14 +330,31 @@ public final class PortfolioDatabase: Sendable {
     // They are about copies and never about a number of them: "one less" of what was on the screen stays right, whatever another device
     // did in the meantime.
 
+    /// What a copy that is added is like.
+    public struct NewCopy: Equatable, Sendable {
+        public let version, condition: String
+        public let grading: Grading?
+
+        public init(version: String, condition: String = "", grading: Grading? = nil) {
+            (self.version, self.condition, self.grading) = (version, condition, grading)
+        }
+    }
+
     /// The new copies, in the order they were added.
     @discardableResult
     public func add(_ card: SavedCard, version: String, condition: String = "", grading: Grading? = nil, count: Int = 1,
                     at time: Date = Date()) throws -> [String] {
-        let ids = (0..<count).map { _ in Self.newID() }
+        try add(card, copies: Array(repeating: NewCopy(version: version, condition: condition, grading: grading), count: count), at: time)
+    }
+
+    /// Copies that need not be alike, all of them or none.
+    @discardableResult
+    public func add(_ card: SavedCard, copies: [NewCopy], at time: Date = Date()) throws -> [String] {
+        let ids = copies.map { _ in Self.newID() }
         try db.write { db in
             let round = try FeedPosition.read(db, Self.feed).round
-            for id in ids {
+            for (id, copy) in zip(ids, copies) {
+                let (version, condition, grading) = (copy.version, copy.condition, copy.grading)
                 try Self.save(db, PortfolioAnswer.Copy(id: id, card: card, version: version, condition: condition, grading: grading,
                                                        addedAt: time.milliseconds),
                               onServer: false, round: round)

@@ -75,11 +75,16 @@ private final class Pictures: Sendable {
     /// A download of an older version that ends after the newer one removes the newer one.
     @Test func anOldVersionThatComesLateLeavesTheNewOne() async throws {
         let (newHasCome, come) = AsyncStream.makeStream(of: Void.self)
+        let (oldIsOnItsWay, begun) = AsyncStream.makeStream(of: Void.self)
         let store = CardImageStore(folder: folder) { _, _, version in
-            if version == "v1" { for await _ in newHasCome {} }
+            if version == "v1" {
+                begun.finish()
+                for await _ in newHasCome {}
+            }
             return image(version == "v1" ? 4 : 8)
         }
         let old = Task { try await store.data(for: "en/a", .small, version: "v1") }
+        for await _ in oldIsOnItsWay {}
         _ = try await store.data(for: "en/a", .small, version: "v2")
         come.finish()
         _ = try await old.value

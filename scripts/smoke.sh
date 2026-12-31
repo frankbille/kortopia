@@ -65,6 +65,7 @@ look trade-finished -preview -screen trade-finished
 look trade-undo -preview -screen trade-undo
 look trade-changed -preview -screen trade-changed
 look found-preview -preview -screen found-preview
+look wrong-card -preview -screen wrong-card
 look choose -preview -screen choose
 look choose-preview -preview -screen choose-preview
 look choose-language -preview -screen choose-language

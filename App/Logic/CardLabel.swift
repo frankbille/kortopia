@@ -10,8 +10,8 @@ nonisolated protocol LabelledCard {
     var setName: String { get }
 }
 
-extension Card: LabelledCard {}
-extension SavedCard: LabelledCard {}
+extension Card: nonisolated LabelledCard {}
+extension SavedCard: nonisolated LabelledCard {}
 
 nonisolated extension LabelledCard {
     var language: String { CardLabel.language(of: id) }

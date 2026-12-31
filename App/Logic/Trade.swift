@@ -132,15 +132,16 @@ final class Trade {
 
     /// Adds the card at the top of the side it is guessed to be on. False, and nothing changed, if it is the one that never was away.
     /// - Parameter version: chosen by the user.
+    /// - Parameter stamp: of the saved scan.
     @discardableResult
-    func scanned(_ card: Card, version: String? = nil, numberOnly: Bool = false) -> Bool {
+    func scanned(_ card: Card, version: String? = nil, numberOnly: Bool = false, stamp: String? = nil) -> Bool {
         guard card.id != inView else { return false }
         load()
         inView = card.id
         // Ours, while we own more of it than is on our side already.
         let ours = portfolio.owned(card.id).values.reduce(0, +) > cards.count { $0.side == .ours && $0.card.id == card.id }
         var new = TradeCard(card: SavedCard(card), side: ours ? .ours : .theirs, version: version ?? "", versionChosen: version != nil,
-                            numberOnly: numberOnly, place: top)
+                            numberOnly: numberOnly, stamp: stamp, place: top)
         settle(&new)
         forgetRemovals()
         finished = nil

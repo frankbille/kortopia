@@ -1,5 +1,6 @@
 // cardtool index [--allow-removal] [--force]   fingerprints of .build/catalog beside the card data folder, written into it
-// cardtool photos [dir] [-v]                   replay saved camera frames through the recogniser
+// cardtool photos [dir] [-v] [--checked]       replay saved camera frames through the recogniser: only scans that were confirmed or corrected count
+//               [--checked]                    the answers were checked by hand, so those that nobody marked count too, as in the shared scan-photos
 // cardtool scan [n] [prefix]                   simulated scans, frame by frame, of n random cards of each language
 //               [--each]                       n cards of each series
 //               [--unknown]                    of cards that are left out of the data, so that any accept is wrong
@@ -46,12 +47,16 @@ do {
     if values.first != nil { waitForTurn() }
     switch values.first {
     case "index": try index(allowRemoval: flags.contains("--allow-removal"), force: flags.contains("--force"))
-    case "photos": try photos(values.count > 1 ? URL(fileURLWithPath: values[1]) : shared.appendingPathComponent("scan-photos"), verbose: flags.contains("-v"))
+    case "photos":
+        // The shared folder's photos are from a prototype that never said "confirmed", but its answers were checked by hand.
+        let own = shared.appendingPathComponent("scan-photos"), dir = values.count > 1 ? URL(fileURLWithPath: values[1]) : own
+        try photos(dir, checked: flags.contains("--checked") || dir.resolvingSymlinksInPath().path == own.resolvingSymlinksInPath().path,
+                   verbose: flags.contains("-v"))
     case "scan":
         try scan(values.count > 1 ? Int(values[1]) ?? 100 : 100, prefix: values.count > 2 ? values[2] : "", flags: flags,
                  languages: options["--language"].map { $0.split(separator: ",").map(String.init) } ?? [], out: options["--out"])
     case "bench": try bench()
-    default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] | scan [n] [prefix] [--each] [--unknown] [--alone] [--language=en,ja] [--out=file] | bench")
+    default: fail("usage: cardtool index [--allow-removal] [--force] | photos [dir] [-v] [--checked] | scan [n] [prefix] [--each] [--unknown] [--alone] [--language=en,ja] [--out=file] | bench")
     }
 } catch {
     fail("\(error)")

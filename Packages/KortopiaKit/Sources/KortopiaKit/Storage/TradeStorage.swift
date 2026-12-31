@@ -16,6 +16,11 @@ public struct FinishedTrade: Sendable {
     let added: [String]
 
     public var removedCopies: [String] { values("id") }
+    /// The cards that came in, each with its new copy.
+    public var arrived: [(card: TradeCard, copy: String)] { zip(Self.incoming(cards), added).map { ($0, $1) } }
+
+    /// Those on their side, in the order they are added: the one at the top of the side last, and so it is the newest.
+    static func incoming(_ cards: [TradeCard]) -> [TradeCard] { cards.filter { $0.side == .theirs }.sorted { $0.place < $1.place } }
     /// The cards whose copies the trade changed.
     public var cardIDs: Set<String> { Set(cards.map(\.card.id) + values("cardID")) }
 
@@ -42,7 +47,7 @@ extension PortfolioDatabase {
                                      versions: Self.decode(row["versions"]))
                 return TradeCard(id: id, card: card, side: side, version: row["version"], condition: row["condition"], grading: Self.grading(row), copy: row["copy"],
                                  versionChosen: row["versionChosen"], conditionChosen: row["conditionChosen"], numberOnly: row["numberOnly"],
-                                 place: row["place"])
+                                 stamp: row["stamp"], place: row["place"])
             }
         }
     }
@@ -58,12 +63,12 @@ extension PortfolioDatabase {
             let card = trade.card
             try db.execute(sql: """
                 INSERT OR REPLACE INTO tradeCard (id, side, cardID, name, number, setID, setName, versions, version, condition, copy,
-                    versionChosen, conditionChosen, numberOnly, place, gradingCompany, grade, gradingNumber)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    versionChosen, conditionChosen, numberOnly, place, gradingCompany, grade, gradingNumber, stamp)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, arguments: [trade.id.uuidString, trade.side.rawValue, card.id, card.name, card.number, card.setID, card.setName,
                                  String(decoding: try JSONEncoder().encode(card.versions), as: UTF8.self), trade.version, trade.condition,
                                  trade.copy, trade.versionChosen, trade.conditionChosen, trade.numberOnly, trade.place,
-                                 trade.grading?.company, trade.grading?.grade, trade.grading?.number])
+                                 trade.grading?.company, trade.grading?.grade, trade.grading?.number, trade.stamp])
         }
     }
 
@@ -85,8 +90,7 @@ extension PortfolioDatabase {
             }
             let round = try FeedPosition.read(db, Self.feed).round
             var added: [String] = []
-            // The one at the top of the side is added last, and so is the newest.
-            for trade in cards.filter({ $0.side == .theirs }).sorted(by: { $0.place < $1.place }) {
+            for trade in FinishedTrade.incoming(cards) {
                 let id = Self.newID()
                 try Self.save(db, PortfolioAnswer.Copy(id: id, card: trade.card, version: trade.version, condition: trade.condition,
                                                        addedAt: time.milliseconds), onServer: false, round: round)

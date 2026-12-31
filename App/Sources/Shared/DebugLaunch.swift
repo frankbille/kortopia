@@ -29,9 +29,10 @@ import Foundation
 /// Ids can begin with a language, as in `-card ja/SV2a-025` and `-set ja/SV2a`. In trade mode `-card <id,id>` puts those on top of our
 /// side, `trade` also scans the first last, and `trade-list` is then our list.
 /// `-invented YES` has only cards that don't exist in the portfolio, in the set moss1: moss1-012 has one copy, moss1-034 five and moss1-051 forty.
+/// `number-only` is the card that `scan` shows, recognised by its number alone. `wrong-card` is the search after "Wrong card" for the card that `scan` shows.
 /// `choose-language` offers cards in three languages, `-card <id>` also opens one of them large.
 /// Screens: fetching, fetching-no-answer, other-language, other-language-coming, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
-/// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, choose, choose-preview, choose-language, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
+/// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, number-only, wrong-card, choose, choose-preview, choose-language, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
 /// set-unknown, card, condition-help, grading, grading-edit, grading-help, grading-code, portfolio-empty, database-error, address, providers, no-user, settings, currency, sign-in-again, first-sync,
 /// no-answer.
 enum DebugLaunch {

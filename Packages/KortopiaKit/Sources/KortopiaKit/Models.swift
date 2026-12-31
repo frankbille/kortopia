@@ -85,14 +85,17 @@ public struct TradeCard: Identifiable, Hashable, Sendable {
     public var versionChosen: Bool, conditionChosen: Bool
     /// Recognised by the number only: there is no picture that confirms it.
     public let numberOnly: Bool
+    /// Names the saved scan it came from. Only on this phone, never sent.
+    public let stamp: String?
     /// The highest is at the top of its side.
     public var place: Int
 
     public init(id: UUID = UUID(), card: SavedCard, side: Side, version: String, condition: String = "", grading: Grading? = nil, copy: String? = nil,
-                versionChosen: Bool = false, conditionChosen: Bool = false, numberOnly: Bool = false, place: Int) {
+                versionChosen: Bool = false, conditionChosen: Bool = false, numberOnly: Bool = false, stamp: String? = nil, place: Int) {
         (self.id, self.card, self.side, self.version, self.condition, self.copy) = (id, card, side, version, condition, copy)
         self.grading = grading
         (self.versionChosen, self.conditionChosen, self.numberOnly, self.place) = (versionChosen, conditionChosen, numberOnly, place)
+        self.stamp = stamp
     }
 }
 

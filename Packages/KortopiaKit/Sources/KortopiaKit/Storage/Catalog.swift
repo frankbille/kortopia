@@ -156,6 +156,25 @@ public final class Catalog: Sendable {
         }
     }
 
+    /// Every card there is, in all languages, without holding up the caller: there are tens of thousands.
+    public func allCards() async -> [SavedCard] {
+        (try? await db.read { db in
+            // Most cards have the same few versions, and decoding is slow.
+            var decoded: [String: [String]] = [:]
+            var cards: [SavedCard] = []
+            let rows = try Row.fetchCursor(db, sql: Self.cards)
+            while let row = try rows.next() {
+                cards.append(Self.card(row) { text in
+                    if let known = decoded[text] { return known }
+                    let versions = PortfolioDatabase.decode(text)
+                    decoded[text] = versions
+                    return versions
+                })
+            }
+            return cards
+        }) ?? []
+    }
+
     public func pictures(_ cardID: String) -> CardPictures? {
         try? db.read { db -> CardPictures? in
             try Row.fetchOne(db.cachedStatement(sql: "SELECT small, large FROM card WHERE id = ?"), arguments: [cardID])
@@ -229,11 +248,13 @@ public final class Catalog: Sendable {
         SELECT card.*, cardSet.name AS setName, cardSet.official FROM card LEFT JOIN cardSet ON cardSet.id = card.setID
         """
 
-    private static func card(_ row: Row) -> SavedCard {
+    private static func card(_ row: Row) -> SavedCard { card(row, versions: PortfolioDatabase.decode) }
+
+    private static func card(_ row: Row, versions decode: (String) -> [String]) -> SavedCard {
         let set: String = row["setID"], versions: String = row["versions"], number: String = row["number"]
         let setID = String(set.drop { $0 != "/" }.dropFirst())
         return SavedCard(id: row["id"], name: row["name"], number: shown(number, official: row["official"] ?? 0), setID: setID,
-                         setName: row["setName"] ?? setID, versions: (try? JSONDecoder().decode([String].self, from: Data(versions.utf8))) ?? [])
+                         setName: row["setName"] ?? setID, versions: decode(versions))
     }
 
     /// As the scanner's `Card.displayNumber`.

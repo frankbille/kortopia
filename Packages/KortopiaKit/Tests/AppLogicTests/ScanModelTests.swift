@@ -151,8 +151,8 @@ struct ScanChoosing {
         #expect(model.addPreviewed(version: "reverse"))
         #expect(model.previewed == nil)
         #expect(answers.all == [eevee])
-        #expect(logged.count == 1)
-        #expect(logged.first?.contains("picked") == true)
+        #expect(logged.count == 2)
+        #expect(logged.first?.contains("confirmed") == true && logged.last?.contains("picked") == true)
         #expect(owned.owned(eevee.id) == ["reverse": 1])
         #expect(model.result?.card == eevee)
         #expect(model.result?.version == "reverse")
@@ -240,6 +240,12 @@ struct ScanCloserLook {
         model.receive(accept(pineco))
     }
 
+    private var logged: [String] {
+        log.flush()
+        let text = (try? String(contentsOf: log.directory.appending(path: "log.jsonl"), encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init)
+    }
+
     @Test func closingChangesNothing() {
         model.add()
         let before = model.state
@@ -280,8 +286,7 @@ struct ScanCloserLook {
         #expect(model.recent.map(\.card) == [pineco])
         // It was found, not chosen among several.
         #expect(answers.all.isEmpty)
-        log.flush()
-        #expect(!FileManager.default.fileExists(atPath: log.directory.path))
+        #expect(logged == [#"{"card":"sv01-001","event":"confirmed","frame":"1"}"#])
         #expect(model.undo())
         #expect(owned.entries.isEmpty)
         #expect(model.result?.addedCount == 0)
@@ -441,8 +446,10 @@ struct ScanDiscarding {
         #expect(owned.owned(pineco.id) == ["normal": 1])
         #expect(model.recent.map(\.card) == [pineco])
         #expect(answers.all.isEmpty)
+        // Adding said that it was right. Leaving the card says nothing.
         log.flush()
-        #expect(!FileManager.default.fileExists(atPath: log.directory.path))
+        let text = try? String(contentsOf: log.directory.appending(path: "log.jsonl"), encoding: .utf8)
+        #expect(text?.split(separator: "\n").map(String.init) == [#"{"card":"sv01-001","event":"confirmed","frame":"1"}"#])
     }
 
     @Test func nothingCanBeAddedOrUndoneAfterwards() {

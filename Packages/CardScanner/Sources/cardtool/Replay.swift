@@ -12,35 +12,100 @@ func loadIndex() throws -> CardIndex {
 
 func median(_ a: [Double]) -> String { a.isEmpty ? "-" : String(format: "%.1f", a.sorted()[a.count / 2]) }
 
-/// Replays camera frames saved by the app (a folder with log.jsonl and frames/). Scans not marked wrong count as truth.
-func photos(_ dir: URL, verbose: Bool) throws {
-    let index = try loadIndex(), recognizer = CardRecognizer(index: index)
-    let log = try String(contentsOf: dir.appendingPathComponent("log.jsonl"), encoding: .utf8).split(separator: "\n")
-        .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
-    let bad = Set(log.filter { $0["event"] as? String == "wrong" }.compactMap { $0["frame"] as? String })
+/// The saved scans that somebody knows the card of: what was decided now, and how.
+struct Tally {
     var n = 0, top1 = 0, accepted: [String: Int] = [:], wrong = 0, open = 0
-    for e in log where e["event"] as? String == "scan" {
-        guard let id = e["frame"] as? String, var truth = e["card"] as? String, !bad.contains(id),
-              let image = CIImage(contentsOf: dir.appendingPathComponent("frames/\(id).jpg")) else { continue }
-        if !truth.contains("/") { truth = "en/" + truth }  // the prototype saved ids without the language
+
+    mutating func add(_ outcome: String, artFirst: Bool) {
         n += 1
+        if artFirst { top1 += 1 }
+        if outcome.hasPrefix("WRONG") { wrong += 1 } else if outcome == "undecided" { open += 1 } else { accepted[outcome, default: 0] += 1 }
+    }
+
+    func line(_ name: String) -> String {
+        "\(name) \(n): art top-1 \(top1), decided right \(accepted.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }), wrong \(wrong), undecided \(open)"
+    }
+}
+
+/// The saved scans that nobody knows the card of. They can only be compared with what the scanner answered then.
+struct Compared {
+    var n = 0, same = 0, another = 0, asked = 0, undecided = 0
+
+    mutating func add(_ now: ScanTracker.Event, then: SavedScan.Answer) {
+        n += 1
+        switch (now, then) {
+        case (.accept(let c, _), .card(let id)) where c.id == id: same += 1
+        case (.choose(let c), .asked(let ids)) where c.contains { ids.contains($0.id) }: same += 1
+        case (.none, .gaveUp): same += 1
+        case (.accept, _), (.choose, .asked): another += 1
+        case (.choose, _): asked += 1
+        default: undecided += 1
+        }
+    }
+
+    func line(_ name: String, same words: String) -> String {
+        "\(name) \(n): \(words) \(same), another answer \(another), asked \(asked), undecided \(undecided) (doesn't count)"
+    }
+}
+
+/// The group that a scan counts in, and the card it is of. nil when that isn't known.
+/// - Parameter checked: the answers in the log were checked by hand, so a card that nobody said anything about counts too.
+func counted(_ scan: SavedScan, checked: Bool) -> (group: String, card: String)? {
+    switch (scan.truth, scan.answer) {
+    case (.confirmed(let card), _): ("confirmed", card)
+    case (.corrected(let card), _): ("corrected", card)
+    case (.unknown, .card(let card)) where checked: ("checked by hand", card)
+    default: nil
+    }
+}
+
+/// Replays camera frames saved by the app (a folder with log.jsonl and frames/).
+func photos(_ dir: URL, checked: Bool, verbose: Bool) throws {
+    let index = try loadIndex(), recognizer = CardRecognizer(index: index)
+    var groups: [String: Tally] = [:], all = Tally(), unknown = Compared(), wrong = Compared()
+    for scan in SavedScan.read(try Data(contentsOf: dir.appendingPathComponent("log.jsonl"))) {
+        guard let image = CIImage(contentsOf: dir.appendingPathComponent("frames/\(scan.frame).jpg")) else { continue }
         let r = try recognizer.recognize(frame: image)
-        if r.candidates.first?.card.id == truth { top1 += 1 }
-        var tracker = ScanTracker(), outcome = "undecided"
+        var tracker = ScanTracker(), now = ScanTracker.Event.none
         decide: for _ in 0..<15 {
             switch tracker.feed(r, numberOnly: index.numberOnly, now: 0) {
             case .none, .abandoned: continue
-            case .accept(let c, let how): outcome = c.id == truth ? how.rawValue : "WRONG \(c.id) (\(how))"
-            case .choose(let c): outcome = c.contains { $0.id == truth } ? "asked" : "WRONG choices \(c.map(\.id))"
+            case let event: now = event
             }
             break decide
         }
-        if outcome.hasPrefix("WRONG") { wrong += 1 } else if outcome == "undecided" { open += 1 } else { accepted[outcome, default: 0] += 1 }
-        if verbose || outcome.hasPrefix("WRONG") || outcome == "undecided" || r.candidates.first?.card.id != truth {
-            print("  \(id) \(truth): \(outcome); art says \(r.candidates.prefix(3).map { "\($0.card.id) \($0.similarity)" }) read \(r.printed)")
+        var seen: String { "art says \(r.candidates.prefix(3).map { "\($0.card.id) \($0.similarity)" }) read \(r.printed)" }
+
+        if let (group, truth) = counted(scan, checked: checked) {
+            let outcome = switch now {
+            case .accept(let c, let how): c.id == truth ? how.rawValue : "WRONG \(c.id) (\(how))"
+            case .choose(let c): c.contains { $0.id == truth } ? "asked" : "WRONG choices \(c.map(\.id))"
+            case .none, .abandoned: "undecided"
+            }
+            let artFirst = r.candidates.first?.card.id == truth
+            groups[group, default: Tally()].add(outcome, artFirst: artFirst)
+            all.add(outcome, artFirst: artFirst)
+            if verbose || outcome.hasPrefix("WRONG") || outcome == "undecided" || !artFirst {
+                print("  \(scan.frame) \(truth): \(outcome); \(seen)")
+            }
+        } else {
+            if scan.truth == .wrong { wrong.add(now, then: scan.answer) } else { unknown.add(now, then: scan.answer) }
+            if verbose {
+                let answer = switch now {
+                case .accept(let c, let how): "\(c.id) (\(how))"
+                case .choose(let c): "asked \(c.map(\.id))"
+                case .none, .abandoned: "undecided"
+                }
+                print("  \(scan.truth == .wrong ? "was wrong" : "unknown") \(scan.frame) then \(scan.answer): now \(answer); \(seen)")
+            }
         }
     }
-    print("real photos \(n): art top-1 \(top1), decided right \(accepted.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }), wrong \(wrong), undecided \(open)")
+    for name in ["confirmed", "corrected", "checked by hand"] {
+        if let tally = groups[name] { print(tally.line(name)) }
+    }
+    print(all.line("real photos"))
+    if unknown.n > 0 { print(unknown.line("unknown", same: "as then")) }
+    if wrong.n > 0 { print(wrong.line("wrong, right card not known", same: "the same wrong answer")) }
 }
 
 /// The series a card belongs to, for the summary of `scan`: in other languages than English the letters its set begins with.
