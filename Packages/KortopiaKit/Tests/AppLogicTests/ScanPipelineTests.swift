@@ -143,6 +143,13 @@ struct ScanPipelineLogTests {
         #expect(scan.answer == .asked([eevee.id, twin.id]) && scan.line.considered?.count == 3 && scan.line.numbers == nil)
     }
 
+    @Test func aQuestionKeepsHowManyFramesItTook() async throws {
+        let twins = looks([(eevee, 0.9), (twin, 0.9)])
+        await report(twins, times: 15)
+        let scan = try #require(try scans().first)
+        #expect(scan.answer == .asked([eevee.id, twin.id]) && scan.line.frames == 12)
+    }
+
     @Test func noMoreThanTwelveCards() async throws {
         let many = (1...30).map { (card("sv01-\(100 + $0)"), Float(0.89) - Float($0) / 100) }
         await report(looks([(eevee, 0.95)] + many, confirmed: eevee))
@@ -154,7 +161,7 @@ struct ScanPipelineLogTests {
         await report(looks([(eevee, 0.65)], printed: ["7/9"]), times: ScanTracker.Event.framesToGiveUp)
         await report(looks([(pineco, 0.1)]), times: 5)
         let scan = try #require(try scans().first)
-        #expect(scan.answer == .gaveUp && scan.line.numbers == ["7/9"])
+        #expect(scan.answer == .gaveUp && scan.line.numbers == ["7/9"] && scan.line.frames == ScanTracker.Event.framesToGiveUp)
         #expect(scan.line.considered == [.init(card: "sv08.5-074", similarity: 0.65)])
         #expect(updates.all.last?.alike == [])
     }
