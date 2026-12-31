@@ -325,15 +325,22 @@ public final class PortfolioDatabase: Sendable {
 
     /// The new copies, in the order they were added.
     @discardableResult
-    public func add(_ card: SavedCard, version: String, condition: String = "", count: Int = 1, at time: Date = Date()) throws -> [String] {
+    public func add(_ card: SavedCard, version: String, condition: String = "", grading: Grading? = nil, count: Int = 1,
+                    at time: Date = Date()) throws -> [String] {
         let ids = (0..<count).map { _ in Self.newID() }
         try db.write { db in
             let round = try FeedPosition.read(db, Self.feed).round
             for id in ids {
-                try Self.save(db, PortfolioAnswer.Copy(id: id, card: card, version: version, condition: condition, addedAt: time.milliseconds),
+                try Self.save(db, PortfolioAnswer.Copy(id: id, card: card, version: version, condition: condition, grading: grading,
+                                                       addedAt: time.milliseconds),
                               onServer: false, round: round)
                 try Self.queue(db, PortfolioChange(id: Self.newID(), type: .add, copy: id, card: card, version: version,
                                                    condition: condition.isEmpty ? nil : condition, at: time.milliseconds))
+                // By itself: a server that takes no gradings yet gets the card all the same.
+                if let grading {
+                    try Self.queue(db, PortfolioChange(id: Self.newID(), type: .change, copy: id, grading: GradingChange(grading),
+                                                       at: time.milliseconds))
+                }
             }
         }
         return ids

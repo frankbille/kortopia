@@ -31,7 +31,7 @@ struct TradePlanCopies {
         trading.own(pineco, "normal", "good")
         trading.own(pineco, "normal", "good")
         let plan = trading.plan([ours(pineco, "normal", "good", copy: meant, place: 1)])
-        #expect(plan.taking == [ShownCopy(id: meant, cardID: pineco.id, version: "normal", condition: "good")])
+        #expect(plan.taking == [ShownCopy(id: meant, cardID: pineco.id, version: "normal", condition: "good", grading: nil)])
         #expect(!plan.ours[0].differs && plan.missing == 0 && !plan.changesNothing)
     }
 

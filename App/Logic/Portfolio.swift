@@ -34,7 +34,7 @@ final class Portfolio {
         var euro: Double { Double(cents) / 100 }
     }
 
-    /// The copies of a line, which are in one condition.
+    /// The copies of a line, which are in one condition or graded alike.
     struct WorthPart: Equatable {
         let code: String
         let count: Int
@@ -42,6 +42,8 @@ final class Portfolio {
         let price: Int, each: Int
         /// The share of the price, in percent. Nil: they are worth the price as it is.
         let share: Int?
+        /// Then the price is that of a card that isn't graded: there are none for graded ones.
+        let graded: Bool
         var cents: Int { each * count }
         var worth: Worth { Worth(cents: cents, calculated: share != nil) }
     }
@@ -60,6 +62,7 @@ final class Portfolio {
     private(set) var several: Set<String> = []
     /// What a copy in each condition is worth of the usual price.
     private(set) var shares = ConditionShares()
+    private(set) var gradings = GradingList()
     /// The copies added by scanning since the app was opened that are still in the portfolio, oldest first. Only in memory.
     private(set) var additions: [Addition] = []
     /// Why there is no portfolio. The file is left as it is.
@@ -86,6 +89,7 @@ final class Portfolio {
             let opened = try open()
             entries = try opened.entries()
             shares = try opened.shares()
+            gradings = GradingList(companies: try opened.gradingCompanies())
             complete = try opened.isComplete()
             database = opened
         } catch PortfolioError.newerVersion {
@@ -145,16 +149,16 @@ final class Portfolio {
         which == .all ? self.change([line], change) : apply([line.cardID]) { try $0.change([line.shown[0]], change) }
     }
 
-    /// One more in the line's version and condition. False if it was not saved.
+    /// One more in the line's version and condition, or graded as they are. Never with the number, which is one slab's own. False if it was not saved.
     func addOne(like line: CopyLine, _ card: SavedCard) -> Bool {
-        add(card, version: line.version, condition: line.condition)
+        add(card, version: line.version, condition: line.condition, grading: line.grading?.withoutNumber)
     }
 
     /// False if it was not saved.
     func add(_ card: SavedCard, version: String) -> Bool { add(card, version: version, condition: "") }
 
-    private func add(_ card: SavedCard, version: String, condition: String) -> Bool {
-        guard save([card.id], { _ = try $0.add(card, version: version, condition: condition) }) != nil else { return false }
+    private func add(_ card: SavedCard, version: String, condition: String, grading: Grading? = nil) -> Bool {
+        guard save([card.id], { _ = try $0.add(card, version: version, condition: condition, grading: grading) }) != nil else { return false }
         prices.load([card.id])
         return true
     }
@@ -244,10 +248,13 @@ final class Portfolio {
         while true {
             let before = changes
             guard let read = try? await Task.detached(priority: .utility, operation: {
-                (try await database.currentEntries(), try database.isComplete(), try database.shares())
+                (try await database.currentEntries(), try database.isComplete(), try database.shares(), try database.gradingCompanies())
             }).value else { return }
             // Something was changed here while it was read: then this isn't what is saved.
             guard before == changes else { continue }
+            // Before the entries, so that whoever follows them has the list that goes with them.
+            let list = GradingList(companies: read.3)
+            if list != gradings { gradings = list }
             if read.0 != entries { show(read.0) }
             if read.1 != complete { complete = read.1 }
             if read.2 != shares { shares = read.2 }
@@ -304,13 +311,13 @@ final class Portfolio {
         }
     }
 
-    /// What all copies of an entry are worth, each in its own condition. Nil without a price.
+    /// What all copies of an entry are worth, each in its own condition or graded. Nil without a price.
     func worth(of entry: PortfolioEntry) -> Worth? {
         guard let price = prices[entry.card.id]?.price(for: entry.version), let full = price.cents else { return nil }
         let shares = shares
         var worth = Worth(cents: 0, calculated: false)
         for copy in entry.copies {
-            let cents = Self.cents(of: price, full: full, condition: copy.condition, shares)
+            let cents = Self.cents(of: price, full: full, condition: copy.condition, graded: copy.grading != nil, shares)
             worth.cents += cents
             if cents != full { worth.calculated = true }
         }
@@ -318,15 +325,15 @@ final class Portfolio {
     }
 
     /// What one copy is worth, by the same rule.
-    func worth(of cardID: String, version: String, condition: String) -> Worth? {
+    func worth(of cardID: String, version: String, condition: String, graded: Bool) -> Worth? {
         guard let price = prices[cardID]?.price(for: version), let full = price.cents else { return nil }
-        let cents = Self.cents(of: price, full: full, condition: condition, shares)
+        let cents = Self.cents(of: price, full: full, condition: condition, graded: graded, shares)
         return Worth(cents: cents, calculated: cents != full)
     }
 
-    private static func cents(of price: VersionPrice, full: Int, condition: String, _ shares: ConditionShares) -> Int {
+    private static func cents(of price: VersionPrice, full: Int, condition: String, graded: Bool, _ shares: ConditionShares) -> Int {
         // Most have no condition, and nothing is looked up for them.
-        condition.isEmpty ? full : shares.cents(of: price, condition: condition) ?? full
+        condition.isEmpty ? full : shares.cents(of: price, condition: condition, graded: graded) ?? full
     }
 
     /// `worth(of:)` in euro, to sort by.
@@ -349,7 +356,7 @@ final class Portfolio {
         entries.reduce(0) { sum, entry in
             guard let price = prices[entry.card.id]?.price(for: entry.version) else { return sum }
             // Newest first.
-            return sum + entry.copies.prefix { Day($0.addedAt) > day }.reduce(0) { $0 + (shares.cents(of: price, condition: $1.condition) ?? 0) }
+            return sum + entry.copies.prefix { Day($0.addedAt) > day }.reduce(0) { $0 + (shares.cents(of: price, condition: $1.condition, graded: $1.grading != nil) ?? 0) }
         }
     }
 

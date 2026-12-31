@@ -178,13 +178,38 @@ final class Trade {
     }
 
     func setVersion(_ version: String, of id: UUID) {
-        update(id) { $0.version = version; $0.versionChosen = true }
+        update(id) { card in
+            card.version = version
+            card.versionChosen = true
+            // A chosen slab is of the version it was chosen in.
+            if let grading = card.grading, card.conditionChosen,
+               !free(for: card).contains(where: { $0.version == version && $0.copy.grading == grading }) {
+                (card.grading, card.condition, card.conditionChosen) = (nil, "", false)
+            }
+        }
     }
 
-    /// "" is a choice too.
+    /// "" is a choice too. It is one of the copies that aren't graded.
     func setCondition(_ condition: String, of id: UUID) {
         // The version on the screen is what they meant.
-        update(id) { $0.condition = condition; $0.conditionChosen = true; $0.versionChosen = true }
+        update(id) { $0.condition = condition; $0.grading = nil; $0.conditionChosen = true; $0.versionChosen = true }
+    }
+
+    /// One of our graded copies.
+    func setGrading(_ grading: Grading, of id: UUID) {
+        update(id) {
+            guard $0.side == .ours else { return }
+            $0.grading = grading
+            $0.conditionChosen = true
+            $0.versionChosen = true
+        }
+    }
+
+    /// What our copies are graded that this card can mean, in its version. None on their side.
+    func gradings(for id: UUID) -> [Grading] {
+        guard let card = cards.first(where: { $0.id == id }), card.side == .ours else { return [] }
+        let graded = free(for: card).filter { $0.version == card.version }.compactMap(\.copy.grading)
+        return Set(graded).sorted(by: portfolio.gradings.isBefore)
     }
 
     @discardableResult
@@ -226,7 +251,7 @@ final class Trade {
     @discardableResult
     func review() -> Bool {
         guard !paused, !cards.isEmpty else { return false }
-        plan = TradePlan(cards: cards, entries: portfolio.entries)
+        plan = TradePlan(cards: cards, entries: portfolio.entries, gradings: portfolio.gradings)
         planChanged = false
         reviewing = true
         changed = now()
@@ -291,7 +316,7 @@ final class Trade {
     /// Makes the plan anew from the portfolio as it is now. True if it became another one: a tap that was on its way then does nothing.
     @discardableResult
     private func remake() -> Bool {
-        let new = TradePlan(cards: cards, entries: portfolio.entries)
+        let new = TradePlan(cards: cards, entries: portfolio.entries, gradings: portfolio.gradings)
         guard new != plan else { return false }
         plan = new
         planChanged = true
@@ -359,24 +384,45 @@ final class Trade {
         changed.map { (0..<ScanModel.pause).contains(now().timeIntervalSince($0)) } ?? false
     }
 
+    /// Our copies of the card that no other card means.
+    private func free(for card: TradeCard) -> [(version: String, copy: PortfolioCopy)] {
+        let taken = Set(cards.filter { $0.id != card.id && $0.side == .ours }.compactMap(\.copy))
+        return portfolio.entries(of: card.card.id).flatMap { entry in
+            entry.copies.filter { !taken.contains($0.id) }.map { (entry.version, $0) }
+        }
+    }
+
     /// Which copy is meant, on our side, and what the card counts as. What the user chose narrows it down.
     private func settle(_ card: inout TradeCard) {
+        // What they have isn't known to be graded, and the condition of our slab says nothing about it.
+        if card.side == .theirs, card.grading != nil { (card.grading, card.condition, card.conditionChosen) = (nil, "", false) }
         let version = card.versionChosen ? card.version : nil, condition = card.conditionChosen ? card.condition : nil
+        let grading = card.conditionChosen ? card.grading : nil
         var meant: (version: String, copy: PortfolioCopy)?
         if card.side == .ours {
-            let taken = Set(cards.filter { $0.id != card.id && $0.side == .ours }.compactMap(\.copy))
-            var free: [(version: String, copy: PortfolioCopy)] = []
-            for entry in portfolio.entries where entry.card.id == card.card.id && (version ?? entry.version) == entry.version {
-                for copy in entry.copies where !taken.contains(copy.id) && (condition ?? copy.condition) == copy.condition {
-                    free.append((entry.version, copy))
-                }
+            var free = free(for: card).filter { each in
+                guard (version ?? each.version) == each.version else { return false }
+                if let grading { return each.copy.grading == grading }
+                guard let condition else { return true }
+                return each.copy.grading == nil && each.copy.condition == condition
             }
+            // A slab is seldom traded by accident: only when there is nothing else.
+            if grading == nil, free.contains(where: { $0.copy.grading == nil }) { free.removeAll { $0.copy.grading != nil } }
             free.sort { $0.copy.isNewer(than: $1.copy) }
-            meant = Self.most(Self.most(free) { $0.version }) { $0.copy.condition }.first
+            meant = Self.most(Self.most(free) { $0.version }) { Kind($0.copy) }.first
         }
         card.copy = meant?.copy.id
         card.version = meant?.version ?? version ?? card.card.versions.first ?? ""
         card.condition = meant?.copy.condition ?? condition ?? ""
+        card.grading = meant.map(\.copy.grading) ?? grading
+    }
+
+    /// Copies that are as good as each other.
+    private struct Kind: Hashable {
+        let grading: Grading?
+        let condition: String
+
+        init(_ copy: PortfolioCopy) { (grading, condition) = (copy.grading, copy.grading == nil ? copy.condition : "") }
     }
 
     /// After the portfolio has changed.
@@ -386,20 +432,20 @@ final class Trade {
         if plan != nil { remake() }
     }
 
-    /// Gives our cards the version and condition that their copy in the portfolio has now, so that they are worth the same as there. They keep
-    /// them if the copy goes.
+    /// Gives our cards the version, condition and grading that their copy in the portfolio has now, so that they are worth the same as there.
+    /// They keep them if the copy goes.
     private func followCopies() {
         let ours = (cards + removals.joined()).filter { $0.side == .ours && $0.copy != nil }
         guard !ours.isEmpty else { return }
         let ids = Set(ours.map(\.card.id)), copies = Set(ours.compactMap(\.copy))
-        var found: [String: (version: String, condition: String)] = [:]
+        var found: [String: (version: String, condition: String, grading: Grading?)] = [:]
         for entry in portfolio.entries where ids.contains(entry.card.id) {
-            for copy in entry.copies where copies.contains(copy.id) { found[copy.id] = (entry.version, copy.condition) }
+            for copy in entry.copies where copies.contains(copy.id) { found[copy.id] = (entry.version, copy.condition, copy.grading) }
         }
         func current(_ card: TradeCard) -> TradeCard {
             guard card.side == .ours, let now = card.copy.flatMap({ found[$0] }) else { return card }
             var card = card
-            (card.version, card.condition) = now
+            (card.version, card.condition, card.grading) = now
             return card
         }
         let new = cards.map(current)
@@ -408,8 +454,8 @@ final class Trade {
     }
 
     /// Those of the largest group, in their order. Of groups as large, the one that comes first.
-    private static func most<T>(_ list: [T], by key: (T) -> String) -> [T] {
-        let counts = list.reduce(into: [String: Int]()) { $0[key($1), default: 0] += 1 }
+    private static func most<T, Key: Hashable>(_ list: [T], by key: (T) -> Key) -> [T] {
+        let counts = list.reduce(into: [Key: Int]()) { $0[key($1), default: 0] += 1 }
         let largest = counts.values.max()
         guard let best = list.first(where: { counts[key($0)] == largest }).map(key) else { return [] }
         return list.filter { key($0) == best }
@@ -419,7 +465,8 @@ final class Trade {
 
     private func rows(_ cards: [TradeCard]) -> [Comparison.Row] {
         cards.map {
-            Comparison.Row(card: $0, worth: portfolio.worth(of: $0.card.id, version: $0.version, condition: $0.condition),
+            Comparison.Row(card: $0,
+                           worth: portfolio.worth(of: $0.card.id, version: $0.version, condition: $0.condition, graded: $0.grading != nil),
                            known: portfolio.prices[$0.card.id] != nil)
         }
     }

@@ -113,10 +113,10 @@ struct WorthParts {
         let entry = add(owned, 1, "", "light-played", "near-mint", "light-played", "psa-10")
         let parts = owned.lines(of: entry.card.id).compactMap(owned.part)
         #expect(parts == [
-            .init(code: "near-mint", count: 1, price: 847, each: 847, share: nil),
-            .init(code: "light-played", count: 2, price: 847, each: 466, share: 55),
-            .init(code: "psa-10", count: 1, price: 847, each: 847, share: nil),
-            .init(code: "", count: 1, price: 847, each: 847, share: nil),
+            .init(code: "near-mint", count: 1, price: 847, each: 847, share: nil, graded: false),
+            .init(code: "light-played", count: 2, price: 847, each: 466, share: 55, graded: false),
+            .init(code: "psa-10", count: 1, price: 847, each: 847, share: nil, graded: false),
+            .init(code: "", count: 1, price: 847, each: 847, share: nil, graded: false),
         ])
         #expect(parts.map(\.cents) == [847, 932, 847, 847])
         #expect(parts.reduce(0) { $0 + $1.cents } == owned.worth(of: entry)?.cents)
@@ -166,7 +166,7 @@ struct WorthTexts {
 
     @Test func whatAPartIsMadeOf() {
         func text(_ count: Int, _ share: Int?, _ prices: PriceText) -> String? {
-            prices.explanation(.init(code: "light-played", count: count, price: 847, each: share == nil ? 847 : 466, share: share))
+            prices.explanation(.init(code: "light-played", count: count, price: 847, each: share == nil ? 847 : 466, share: share, graded: false))
         }
         let percent = 0.55.formatted(.percent.locale(danish.locale))
         #expect(text(1, 55, english) == "55% of €8.47")

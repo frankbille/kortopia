@@ -88,6 +88,10 @@ struct PriceText: Equatable {
     /// What a part of an entry's worth is made of, such as "55% of €8.47 each". Nil: its amount says it all.
     func explanation(_ part: Portfolio.WorthPart) -> String? {
         let price = euro(Double(part.price) / 100)
+        if part.graded {
+            return part.count > 1 ? String(localized: "\(price) each · price of a card that isn't graded")
+                : String(localized: "Price of a card that isn't graded")
+        }
         guard let share = part.share else { return part.count > 1 ? String(localized: "\(price) each") : nil }
         let percent = (Double(share) / 100).formatted(.percent.locale(locale))
         return part.count > 1 ? String(localized: "\(percent) of \(price) each") : String(localized: "\(percent) of \(price)")
