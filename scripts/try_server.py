@@ -12,7 +12,7 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 /portfolio/remove?person=&count= /portfolio/fill?person=&copies=&spread=
 /portfolio/condition?person=&card=&condition=&count=
 /portfolio/grading?person=&card=&company=&grade=&number=&count= grades the newest copies of a card, as another device does. An empty company takes the grading
-away. /portfolio?person= says of each graded copy the company and grade, and whether it has a number, but never the number. A server from before gradings refuses.
+away, from the graded ones. /portfolio?person= says of each graded copy the company and grade, and whether it has a number, but never the number. A server from before gradings refuses.
 /portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
 /rates?day=YYYY-MM-DD&DKK=&USD= /rates/none
 /picture?person=&is=face|other|none|gone|html|huge|slow|error|moved|etag /picture/log /picture/log/clear
@@ -568,15 +568,16 @@ class Kortopia:
                  "setName": next(s["name"] for s in self.sets if s["id"] == card["set"]), "versions": versions}
         return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": version if version is not None else (versions or [""])[0], "card": saved, "at": now(ago)}
 
-    def newest(self, person, count, card=None):
-        return sorted((c for c in self.copies(person) if card in (None, c["card"]["id"])), key=lambda c: c["addedAt"], reverse=True)[:count]
+    def newest(self, person, count, card=None, graded=False):
+        found = (c for c in self.copies(person) if card in (None, c["card"]["id"]) and (not graded or c.get("grading")))
+        return sorted(found, key=lambda c: (c["addedAt"], c["id"]), reverse=True)[:count]  # the same ones every time, also when added at once
 
     def condition(self, person, card, condition, count, ago=0):
         return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "condition": condition, "at": now(ago)} for c in self.newest(person, count, card)])
 
     def grading(self, person, card, company, grade, number, count, ago=0):
         given = {"company": company, **({"grade": grade} if company else {}), **({"number": number} if company and number else {})}
-        return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "grading": given, "at": now(ago)} for c in self.newest(person, count, card)])
+        return self.change(person, [{"id": str(uuid.uuid4()), "type": "change", "copy": c["id"], "grading": given, "at": now(ago)} for c in self.newest(person, count, card, graded=not company)])
 
     def remove(self, person, count, card=None, ago=0):
         copies = self.newest(person, count, card)
