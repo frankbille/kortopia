@@ -54,7 +54,17 @@ enum DebugLaunch {
     static let camera = value("camera")
     static let trade = value("trade").flatMap { Int($0) } ?? 4
     static let copy = value("copy").flatMap { Int($0) }
-    static let noLogos = value("no-logos") != nil
+    static let noLogos = flag("no-logos")
+
+    /// An argument without a value, read as `-preview` is: from the arguments themselves, not as a setting that needs one.
+    /// An argument read as a setting takes the next argument for its value, which would be another argument's name.
+    private static func flag(_ name: String) -> Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-\(name)")
+        #else
+        false
+        #endif
+    }
 
     private static func value(_ name: String) -> String? {
         #if DEBUG

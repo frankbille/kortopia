@@ -56,6 +56,10 @@ targets:
       - path: scripts/copy_grading_logos.sh
         name: Copy grading logos
         basedOnDependencyAnalysis: false
+        # Declared so that Xcode knows the phase changes the app: without it a build that only added or removed
+        # logos says success but leaves the old signature, and codesign --verify fails.
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/grading-logos
   SignInWindow:
     type: framework
     platform: iOS
