@@ -734,6 +734,16 @@
         }
       }
     },
+    "Check the number: no picture" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tjek nummeret: intet billede"
+          }
+        }
+      }
+    },
     "Check the number: this card has no picture to compare" : {
       "localizations" : {
         "da" : {
@@ -1246,16 +1256,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Måned"
-          }
-        }
-      }
-    },
-    "More" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mere"
           }
         }
       }
@@ -2010,12 +2010,32 @@
         }
       }
     },
+    "Similar cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignende kort"
+          }
+        }
+      }
+    },
     "Simplified Chinese" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forenklet kinesisk"
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spring over"
           }
         }
       }
@@ -2506,6 +2526,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uge"
+          }
+        }
+      }
+    },
+    "Which card was it?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find kortet"
           }
         }
       }

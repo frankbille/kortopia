@@ -20,7 +20,11 @@ struct FoundPanel: View {
                         }
                     }
                     .font(.subheadline).foregroundStyle(.secondary)
-                    note
+                    HStack(spacing: 8) {
+                        note
+                        Spacer(minLength: 0)
+                        wrongCard
+                    }
                     Spacer(minLength: 0)
                     VersionChips(versions: result.card.versions, version: result.version, prices: result.prices,
                                  added: Set(result.added.keys)) { model.select(version: $0) }
@@ -58,23 +62,36 @@ struct FoundPanel: View {
         HStack(spacing: 4) {
             Text.name(of: result.card).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.5)
             Spacer(minLength: 0)
-            Menu {
-                Button("Wrong card", systemImage: "xmark.circle", role: .destructive) { model.reject() }
-            } label: {
-                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 28).contentShape(.rect)
-            }
-            .accessibilityLabel(Text("More"))
             KeepScanningButton { model.discard() }
         }
     }
 
     @ViewBuilder private var note: some View {
         if result.numberOnly {
-            Label("Check the number: this card has no picture to compare", systemImage: "exclamationmark.triangle.fill")
+            Label("Check the number: no picture", systemImage: "exclamationmark.triangle.fill")
                 .font(.caption).foregroundStyle(.orange).lineLimit(2).minimumScaleFactor(0.8)
+                .accessibilityLabel(Text("Check the number: this card has no picture to compare"))
         } else if let owned = result.ownership.text {
-            Text(verbatim: owned).font(.footnote.weight(.semibold))
+            Text(verbatim: owned).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
         }
+    }
+
+    /// Beside what is said of the card, where there is room: it takes none from the name and the price.
+    private var wrongCard: some View {
+        Button { model.reject() } label: {
+            Text("Wrong card").font(.footnote.weight(.semibold)).lineLimit(1)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(.quaternary, in: .capsule)
+                // Easier to hit than it is tall, without coming near the prices.
+                .padding(.vertical, 6)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -6)
+        .fixedSize()
+        .layoutPriority(1)
     }
 }
 

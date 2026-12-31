@@ -465,9 +465,42 @@ of 200 scans. The same energy in one trainer kit has several numbers, so there i
 On a Mac: the 42,600 cards load in about 60 ms, and a search takes about 2 ms. A frame takes about 62 ms for an English card, and 130 ms for a Japanese or Chinese one, whose text is
 read (`scan 200 --alone`, which looks at one frame at a time). The cards take 12 MB of memory, and what Vision loads to read the text 50 MB.
 
+`photos` counts only scans whose right answer is known: confirmed or corrected ones, see "Which scans were right". It shows the unknown ones by themselves, compared
+with what the scanner said then. The pictures in `scan-photos` are older than that and their answers were checked by hand, so there all of them count, as with `--checked`.
+
 The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
 To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier
 dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run `cardtool photos <folder>`.
+
+### Which scans were right
+
+`log.jsonl` beside the frames says what each saved scan showed and what was done about it (`ScanLogLine`, `SavedScan`). **A right answer is only recorded when somebody did
+something that shows it.** Nobody is asked anything, and everything else is unknown: it is neither right nor wrong.
+
+- **The log is only added to.** First a line for the scan (`scan`, `choose` or `abandoned`): the rule, the cards considered and how alike each was, the numbers read, and the versions of the app, iOS and the
+  scanner's data. They can't be found again later. Then a line for each thing that happened, naming the frame: `confirmed`, `wrong`, `corrected` with the right card, and `undone`. The last one counts.
+  `picked` is a choice in "Which one is it?", which alone says nothing. Lines and rules that a version doesn't know are left out, and logs from before this can still be read.
+- **Confirmed** means that a card was added from the scan: probably right, as somebody may add another card than the one they scanned.
+- **Corrected** means that the right card was searched for after "Wrong card". Adding it then, or undoing that, changes nothing.
+
+| What happens | What it says about the scan |
+|---|---|
+| Added from the panel, the larger view, a choice's preview or the scanned cards, also much later | Confirmed |
+| A trade is finished | Confirmed for the cards that came in. Nothing for ours, which leave |
+| Undo, on the panel or in the scanned cards | Taken back when no copy from that scan is left: one of three undone changes nothing |
+| Undo of a trade | Taken back for all the cards that came in |
+| The copy is removed on its page or by another device, while the app remembers that it was scanned | Taken back: it may have been a mistake |
+| The same after the app was closed | Nothing: it is more likely sold |
+| Our scanned copy goes out in a trade | Nothing: the card was there |
+| Its version, condition or grading is changed | Nothing: the scanner recognises the card, not the version |
+| "Wrong card" | Wrong, whatever was said before. "Cancel" takes that back, and puts back what was added |
+| The right card is found in the search | Corrected. "Wrong card" on that one makes the scan wrong again |
+| Discarded with the X, removed from the scanned cards, the choices left, a card moved, removed or cancelled in trade mode | Nothing |
+| Added on the card's page, from the set or by "+" | Nothing: it doesn't come from the scan |
+
+- **It follows from what is in the portfolio** (`ScanAnswers`, from `Portfolio.additions`), not from each button. So a new way to add or undo needs nothing, as long as it goes through the additions.
+- The same card reported again is another saved scan. What is added counts for the one that was on the screen then.
+- A card in trade mode keeps the name of its saved scan in the database (`tradeCard.stamp`), so finishing counts also after the app was closed in between.
 
 ## The app
 
@@ -482,6 +515,10 @@ dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run
   never moves while scanning. The recogniser gets the same rectangle as is drawn.
 - **A found card stays** after it has left the view, and goes when another card has been in view for two updates, or when the user
   discards it. Discarding is not "Wrong card": the log hears nothing, and what was added stays, as does the card in the scanned cards.
+- **"Wrong card"** is on the panel, in the line under the set, and in the larger view. It takes back what was added from the scan and opens a search in all cards (`RightCardView`, `CardSearch`), with the cards
+  that the scanner also considered to begin with. "Skip" leaves it at that, and so does closing the sheet. "Cancel" is for a tap by mistake: all is as it was.
+  - The card that is chosen becomes the result, with its price, as if it had been scanned. While it shows, the scanner may report the wrong one again: that is still the same card in the hand, and changes nothing.
+  - It isn't in trade mode, where a wrong card is removed.
 - **What was added by scanning** is kept in one place: `Portfolio.additions`, one for each copy, with the scan it came from. The panel, the preview and
   the scanned cards read it, so an undo in one shows in the others. Only in memory, like the scanned cards themselves.
   - It only says what is still true. Each addition is a certain copy: undo takes that one or none, never one that was there before, and when its version is changed on the card's
@@ -587,7 +624,7 @@ GitHub starts the app.
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
-- DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+- DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|number-only|wrong-card|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
   `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|`
   `condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
