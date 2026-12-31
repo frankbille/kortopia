@@ -181,7 +181,7 @@ import os
 
     @Test func unknownFieldsAreIgnoredAndOddIdsKept() async throws {
         let card = #"{"id": "en/odd-%3F", "set": "en/odd", "name": "Unown", "number": "?", "versions": ["holo", "new-kind"], "rarity": "?", "images": {"large": "L", "huge": "H"}}"#
-        let set = #"{"id": "en/odd", "name": "Odd", "releaseDate": "2030-03-01", "official": null, "series": {"id": 1}}"#
+        let set = #"{"id": "en/odd", "name": "Odd", "releaseDate": "2030-03-01", "official": null, "unknown": {"id": 1}}"#
         server.change { $0.trouble = [pricePage([("en/odd-%3F", "cardmarket", "EUR", #", "market": 5"#)]), cardPage("a", more: false, sets: set, cards: card)] }
         try await engine.sync(.everything)
         #expect(catalog.card("en/odd-%3F") == SavedCard(id: "en/odd-%3F", name: "Unown", number: "#?", setID: "odd", setName: "Odd", versions: ["holo", "new-kind"]))
@@ -249,5 +249,105 @@ import os
         done.wait()
         #expect(readInTime.withLock { $0 })
         #expect(catalog.prices(["en/a"]).isEmpty)
+    }
+
+    // MARK: Series and other names
+
+    @Test func seriesAndNamesComeWithTheCards() async throws {
+        let catalog = Catalog.inMemory()
+        _ = try await CardFeed(catalog: catalog, languages: ["en"]).save(.init(
+            cursor: "c", more: false,
+            sets: [.init(id: "en/sv01", name: "Scarlet & Violet", releaseDate: "2023-03-31", official: 198,
+                         series: "Scarlet & Violet", names: ["ja": "スカーレット・バイオレット"])],
+            cards: [.init(id: "en/sv01-001", set: "en/sv01", name: "Pineco", number: "001", versions: ["normal"],
+                          images: .init(small: nil, large: nil), names: ["ja": "松かさ"])],
+            removedSets: [], removedCards: []))
+        // A set without them, as from a server that doesn't send them.
+        _ = try await CardFeed(catalog: catalog, languages: ["en"]).save(.init(
+            cursor: "d", more: false,
+            sets: [.init(id: "en/svp", name: "SVP", releaseDate: nil, official: nil)],
+            cards: [.init(id: "en/svp-001", set: "en/svp", name: "Eevee", number: "001", versions: ["normal"], images: .init(small: nil, large: nil))],
+            removedSets: [], removedCards: []))
+        let set = catalog.set("en/sv01")
+        #expect(set?.series == "Scarlet & Violet" && set?.names == ["ja": "スカーレット・バイオレット"])
+        #expect(catalog.set("en/svp")?.series == nil && catalog.set("en/svp")?.names == [:])
+        let infos = catalog.setInfos().sorted { $0.id < $1.id }
+        #expect(infos.map(\.id) == ["en/sv01", "en/svp"] && infos[0].cards == 1 && infos[0].series == "Scarlet & Violet")
+        #expect(infos[0].names == ["ja": "スカーレット・バイオレット"] && infos[1].series == nil && infos[1].names == [:])
+        let found = await catalog.allCardsForSearch()
+        #expect(found.count == 2)
+        let pineco = found.first { $0.card.id == "en/sv01-001" }
+        #expect(pineco?.series == "Scarlet & Violet" && pineco?.names == ["松かさ"] && pineco?.setNames == ["スカーレット・バイオレット"])
+        let eevee = found.first { $0.card.id == "en/svp-001" }
+        #expect(eevee?.series == nil && eevee?.names == [] && eevee?.setNames == [])
+    }
+
+    /// An app that is updated keeps all of what it had, and the cards come again to fill the new columns.
+    @Test func opensACatalogFromBeforeSeriesAndNames() async throws {
+        let folder = temporaryDirectory()
+        try fixture("catalog-before-series.sqlite").write(to: folder.appending(path: "catalog-1.sqlite"))
+        let catalog = try Catalog(folder: folder)
+        // All of it is still there, and everything has come, as before.
+        #expect(try await catalog.db.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM card") } == 290)
+        #expect(catalog.setInfos().count == 9)
+        #expect(catalog.card("en/sv01-001")?.name == "Pebblit 1" && catalog.card("en/sv01-001")?.number == "001/040")
+        #expect(catalog.prices(["en/sv01-001"])["en/sv01-001"]?.value(for: "normal") == 1.23)
+        #expect(catalog.rates()?.rates["DKK"] == 7.46)
+        #expect(catalog.isComplete(.cards) && catalog.isComplete(.prices))
+        // Both lots of the cards start over, so that the new columns are filled. The prices don't, and `complete` stays:
+        // the new columns are only for the search, and all of it goes on being shown, found and scanned meanwhile.
+        let feed = try await catalog.db.read { db in
+            try Row.fetchAll(db, sql: "SELECT name, cursor, round, fetchingAll, complete FROM feed ORDER BY name").map {
+                "\($0["name"] as String)|\($0["cursor"] as String? ?? "-")|\($0["round"] as Int)|\($0["fetchingAll"] as Bool)|\($0["complete"] as Bool)"
+            }
+        }
+        #expect(feed == ["cards|-|3|true|true", "cards-other|-|2|true|true", "prices|p-en|1|false|true", "prices-other|p-ja|1|false|true"])
+        // The new columns are empty until the cards come again, and the search finds what it found before.
+        #expect(catalog.setInfos().allSatisfy { $0.series == nil && $0.names.isEmpty })
+        let before = await catalog.allCardsForSearch()
+        #expect(before.count == 290 && before.allSatisfy { $0.series == nil && $0.names.isEmpty && $0.setNames.isEmpty })
+        // As the cards come again, the new columns are filled, on top of what is there.
+        _ = try await CardFeed(catalog: catalog, languages: ["en"]).save(.init(
+            cursor: "c2", more: true,
+            sets: [.init(id: "en/sv01", name: "Scarlet & Violet", releaseDate: "2023-03-31", official: 40,
+                         series: "Scarlet & Violet", names: ["ja": "スカーレット・バイオレット"])],
+            cards: [.init(id: "en/sv01-001", set: "en/sv01", name: "Pebblit 1", number: "001", versions: ["normal", "reverse"],
+                          images: .init(small: "s1", large: "l1"), names: ["ja": "松かさ"])],
+            removedSets: [], removedCards: []))
+        #expect(catalog.set("en/sv01")?.series == "Scarlet & Violet")
+        #expect(catalog.set("en/sv02")?.series == nil) // not come again yet
+        let after = await catalog.allCardsForSearch()
+        #expect(after.count == 290) // nothing lost meanwhile
+        let one = after.first { $0.card.id == "en/sv01-001" }
+        #expect(one?.series == "Scarlet & Violet" && one?.names == ["松かさ"] && one?.setNames == ["スカーレット・バイオレット"])
+        let two = after.first { $0.card.id == "en/sv01-002" }
+        #expect(two?.series == "Scarlet & Violet" && two?.names == []) // the set came again, the card not yet
+        #expect(after.first { $0.card.id == "en/sv02-001" }?.series == nil)
+        catalog.close()
+    }
+
+    /// A search while the sync writes: every read sees all of one page or all of the next, and never waits for the write.
+    @Test func theSearchReadsWhileAPageIsWritten() async throws {
+        let catalog = try Catalog(folder: temporaryDirectory())
+        let sets = (0..<10).map { CardFeed.Page.CardSet(id: "en/s\($0)", name: "Set \($0)", releaseDate: "2030-01-01", official: 200) }
+        let cards = (0..<2000).map { index in
+            CardFeed.Page.Card(id: "en/s\(index / 200)-\(String(format: "%03d", index % 200 + 1))", set: "en/s\(index / 200)",
+                               name: "Pebblit \(index)", number: String(format: "%03d", index % 200 + 1), versions: ["normal"],
+                               images: .init(small: nil, large: nil))
+        }
+        let writing = Task { try await CardFeed(catalog: catalog, languages: ["en"]).save(.init(cursor: "c", more: false, sets: sets, cards: cards,
+                                                                                                 removedSets: [], removedCards: [])) }
+        var counts: [Int] = []
+        for _ in 0..<200 {
+            counts.append(await catalog.allCardsForSearch().count)
+            counts.append(catalog.setInfos().count)
+            if counts.last == 2000 || counts[counts.count - 2] == 2000 { break }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        try await writing.value
+        // One transaction: a read sees before or after, never half of it, and never an error.
+        #expect(counts.allSatisfy { [0, 10, 2000].contains($0) })
+        #expect(await catalog.allCardsForSearch().count == 2000 && catalog.setInfos().count == 10)
+        catalog.close()
     }
 }
