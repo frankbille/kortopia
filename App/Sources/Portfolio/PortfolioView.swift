@@ -115,7 +115,7 @@ struct PortfolioView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 notice
-                if ask, home.results.state.answer == nil { ScanResultsQuestion(results: home.results) }
+                if ask, home.results.state.answer == nil, search.isEmpty { ScanResultsQuestion(results: home.results) }
                 ValueView(portfolio: portfolio, history: home.history)
                 LazyVGrid(columns: CardCell.columns(typeSize), spacing: 20, pinnedViews: [.sectionHeaders]) {
                     ForEach(groups) { group in

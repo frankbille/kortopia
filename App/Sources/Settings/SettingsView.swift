@@ -20,57 +20,50 @@ struct SettingsView: View {
     var body: some View {
         let sync = home.sync, unsent = home.portfolio.unsent, settings = home.settings
         NavigationStack(path: $path) {
-            ScrollViewReader { list in
-                List {
-                    Section {
-                        user
-                        LabeledContent("Server", value: home.account.server.name)
-                        LabeledContent("Last updated") {
-                            if sync.running {
-                                ProgressView()
-                            } else if let updated = sync.updated {
-                                Text(verbatim: updated.formatted(.relative(presentation: .named)))
-                            } else {
-                                Text("Never")
-                            }
-                        }
-                        if let unsent, unsent > 0 {
-                            LabeledContent("Waiting to be sent") { Text("\(unsent) cards") }
-                        }
-                    } header: {
-                        Text("Account")
-                    } footer: {
-                        if sync.signedOut {
-                            Text("You have been signed out. Your changes are kept here until you sign in again.")
-                        } else if let trouble = sync.trouble {
-                            Text(verbatim: trouble.text)
+            List {
+                Section {
+                    user
+                    LabeledContent("Server", value: home.account.server.name)
+                    LabeledContent("Last updated") {
+                        if sync.running {
+                            ProgressView()
+                        } else if let updated = sync.updated {
+                            Text(verbatim: updated.formatted(.relative(presentation: .named)))
+                        } else {
+                            Text("Never")
                         }
                     }
-                    Section {
-                        if sync.signedOut { Button("Sign in again") { home.signInAgain() } }
-                        Button("Sign out", role: .destructive) { askSignOut = true }
-                            .foregroundStyle(.red)
+                    if let unsent, unsent > 0 {
+                        LabeledContent("Waiting to be sent") { Text("\(unsent) cards") }
                     }
-                    .disabled(leaving)
-                    Section {
-                        NavigationLink(value: Page.currency) { LabeledContent("Currency", value: home.currency.title(locale)) }
-                        language
-                    } footer: {
-                        // Only while prices are waiting for the rates. How old they are is on the currency's own screen.
-                        if home.currency.note(locale) == .waiting { CurrencyNote(note: .waiting) }
+                } header: {
+                    Text("Account")
+                } footer: {
+                    if sync.signedOut {
+                        Text("You have been signed out. Your changes are kept here until you sign in again.")
+                    } else if let trouble = sync.trouble {
+                        Text(verbatim: trouble.text)
                     }
-                    pictures(settings)
-                    scans(settings)
-                    about(settings)
-                    sources
                 }
-                // Set by a launch argument, for a screenshot of what is further down.
-                .task {
-                    guard DebugLaunch.section == "scans" else { return }
-                    try? await Task.sleep(for: .milliseconds(500))
-                    list.scrollTo("scans", anchor: .top)
+                Section {
+                    if sync.signedOut { Button("Sign in again") { home.signInAgain() } }
+                    Button("Sign out", role: .destructive) { askSignOut = true }
+                        .foregroundStyle(.red)
                 }
+                .disabled(leaving)
+                Section {
+                    NavigationLink(value: Page.currency) { LabeledContent("Currency", value: home.currency.title(locale)) }
+                    language
+                } footer: {
+                    // Only while prices are waiting for the rates. How old they are is on the currency's own screen.
+                    if home.currency.note(locale) == .waiting { CurrencyNote(note: .waiting) }
+                }
+                pictures(settings)
+                scans(settings)
+                about(settings)
+                sources
             }
+            .modifier(ScrolledToScans())
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -172,7 +165,7 @@ struct SettingsView: View {
                     ProgressView().accessibilityLabel("Counting")
                 }
             }
-            .id("scans")
+            .id(ScrolledToScans.id)
             if home.results.isShown { ScanResultsRows(results: home.results, prompt: $results) }
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
@@ -207,5 +200,20 @@ struct SettingsView: View {
 
     private func source(_ what: LocalizedStringKey, _ names: String) -> some View {
         LabeledContent(what) { Text(verbatim: names) }
+    }
+}
+
+/// With `-section scans`, for a picture of what is further down.
+private struct ScrolledToScans: ViewModifier {
+    static let id = "scans"
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { list in
+            content.task {
+                guard DebugLaunch.section == Self.id else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                list.scrollTo(Self.id, anchor: .top)
+            }
+        }
     }
 }

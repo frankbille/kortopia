@@ -5,7 +5,7 @@ struct ScanResultsQuestion: View {
     // Also asked in the settings.
     static var title: Text { Text("Help make the scanner better?") }
     static var text: Text {
-        Text("Kortopia can tell the server what the scanner answers when you scan, and which card it really was, with the time, the kind of device and the versions. Never a picture. It is used to make the scanner better. You can turn it off again in the settings.")
+        Text("Kortopia can tell the server what the scanner answers when you scan, and which card it really was, with the time and the kind of device. Never a picture. It is used to make the scanner better. You can turn it off again in the settings.")
     }
 
     let results: ScanResults
