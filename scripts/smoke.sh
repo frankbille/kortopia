@@ -76,6 +76,7 @@ look recent -preview -screen recent
 look portfolio -preview -screen portfolio
 look portfolio-days -preview -screen portfolio -history 3
 look portfolio-first-day -preview -screen portfolio -history 1
+look portfolio-question -preview -screen portfolio -invented YES -results ask
 look set -preview -screen set
 look set-card -preview -screen set-card
 look set-japanese -preview -screen set -set ja/SV2a
@@ -97,6 +98,7 @@ look providers -preview -screen providers
 look no-user -preview -screen no-user
 look settings -preview -screen settings
 look settings-avatar -preview -screen settings -avatar YES
+look settings-results -preview -screen settings -results on -section scans
 look currency -preview -screen currency
 look sign-in-again -preview -screen sign-in-again
 look first-sync -preview -screen first-sync

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var askSignOut = false
     @State private var leaving = false
     @State private var askDelete = false
+    @State private var results = ScanResultsPrompt()
     @State private var path: [Page] = []
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
@@ -19,48 +20,56 @@ struct SettingsView: View {
     var body: some View {
         let sync = home.sync, unsent = home.portfolio.unsent, settings = home.settings
         NavigationStack(path: $path) {
-            List {
-                Section {
-                    user
-                    LabeledContent("Server", value: home.account.server.name)
-                    LabeledContent("Last updated") {
-                        if sync.running {
-                            ProgressView()
-                        } else if let updated = sync.updated {
-                            Text(verbatim: updated.formatted(.relative(presentation: .named)))
-                        } else {
-                            Text("Never")
+            ScrollViewReader { list in
+                List {
+                    Section {
+                        user
+                        LabeledContent("Server", value: home.account.server.name)
+                        LabeledContent("Last updated") {
+                            if sync.running {
+                                ProgressView()
+                            } else if let updated = sync.updated {
+                                Text(verbatim: updated.formatted(.relative(presentation: .named)))
+                            } else {
+                                Text("Never")
+                            }
+                        }
+                        if let unsent, unsent > 0 {
+                            LabeledContent("Waiting to be sent") { Text("\(unsent) cards") }
+                        }
+                    } header: {
+                        Text("Account")
+                    } footer: {
+                        if sync.signedOut {
+                            Text("You have been signed out. Your changes are kept here until you sign in again.")
+                        } else if let trouble = sync.trouble {
+                            Text(verbatim: trouble.text)
                         }
                     }
-                    if let unsent, unsent > 0 {
-                        LabeledContent("Waiting to be sent") { Text("\(unsent) cards") }
+                    Section {
+                        if sync.signedOut { Button("Sign in again") { home.signInAgain() } }
+                        Button("Sign out", role: .destructive) { askSignOut = true }
+                            .foregroundStyle(.red)
                     }
-                } header: {
-                    Text("Account")
-                } footer: {
-                    if sync.signedOut {
-                        Text("You have been signed out. Your changes are kept here until you sign in again.")
-                    } else if let trouble = sync.trouble {
-                        Text(verbatim: trouble.text)
+                    .disabled(leaving)
+                    Section {
+                        NavigationLink(value: Page.currency) { LabeledContent("Currency", value: home.currency.title(locale)) }
+                        language
+                    } footer: {
+                        // Only while prices are waiting for the rates. How old they are is on the currency's own screen.
+                        if home.currency.note(locale) == .waiting { CurrencyNote(note: .waiting) }
                     }
+                    pictures(settings)
+                    scans(settings)
+                    about(settings)
+                    sources
                 }
-                Section {
-                    if sync.signedOut { Button("Sign in again") { home.signInAgain() } }
-                    Button("Sign out", role: .destructive) { askSignOut = true }
-                        .foregroundStyle(.red)
+                // Set by a launch argument, for a screenshot of what is further down.
+                .task {
+                    guard DebugLaunch.section == "scans" else { return }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    list.scrollTo("scans", anchor: .top)
                 }
-                .disabled(leaving)
-                Section {
-                    NavigationLink(value: Page.currency) { LabeledContent("Currency", value: home.currency.title(locale)) }
-                    language
-                } footer: {
-                    // Only while prices are waiting for the rates. How old they are is on the currency's own screen.
-                    if home.currency.note(locale) == .waiting { CurrencyNote(note: .waiting) }
-                }
-                pictures(settings)
-                scans(settings)
-                about(settings)
-                sources
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -69,6 +78,7 @@ struct SettingsView: View {
             }
             .navigationDestination(for: Page.self) { _ in CurrencyView(currency: home.currency) }
             .navigationDestination(item: $home.again) { SignInView(model: $0) }
+            .modifier(ScanResultsAlerts(results: home.results, prompt: $results))
             .alert("Sign out?", isPresented: $askSignOut) {
                 Button("Sign out", role: .destructive) {
                     leaving = true
@@ -93,6 +103,7 @@ struct SettingsView: View {
         // Whether everything is on the server, before somebody signs out.
         .task { if home.again == nil { await sync.sync() } }
         .task { await settings.load() }
+        .task { await home.results.refresh() }
         // Set here and not from the start, so that the push happens.
         .onAppear { if DebugLaunch.screen == "currency" { path = [.currency] } }
         .onChange(of: home.again?.finished) { if home.again?.finished == true { dismiss() } }
@@ -161,8 +172,13 @@ struct SettingsView: View {
                     ProgressView().accessibilityLabel("Counting")
                 }
             }
+            .id("scans")
+            if home.results.isShown { ScanResultsRows(results: home.results, prompt: $results) }
         } footer: {
-            Text("Pictures of the latest scans, for making the scanner better. They never leave this device by themselves.")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Pictures of the latest scans, for making the scanner better. They never leave this device by themselves.")
+                if home.results.isOn && home.results.isClosed { Text("The server doesn't take results right now.") }
+            }
         }
     }
 

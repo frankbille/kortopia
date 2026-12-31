@@ -934,12 +934,32 @@
         }
       }
     },
+    "Delete sent results" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slet sendte resultater"
+          }
+        }
+      }
+    },
     "Delete the card pictures?" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Slet kortbillederne?"
+          }
+        }
+      }
+    },
+    "Delete the results that were sent?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slet de sendte resultater?"
           }
         }
       }
@@ -1080,6 +1100,16 @@
         }
       }
     },
+    "Help make the scanner better?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vil du hjælpe med at gøre scanneren bedre?"
+          }
+        }
+      }
+    },
     "Highest first" : {
       "localizations" : {
         "da" : {
@@ -1130,6 +1160,16 @@
         }
       }
     },
+    "Keep" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behold"
+          }
+        }
+      }
+    },
     "Keep scanning" : {
       "localizations" : {
         "da" : {
@@ -1146,6 +1186,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Byt videre"
+          }
+        }
+      }
+    },
+    "Kortopia can tell the server what the scanner answers when you scan, and which card it really was, with the time, the kind of device and the versions. Never a picture. It is used to make the scanner better. You can turn it off again in the settings." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kortopia kan fortælle serveren, hvad scanneren svarer, når du scanner, og hvilket kort det i virkeligheden var, sammen med tidspunktet, typen af enhed og versionerne. Aldrig et billede. Det bruges til at gøre scanneren bedre. Du kan slå det fra igen i indstillingerne."
           }
         }
       }
@@ -1376,6 +1426,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen scannede kort"
+          }
+        }
+      }
+    },
+    "No thanks" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nej tak"
           }
         }
       }
@@ -1820,6 +1880,16 @@
         }
       }
     },
+    "Results sent" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendte resultater"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "da" : {
@@ -1876,6 +1946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scannede kort"
+          }
+        }
+      }
+    },
+    "Send scan results" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send resultater af scanninger"
           }
         }
       }
@@ -2170,6 +2250,16 @@
         }
       }
     },
+    "The results couldn't be deleted" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultaterne kunne ikke slettes"
+          }
+        }
+      }
+    },
     "The scanner couldn't start" : {
       "localizations" : {
         "da" : {
@@ -2196,6 +2286,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Serveren svarer ikke. Det fortsætter af sig selv, når der er forbindelse."
+          }
+        }
+      }
+    },
+    "The server doesn't answer. Try again later." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren svarer ikke. Prøv igen senere."
+          }
+        }
+      }
+    },
+    "The server doesn't take results right now." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren tager ikke imod resultater lige nu."
           }
         }
       }
@@ -2316,6 +2426,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det er de trin, Cardmarket bruger."
+          }
+        }
+      }
+    },
+    "They are deleted from the server, also those from your other devices." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De slettes fra serveren, også dem fra dine andre enheder."
           }
         }
       }
@@ -2586,6 +2706,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "År"
+          }
+        }
+      }
+    },
+    "Yes" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja"
           }
         }
       }
