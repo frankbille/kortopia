@@ -70,7 +70,7 @@ nothing without the verifier that only this attempt has.
 - **Signing out** removes the user's portfolio, queue and key. The cards, prices and pictures stay for the next one, and so does the address. The app says
   that the cards are still on the server only when the server has just said so (`SyncModel.loss`).
 
-**The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite` and beside it the user's picture, and in `servers/<hash of the address>/` the cards and prices
+**The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite` and beside it the user's picture and `scans/results.json`, and in `servers/<hash of the address>/` the cards and prices
 (`catalog-<version>.sqlite`), the scanner's fingerprints and the pictures. The first two are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
 second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again. A new
 table, as the one for the exchange rates, is a migration instead, and what is there stays.
@@ -486,7 +486,7 @@ read (`scan 200 --alone`, which looks at one frame at a time). The cards take 12
 `photos` counts only scans whose right answer is known: confirmed or corrected ones, see "Which scans were right". It shows the unknown ones by themselves, compared
 with what the scanner said then. The pictures in `scan-photos` are older than that and their answers were checked by hand, so there all of them count, as with `--checked`.
 
-The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves.
+The app saves the frame of each scan, and of cards it gave up on, in `Documents/scans` on the device, the newest 300. They never leave the device by themselves, also when the results are sent.
 To use them, copy the folder to the Mac: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier
 dk.frankbille.kortopia --source Documents/scans --destination <folder>`, and run `cardtool photos <folder>`.
 
@@ -497,7 +497,7 @@ something that shows it.** Nobody is asked anything, and everything else is unkn
 
 - **The log is only added to.** First a line for the scan (`scan`, `choose` or `abandoned`): the rule, the cards considered and how alike each was, the numbers read, and the versions of the app, iOS and the
   scanner's data. They can't be found again later. Then a line for each thing that happened, naming the frame: `confirmed`, `wrong`, `corrected` with the right card, and `undone`. The last one counts.
-  `picked` is a choice in "Which one is it?", which alone says nothing. Lines and rules that a version doesn't know are left out, and logs from before this can still be read.
+  A line of a question or a scan that was given up has `frames` too, since this version. `picked` is a choice in "Which one is it?", which alone says nothing. Lines and rules that a version doesn't know are left out, and logs from before this can still be read.
 - **Confirmed** means that a card was added from the scan: probably right, as somebody may add another card than the one they scanned.
 - **Corrected** means that the right card was searched for after "Wrong card". Adding it then, or undoing that, changes nothing.
 
@@ -520,9 +520,41 @@ something that shows it.** Nobody is asked anything, and everything else is unkn
 - The same card reported again is another saved scan. What is added counts for the one that was on the screen then.
 - A card in trade mode keeps the name of its saved scan in the database (`tradeCard.stamp`), so finishing counts also after the app was closed in between.
 
+### Sending the results
+
+A user can say yes to sending what came of their scans to the server, **never the pictures** (`ScanResults`, `ScanResultsFile`, `SentScan`). The rules are the server's, in
+["What came of scans"](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md#what-came-of-scans).
+
+- **What is sent** has a known answer: confirmed or corrected. Also what the scanner gave up on. "Wrong card" without the right one, and everything else that is unknown, is only sent about a scan that the server has already, so that it
+  hears when an answer is taken back.
+- **A card that isn't here goes as one that the scanner gave up on** (`gave-up`), as there is no other answer in the contract. With it go the numbers read and the cards considered: for a known picture those that have
+  it, as the panel shows them. They are of the last frame that showed the picture, which is also the one that is saved: a blurred one after it says nothing. The contract has no field for the picture being known, the language or the message, so they aren't sent.
+- **While any cards are still being fetched, nothing that the scanner gave up on is sent**, also not later. The card may be one of those, the server would count it as a failure of the scanner, and the contract can't
+  say otherwise. Such a scan is saved without a `pile`. What counts is what its last frame was compared with (`ScanPipeline.use(_:isWhole:)`). A card that is found meanwhile is sent as always, and `data` says how many
+  cards there were.
+- **Whose a scan is, is decided when it is scanned.** While the user has said yes, its first line in the log is marked with their `pile`, a random id. Only scans with the user's own pile are ever sent. So these never are: scans from before
+  the yes, or while it was turned off, by anybody else, and from before the app had piles. Nobody has to work it out afterwards.
+- **A pile belongs to one collection on the server.** When the user deletes what was sent, here or on another device (409), another pile begins, and what was scanned until then stays here for good. It is also the namespace that the ids of
+  its scans are made from, so no other phone or user can make the same.
+- **The yes, the pile and how far the sending has come** are in `users/<id>/scans/results.json`. It goes when the user signs out, so the next one starts without a yes, and so does the same user. It isn't in backups. If it can't be read or
+  saved, that is no yes.
+- **Everything that is sent is checked against the forms in the contract** when the message is made, and what the camera has read is only sent as a card number. The server refuses a field it doesn't know. Tests look at the bytes.
+- **"Perhaps the server has it"** is saved before a scan is sent. If the answer gets lost and the scan is undone, the server hears of it all the same.
+- **When**: when the camera has stopped, 10 seconds after the scanner was left, and when the app is left, after the portfolio's changes. It has nothing to do with the sync: nothing waits for it, and nobody is told when it fails.
+- **The question** is a card at the top of the portfolio, not in the first day, nor in a trade, and only when the server takes results. It is decided when the portfolio is opened, so that nothing moves under a finger. In the settings the
+  switch asks the same question before it goes on.
+- **After a no, nothing is asked of the server about scans**, not even how many there are. The number in the settings is then the last one it said. `GET /server`, which says if it takes any, has nothing about the user in it.
+
+**Testing the scanner on the phone** (`ScanResults.replay`). The app asks the scanner about the saved pictures again, once for each version of the app and the scanner's data, also the first one, and sends what it answers. It is done as
+`cardtool photos` does it (`CardRecognizer.replay`), so with one frame. Only compare it with another version's replays, never with what happened in front of the camera.
+
+- Only scans that the server has and whose right card is known. The picture has to be among the 300 that are kept.
+- Only while the phone is charging, the app is open and the camera has stopped. It looks before each picture, and goes on from there the next time. Not in the background: iOS doesn't let an app use the graphics chip there.
+- 300 take 36 seconds on a Mac. 100 scans are about 83 KB to send, and 100 replays about 73 KB.
+
 ## The app
 
-- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `Portfolio`, `CopyLine` and `CardCopies` (the card's page), `GradingList`, `GradingDraft` and `LabelCode` (graded copies),
+- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `ScanResults` (sending what came of scans), `Portfolio`, `CopyLine` and `CardCopies` (the card's page), `GradingList`, `GradingDraft` and `LabelCode` (graded copies),
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
@@ -631,7 +663,7 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
   server's database, a PostgreSQL of its own that is removed afterwards:
   `scripts/try_server.py --image ghcr.io/frankbille/kortopia-server:latest`. When it says READY, trust the CA it printed in the simulator, give the app
   the address and sign in as mira: everything up to scanning then works on invented data. Its fingerprints are invented too; with `--scan` they are made
-  from the pictures, so that those can be scanned (not in a simulator, see "Pitfalls"). With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Mira has a profile picture, which `/picture` changes, and `/picture/log` shows every header that was sent for it. Never use the owner's own server, or write its address anywhere.
+  from the pictures, so that those can be scanned (not in a simulator, see "Pitfalls"). With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Mira has a profile picture, which `/picture` changes, and `/picture/log` shows every header that was sent for it. `/scans?person=mira` is what the server has of her scans, `/log` has the whole of what was sent about them, and with `--no-scans` the server takes none. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -673,6 +705,10 @@ GitHub starts the app.
 - DEBUG: `-screen recent -add YES` shows scanned cards with and without copies added, also of two versions.
 - DEBUG: `-add YES` adds every found card, and the one in the preview of `-screen choose-preview`. With `-screen found-preview` that is before
   the larger view opens. `-screen scan -add YES`, then `-screen portfolio`, shows that adding is saved.
+- DEBUG: `-results ask|on|off|closed`, with `-preview`, is the sample user's answer about sending scan results: none yet (`-screen portfolio` asks), yes, no,
+  or yes while the server takes none. `-section scans` scrolls `-screen settings` there.
+- DEBUG: `-seen <id,id,...>`, without `-preview` and `-screen`, scans those cards as the recogniser would and saves them, for a signed-in user in the simulator.
+  `gave-up` is a card that is never decided, `ask:<id>+<id>` a question between two, and `picture:<id>` one that isn't here but has the picture of this card.
 
 ## Pitfalls
 
@@ -698,5 +734,5 @@ GitHub starts the app.
 ## Not covered by tests
 
 The camera (permission, focus, zoom, torch, rotation), recognition inside the iOS app, the layout of the screens, a finger on the graph, haptics, VoiceOver
-announcements, the return to the scanner and stopping the camera. The Keychain, the sign-in window, and noticing that the connection is back.
+announcements, the return to the scanner, stopping the camera, and noticing that the phone is charging. The Keychain, the sign-in window, and noticing that the connection is back.
 Reading the code on a slab with a real camera: only what the app does with what was read.

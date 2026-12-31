@@ -33,6 +33,12 @@ import Foundation
 /// `-invented YES` has only cards that don't exist in the portfolio, in the set moss1: moss1-012 has one copy, moss1-034 five and moss1-051 forty.
 /// `number-only` is the card that `scan` shows, recognised by its number alone. `wrong-card` is the search after "Wrong card" for the card that `scan` shows.
 /// `choose-language` offers cards in three languages, `-card <id>` also opens one of them large.
+/// `-results ask|on|off|closed` is what the sample user has said about sending scan results: `ask` nothing yet, so that `portfolio` asks, `on` yes with 128
+/// sent, `off` no with 128 sent, and `closed` yes while the server takes none. Without it the server is an older one, and nothing of it shows.
+/// `-section scans` scrolls the settings to the saved scans.
+/// `-seen <id,id,...>`, without `-preview` and `-screen`, scans these cards as the recogniser would, for a simulator where it can't. They are saved like
+/// real scans. `gave-up` is a card that is never decided, `ask:<id>+<id>` a question between two cards, and `picture:<id>` one that isn't there, but
+/// has the picture of this card in another language.
 /// Screens: fetching, fetching-no-answer, other-language, other-language-coming, other-language-no-answer, unknown-set-coming, unknown-set-no-answer,
 /// known-picture, known-picture-preview, known-picture-english, known-picture-unread, trade-known-picture, trade-unknown-set-no-answer, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
 /// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, number-only, wrong-card, choose, choose-preview, choose-language, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
@@ -55,6 +61,9 @@ enum DebugLaunch {
     static let code = value("code")
     static let shopCode = value("shopcode")
     static let camera = value("camera")
+    static let results = value("results")
+    static let section = value("section")
+    static let seen = value("seen")
     static let trade = value("trade").flatMap { Int($0) } ?? 4
 
     private static func value(_ name: String) -> String? {

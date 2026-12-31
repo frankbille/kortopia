@@ -19,6 +19,9 @@ final class KnownCards {
     /// The languages that are still on their way.
     private(set) var coming: Set<String> = []
 
+    /// All there is has come.
+    var isComplete: Bool { fetching == nil && coming.isEmpty }
+
     /// Why nothing comes, in words for the user.
     @ObservationIgnored var trouble: () -> String? = { nil }
     /// Why nothing comes, the server's lack of cards before any trouble in getting them.
@@ -28,21 +31,21 @@ final class KnownCards {
     }
     @ObservationIgnored private let catalog: Catalog?
     @ObservationIgnored private let store: FingerprintStore?
-    @ObservationIgnored private let use: @Sendable (CardIndex) -> Void
+    @ObservationIgnored private let use: @Sendable (CardIndex, _ isWhole: Bool) -> Void
     /// Counts what is made, so that an older index never takes the place of a newer one.
     @ObservationIgnored private var latest = 0
 
     /// - Parameters:
     ///   - store: nil if there is no room for it on the phone. Then there is nothing to scan with.
-    ///   - use: gives the scanner another index.
-    init(catalog: Catalog, store: FingerprintStore?, use: @escaping @Sendable (CardIndex) -> Void) {
+    ///   - use: gives the scanner another index, and says whether it has all the cards there are.
+    init(catalog: Catalog, store: FingerprintStore?, use: @escaping @Sendable (CardIndex, _ isWhole: Bool) -> Void) {
         (self.catalog, self.store, self.use) = (catalog, store, use)
         look()
     }
 
     /// The sample data, which nothing is scanned with.
     init(fetching: Fetching? = nil, coming: Set<String> = []) {
-        (catalog, store, use) = (nil, nil, { _ in })
+        (catalog, store, use) = (nil, nil, { _, _ in })
         (self.fetching, self.coming) = (fetching, coming)
     }
 
@@ -51,9 +54,9 @@ final class KnownCards {
         guard let catalog, let store else { return }
         latest += 1
         let made = latest
-        let index = await Task.detached(priority: .utility) { try? Self.index(store, catalog) }.value
+        let index = await Task.detached(priority: .utility) { try? Self.scannerIndex(store, catalog) }.value
         guard made == latest else { return }
-        if let index { use(index) }
+        if let index { use(index.index, index.isWhole) }
         look()
     }
 
@@ -77,6 +80,15 @@ final class KnownCards {
     nonisolated static func index(_ store: FingerprintStore, _ catalog: Catalog) throws -> CardIndex? {
         let languages = try store.scannerCards(from: catalog)
         return languages.isEmpty ? nil : try CardIndex(languages.map(CardIndex.Language.init))
+    }
+}
+
+extension KnownCards {
+    /// The index, and whether it has all the cards there are: no language is still on its way. Looked at first, so that one that comes meanwhile
+    /// isn't taken for being in it.
+    nonisolated static func scannerIndex(_ store: FingerprintStore, _ catalog: Catalog) throws -> (index: CardIndex, isWhole: Bool)? {
+        let isWhole = CardLanguage.all.allSatisfy { store.isComplete($0, catalog: catalog) }
+        return try index(store, catalog).map { ($0, isWhole) }
     }
 }
 

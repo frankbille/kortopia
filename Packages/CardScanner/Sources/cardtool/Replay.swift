@@ -65,15 +65,7 @@ func photos(_ dir: URL, checked: Bool, verbose: Bool) throws {
     var groups: [String: Tally] = [:], all = Tally(), unknown = Compared(), wrong = Compared()
     for scan in SavedScan.read(try Data(contentsOf: dir.appendingPathComponent("log.jsonl"))) {
         guard let image = CIImage(contentsOf: dir.appendingPathComponent("frames/\(scan.frame).jpg")) else { continue }
-        let r = try recognizer.recognize(frame: image)
-        var tracker = ScanTracker(), now = ScanTracker.Event.none
-        decide: for _ in 0..<15 {
-            switch tracker.feed(r, numberOnly: index.numberOnly, now: 0) {
-            case .none, .abandoned: continue
-            case let event: now = event
-            }
-            break decide
-        }
+        let (now, r) = try recognizer.replay(image)
         var seen: String { "art says \(r.candidates.prefix(3).map { "\($0.card.id) \($0.similarity)" }) read \(r.printed)" }
 
         if let (group, truth) = counted(scan, checked: checked) {
