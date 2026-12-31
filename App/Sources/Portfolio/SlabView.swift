@@ -323,19 +323,19 @@ extension SlabView {
         case .year:
             if let year = label.year { line(year, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim, caps: caps) }
         case .set:
-            line(nameText(label.set, caps: lineCaps), in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.text)
+            line(Text.name(lineCaps ? label.set.uppercased() : label.set, in: card.language), in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.text)
         case .name:
-            line(nameText(label.name, caps: lineCaps), in: zone, factor: textSize(item, in: zone, default: 0.07), color: zone.text,
+            line(Text.name(lineCaps ? label.name.uppercased() : label.name, in: card.language), in: zone, factor: textSize(item, in: zone, default: 0.07), color: zone.text,
                  bold: design.boldName, limit: 2)
         case .number:
             line(label.number, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim, caps: lineCaps)
         // The card line: the number and the subject in one run of type, as PSA prints them. Only the name carries
         // the card's language; the number stays verbatim.
         case .numberName:
-            line(joined(verbatimText("\(label.number) ", caps: lineCaps), nameText(label.name, caps: lineCaps)), in: zone,
+            line(joined(verbatimText("\(label.number) ", caps: lineCaps), nameAttributed(label.name, caps: lineCaps)), in: zone,
                  factor: textSize(item, in: zone, default: 0.07), color: zone.text, bold: design.boldName, limit: 2)
         case .yearSetNumber:
-            line(joined(yearSetText(caps: lineCaps), verbatimText(" \(label.number)", caps: lineCaps)), in: zone,
+            line(joined(yearSetAttributed(caps: lineCaps), verbatimText(" \(label.number)", caps: lineCaps)), in: zone,
                  factor: textSize(item, in: zone, default: 0.04), color: zone.dim)
         case .gradeTitle:
             if let title = label.gradeTitle {
@@ -373,29 +373,40 @@ extension SlabView {
     /// A line as it is printed, in capitals when the design asks for them.
     private func line(_ text: String, in zone: Zone, factor: CGFloat, color: Color, bold: Bool = false, limit: Int = 1,
                       caps: Bool = false) -> some View {
-        line(verbatimText(text, caps: caps), in: zone, factor: factor, color: color, bold: bold, limit: limit)
+        line(Text(verbatimText(text, caps: caps)), in: zone, factor: factor, color: color, bold: bold, limit: limit)
     }
 
     /// The year and the set's name as one line, or the set's name alone when the set has no year. Only the set's
     /// name carries the card's language; the year stays verbatim.
-    private func yearSetText(caps: Bool) -> Text {
-        if let year = label.year { return joined(verbatimText("\(year) ", caps: caps), nameText(label.set, caps: caps)) }
-        return nameText(label.set, caps: caps)
+    private func yearSetAttributed(caps: Bool) -> AttributedString {
+        let set = nameAttributed(label.set, caps: caps)
+        guard let year = label.year else { return set }
+        var text = verbatimText("\(year) ", caps: caps)
+        text.append(set)
+        return text
     }
 
-    /// Two pieces of a line as one text, so that each keeps its own language tag. Interpolated rather than added:
-    /// `+` on Text is deprecated, and interpolation keeps the pieces as separate arguments with their own modifiers.
-    private func joined(_ first: Text, _ second: Text) -> Text { Text("\(first)\(second)") }
+    private func yearSetText(caps: Bool) -> Text { Text(yearSetAttributed(caps: caps)) }
+
+    /// Two pieces of a line as one text, so that each keeps its own language tag. Composed as attributed strings:
+    /// interpolating two Texts would add a localization key of its own, and `+` on Text is deprecated. The card's
+    /// language typesets the line, as Text.name does for a name alone.
+    private func joined(_ first: AttributedString, _ second: AttributedString) -> Text {
+        var joined = first
+        joined.append(second)
+        let text = Text(joined)
+        return CardLabel.tag(card.language).map { text.typesettingLanguage(Locale.Language(identifier: $0)) } ?? text
+    }
 
     /// The card's or the set's name, tagged with the card's language so that VoiceOver says it in it. In capitals
     /// when the design asks: uppercased before the tag, which changes nothing in Japanese or Chinese.
-    private func nameText(_ name: String, caps: Bool) -> Text {
-        Text.name(caps ? name.uppercased() : name, in: card.language)
+    private func nameAttributed(_ name: String, caps: Bool) -> AttributedString {
+        CardLabel.spoken(caps ? name.uppercased() : name, in: card.language)
     }
 
     /// A year or a number as it is printed, in capitals when the design asks for them.
-    private func verbatimText(_ text: String, caps: Bool) -> Text {
-        Text(verbatim: caps ? text.uppercased() : text)
+    private func verbatimText(_ text: String, caps: Bool) -> AttributedString {
+        AttributedString(caps ? text.uppercased() : text)
     }
 
     /// The company's logo, or its name as text in the same place when there is no logo.
