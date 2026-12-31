@@ -653,7 +653,9 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
 - "The app" is `scripts/build.sh <simulator>` and `scripts/smoke.sh <simulator> <output>`, which opens the main screens on sample data, fails if one
   stays empty or the app stops, and leaves pictures in `.build/ui/<output>`. It taps nothing.
 - At most one test per core runs at once (`SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH` in `scripts/test_areas.sh`). Swift Testing otherwise starts
-  every test at once, and a test's time limit counts from then, so on a slow machine the wait for a turn alone could exceed the limit.
+  every test at once, and a test's time limit counts from then, so on a slow machine the wait for a turn alone could exceed the limit. A plain `swift test`
+  doesn't set the variable and doesn't get the limit, so use the scripts. If the setting stops working one day, many tests fail at once with
+  "Time limit was exceeded", on a fast machine too.
 - **On the owner's iPhone**, only when they offer it: find it with `xcrun devicectl list devices`, build with `xcodebuild -project Kortopia.xcodeproj
   -scheme Kortopia -configuration Release -destination 'platform=iOS,id=<id>' -derivedDataPath .build/dd-phone -allowProvisioningUpdates build`, and
   install with `xcrun devicectl device install app --device <id> .build/dd-phone/Build/Products/Release-iphoneos/Kortopia.app`. That keeps the portfolio.

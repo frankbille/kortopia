@@ -18,65 +18,6 @@ func until(_ done: () -> Bool) async throws {
     #expect(done())
 }
 
-/// An answer the test holds back. The request waits until the test lets it through with
-/// `release()`, and ends with CancellationError when its task is cancelled, as a request to a
-/// real server does. No timer is involved, so how fast the machine is makes no difference.
-final class HeldAnswer: Sendable {
-    private struct State {
-        var waiting: [CheckedContinuation<Void, any Error>] = []
-        var released = false
-    }
-    private let state = OSAllocatedUnfairLock(initialState: State())
-
-    /// Suspends until `release()` lets the answer through, or throws CancellationError if the task is cancelled.
-    func wait() async throws {
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                offer(continuation)
-            }
-        } onCancel: { cancelWaiting() }
-    }
-
-    /// Keeps the continuation until the answer is let through, or resumes it at once when there is nothing to wait for.
-    private func offer(_ continuation: CheckedContinuation<Void, any Error>) {
-        enum Action { case wait, resume, cancel }
-        let action = state.withLock { state -> Action in
-            if state.released { return .resume }
-            if Task.isCancelled { return .cancel }
-            state.waiting.append(continuation)
-            return .wait
-        }
-        switch action {
-        case .wait: break
-        case .resume: continuation.resume()
-        case .cancel: continuation.resume(throwing: CancellationError())
-        }
-    }
-
-    private func cancelWaiting() {
-        for continuation in takeWaiting() { continuation.resume(throwing: CancellationError()) }
-    }
-
-    /// Lets the answer through to every request that waits for it.
-    func release() {
-        let waiting = state.withLock { state -> [CheckedContinuation<Void, any Error>] in
-            state.released = true
-            let waiting = state.waiting
-            state.waiting = []
-            return waiting
-        }
-        for continuation in waiting { continuation.resume() }
-    }
-
-    private func takeWaiting() -> [CheckedContinuation<Void, any Error>] {
-        state.withLock { state in
-            let waiting = state.waiting
-            state.waiting = []
-            return waiting
-        }
-    }
-}
-
 func fixture(_ name: String) throws -> Data {
     try Data(contentsOf: Bundle.module.url(forResource: "Fixtures/\(name)", withExtension: nil)!)
 }
@@ -145,7 +86,14 @@ final class PretendServer: Sendable {
         var newKeys = 0
         var busy = 0, mostAtOnce = 0
     }
-    enum Trouble { case noAnswer, loseAnswer, cutOff, status(Int, String?), answer(Int, String), slow(Duration), held(HeldAnswer), meanwhile(@Sendable () async throws -> Void) }
+    enum Trouble {
+        case noAnswer, loseAnswer, cutOff, status(Int, String?), answer(Int, String), slow(Duration)
+        /// The answer comes 90 seconds later, or at once with CancellationError when the request is cancelled, as a request to a
+        /// real server does. The tests that use it have a one-minute time limit, which always comes first: with a broken app the
+        /// test fails with its name, and the run ends by itself when the 90 seconds are over.
+        case held
+        case meanwhile(@Sendable () async throws -> Void)
+    }
 
     /// Two companies that don't exist.
     static var companies: [[String: Any]] {
@@ -263,7 +211,7 @@ final class PretendServer: Sendable {
             switch trouble {
             case .loseAnswer: throw URLError(.networkConnectionLost)
             case .cutOff: return (answer.0.prefix(answer.0.count / 2), answer.1)
-            case .held(let held): try await held.wait()
+            case .held: try await Task.sleep(for: .seconds(90))
             case .meanwhile(let work): try await work()
             default: break
             }

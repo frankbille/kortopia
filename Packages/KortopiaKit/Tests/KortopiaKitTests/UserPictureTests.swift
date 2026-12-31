@@ -80,12 +80,14 @@ private final class Provider: Sendable {
     static let all = OSAllocatedUnfairLock(initialState: [String: Provider]())
 
     let host = "\(UUID().uuidString.lowercased()).example.org"
-    let state = OSAllocatedUnfairLock(initialState: (replies: [String: Reply](), asked: [URLRequest]()))
+    let state = OSAllocatedUnfairLock(initialState: (replies: [String: Reply](), asked: [URLRequest](), answered: [URLRequest]()))
 
     init() { Self.all.withLock { $0[host] = self } }
 
     var address: String { "https://\(host)/picture.png" }
     var asked: [URLRequest] { state.withLock { $0.asked } }
+    /// The requests whose answer was delivered. Empty while a loading is stopped before its answer comes.
+    var answered: [URLRequest] { state.withLock { $0.answered } }
 
     func gives(_ reply: Reply, at path: String = "/picture.png") { state.withLock { $0.replies[path] = reply } }
     func has(_ picture: Data, headers: [String: String] = [:]) { gives(Reply(headers: headers, body: picture)) }
@@ -107,6 +109,7 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + reply.delay) { [self] in
             guard !stopped.withLock({ $0 }) else { return }
+            provider.state.withLock { $0.answered.append(request) }
             if let code = reply.error { return fail(code) }
             let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)!
             if let location = reply.headers["Location"] {
@@ -455,9 +458,9 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
         let store = store()
         let look = Task { await store.look(.opened) }
         try await until { !provider.asked.isEmpty }
-        let start = ContinuousClock.now
         await store.stop()
-        #expect(ContinuousClock.now - start < .seconds(5))
+        // No clock is involved: the answer is still 10 seconds away, so none delivered says that stop() returned at once.
+        #expect(provider.answered.isEmpty)
         #expect(await look.value == .same && files.isEmpty)
         #expect(await store.look(.opened) == .same && provider.asked.count == 1)
     }
@@ -472,9 +475,8 @@ private final class PretendProtocol: URLProtocol, @unchecked Sendable {
         #expect(await look.value == .same && files.isEmpty)
     }
 
-    @Test func stoppingWhileTheServerIsAskedLeavesNoFile() async throws {
-        let held = HeldAnswer()
-        server.change { $0.trouble = [.held(held)] }
+    @Test(.timeLimit(.minutes(1))) func stoppingWhileTheServerIsAskedLeavesNoFile() async throws {
+        server.change { $0.trouble = [.held] }
         let store = store()
         let look = Task { await store.look(.opened) }
         try await until { server.paths.contains("/me") }

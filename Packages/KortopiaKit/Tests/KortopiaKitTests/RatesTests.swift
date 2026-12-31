@@ -136,10 +136,9 @@ import Testing
     }
 
     /// A server that never answers about them: the prices come, and what is changed meanwhile is sent, as if there were none.
-    @Test func nothingWaitsForThem() async throws {
+    @Test(.timeLimit(.minutes(1))) func nothingWaitsForThem() async throws {
         let phone = phone
-        let held = HeldAnswer()
-        server.change { $0.ratesTrouble = .held(held) }
+        server.change { $0.ratesTrouble = .held }
         let first = Task { try await phone.engine.sync(.everything) }
         try await until { server.paths.contains("/changes/cards") && priced == 1 }
         try phone.portfolio.add(card(), version: "normal")
