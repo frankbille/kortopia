@@ -625,7 +625,8 @@ GitHub starts the app.
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
 - DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|number-only|wrong-card|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
-  `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|`
+  `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|other-language-no-answer|`
+  `unknown-set-coming|unknown-set-no-answer|known-picture|known-picture-preview|known-picture-english|trade-known-picture|trade-unknown-set-no-answer|`
   `condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
 - DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
   `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set. A trade then has invented cards on both sides.
