@@ -15,4 +15,7 @@ logos="${KORTOPIA_SHARED:-$HOME/Library/Application Support/Kortopia}/grading-lo
 [ -d "$logos" ] || exit 0
 
 mkdir -p "$dest"
-xcrun swift "$SRCROOT/scripts/render_logo.swift" "$logos" "$dest" || echo "copy_grading_logos: conversion failed" >&2
+# The build phase's SDK variables point at iOS; the renderer is a Mac program.
+env -u SDKROOT -u SDK_NAME -u PLATFORM_NAME -u PLATFORM_DIR -u TARGET_PLATFORM_NAME \
+    xcrun --sdk macosx swift "$SRCROOT/scripts/render_logo.swift" "$logos" "$dest" \
+    || echo "copy_grading_logos: conversion failed" >&2
