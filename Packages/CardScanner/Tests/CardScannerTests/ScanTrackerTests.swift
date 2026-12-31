@@ -179,6 +179,41 @@ struct CardIsGone {
     }
 }
 
+/// How many frames of the camera it took, for every kind of answer.
+struct TheLastAttempt {
+    @Test func aQuestion() {
+        var run = Run()
+        let lookalikes = frame([(a, 0.9), (b, 0.9)])
+        #expect(run.feed(lookalikes, times: 20).map(\.0) == [12])
+        #expect(run.tracker.lastAttempt.frames == 12 && run.tracker.lastAttempt.ms == 11)
+    }
+
+    @Test func aQuestionAboutTheSameArtworkAndNumber() {
+        var run = Run()
+        let reprint = card("r", printed: "1/198")
+        #expect(run.events(frame([(a, 0.9), (reprint, 0.9)], read: ["1/198"])) == [.choose([a, reprint])])
+        #expect(run.tracker.lastAttempt.frames == 1)
+    }
+
+    @Test func givingUpCountsTheFramesWithTheCard() {
+        var run = Run()
+        _ = run.events(frame([(a, 0.9), (b, 0.6)], read: ["1/198"]))
+        _ = run.events(empty, times: 5)
+        #expect(run.events(frame([(a, 0.65), (b, 0.64)]), times: 11) == [])
+        #expect(run.events(empty, times: 5) == [.abandoned])
+        #expect(run.tracker.lastAttempt.frames == 11)
+    }
+
+    @Test func aCardGoneTooSoonLeavesTheLastOne() {
+        var run = Run()
+        _ = run.events(frame([(a, 0.9), (b, 0.6)], read: ["1/198"]))
+        _ = run.events(empty, times: 5)
+        _ = run.events(frame([(a, 0.65), (b, 0.64)]), times: 3)
+        #expect(run.events(empty, times: 5) == [])
+        #expect(run.tracker.lastAttempt.frames == 1)
+    }
+}
+
 struct UnknownNumber {
     @Test func readTwiceFromASetSizeThatIsNotIndexed() {
         var run = Run()
