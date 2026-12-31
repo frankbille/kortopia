@@ -14,6 +14,8 @@ nonisolated struct ScanUpdate: Sendable, Equatable {
     var unknownNumber: String?
     /// What the card is written with, when none like it is there in such a language.
     var foreign: CardScript?
+    /// Cards with the same picture as one that isn't there, the best first. Without `foreign` its text couldn't be read.
+    var samePicture: [Card] = []
     /// Names the saved frame, for `accept` and `choose`.
     var stamp: String?
     /// For `accept` and `choose`: cards the scanner considered, the best first, without the one it accepted.
@@ -119,7 +121,8 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         let before = tracker
         let event = tracker.feed(result, numberOnly: numberOnly, now: CardRecognizer.now())
         let unknown = tracker.unknownNumber(setSizes: setSizes)
-        var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign)
+        var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign,
+                                samePicture: tracker.samePicture)
         update.other = tracker.present && (tracker.undecided || tracker.showsOther || tracker.numbersSeen.values.contains { $0 >= 2 })
         if tracker.present { lastSeen = (frame, result) }
         let count = recognizer.index?.cards.count ?? 0

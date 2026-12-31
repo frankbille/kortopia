@@ -23,7 +23,11 @@ import Foundation
 /// `-camera denied` is as when the camera isn't allowed.
 /// `sign-in-again` is the portfolio when the session has ended, `first-sync` before the cards have come, and `no-answer` when they can't.
 /// `fetching` is the scanner before its cards have come, of which `-share <0 to 1>` is there, `fetching-no-answer` when they can't come,
-/// and `other-language` a card in a language that has none like it, `other-language-coming` while those are still being fetched.
+/// and `other-language` a card in a language that has none like it, `other-language-coming` while those are still being fetched,
+/// `other-language-no-answer` when they can't come. `unknown-set-coming` and `unknown-set-no-answer` are the same of a number from no set.
+/// `known-picture` is a card in Simplified Chinese whose picture other languages have, `known-picture-preview` with one of them open
+/// (`-card <id>` another), `known-picture-english` one written with Latin letters, and `known-picture-unread` one whose text can't be read. `trade-known-picture` and
+/// `trade-unknown-set-no-answer` are two of these in trade mode.
 /// Ids can begin with a language, as in `-card ja/SV2a-025` and `-set ja/SV2a`. In trade mode `-card <id,id>` puts those on top of our
 /// side, `trade` also scans the first last, and `trade-list` is then our list.
 /// `-invented YES` has only cards that don't exist in the portfolio, in the set moss1: moss1-012 has one copy, moss1-034 five and moss1-051 forty.
@@ -33,8 +37,10 @@ import Foundation
 /// sent, `off` no with 128 sent, and `closed` yes while the server takes none. Without it the server is an older one, and nothing of it shows.
 /// `-section scans` scrolls the settings to the saved scans.
 /// `-seen <id,id,...>`, without `-preview` and `-screen`, scans these cards as the recogniser would, for a simulator where it can't. They are saved like
-/// real scans. `gave-up` is a card that is never decided, and `ask:<id>+<id>` a question between two cards.
-/// Screens: fetching, fetching-no-answer, other-language, other-language-coming, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
+/// real scans. `gave-up` is a card that is never decided, `ask:<id>+<id>` a question between two cards, and `picture:<id>` one that isn't there, but
+/// has the picture of this card in another language.
+/// Screens: fetching, fetching-no-answer, other-language, other-language-coming, other-language-no-answer, unknown-set-coming, unknown-set-no-answer,
+/// known-picture, known-picture-preview, known-picture-english, known-picture-unread, trade-known-picture, trade-unknown-set-no-answer, scan, trade, trade-list, trade-card, trade-choose, trade-removed, trade-done,
 /// trade-attention, trade-finished, trade-undo, trade-changed, found-preview, number-only, wrong-card, choose, choose-preview, choose-language, choose-many, looking, unknown-set, recent, denied, portfolio, set, set-card,
 /// set-unknown, card, condition-help, grading, grading-edit, grading-help, grading-code, portfolio-empty, database-error, address, providers, no-user, settings, currency, sign-in-again, first-sync,
 /// no-answer.

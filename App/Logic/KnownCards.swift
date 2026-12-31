@@ -24,6 +24,11 @@ final class KnownCards {
 
     /// Why nothing comes, in words for the user.
     @ObservationIgnored var trouble: () -> String? = { nil }
+    /// Why nothing comes, the server's lack of cards before any trouble in getting them.
+    var hindrance: String? {
+        let serverHasNone = store?.serverHasNone ?? fetching?.serverHasNone ?? false
+        return serverHasNone ? String(localized: "The server has no cards for the scanner yet.") : trouble()
+    }
     @ObservationIgnored private let catalog: Catalog?
     @ObservationIgnored private let store: FingerprintStore?
     @ObservationIgnored private let use: @Sendable (CardIndex) -> Void

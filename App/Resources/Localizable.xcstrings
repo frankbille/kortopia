@@ -64,6 +64,26 @@
         }
       }
     },
+    "%@: some cards are still being fetched" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: nogle kort hentes stadig"
+          }
+        }
+      }
+    },
+    "%@: some cards haven't been fetched yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: nogle kort er ikke hentet endnu"
+          }
+        }
+      }
+    },
     "%@: that card isn't in Kortopia yet" : {
       "localizations" : {
         "da" : {
@@ -80,16 +100,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: det sæt er ikke i Kortopia endnu"
-          }
-        }
-      }
-    },
-    "%@: the cards are still being fetched" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: kortene hentes stadig"
           }
         }
       }
@@ -2120,6 +2130,26 @@
         }
       }
     },
+    "Some cards are still being fetched" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nogle kort hentes stadig"
+          }
+        }
+      }
+    },
+    "Some cards haven't been fetched yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nogle kort er ikke hentet endnu"
+          }
+        }
+      }
+    },
     "Something went wrong. The app tries again by itself." : {
       "localizations" : {
         "da" : {
@@ -2470,6 +2500,16 @@
         }
       }
     },
+    "This isn't the card you're holding, so the number and price can be different." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er ikke det kort, du holder, så nummer og pris kan være anderledes."
+          }
+        }
+      }
+    },
     "This number is already on another copy: %@" : {
       "localizations" : {
         "da" : {
@@ -2636,6 +2676,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Venter på at blive sendt"
+          }
+        }
+      }
+    },
+    "We know this picture, but not in Chinese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi kender billedet, men ikke på kinesisk"
+          }
+        }
+      }
+    },
+    "We know this picture, but not in Japanese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi kender billedet, men ikke på japansk"
+          }
+        }
+      }
+    },
+    "We know this picture, but not in Simplified Chinese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi kender billedet, men ikke på forenklet kinesisk"
+          }
+        }
+      }
+    },
+    "We know this picture, but not in this language" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi kender billedet, men ikke på dette sprog"
+          }
+        }
+      }
+    },
+    "We know this picture, but not in Traditional Chinese" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi kender billedet, men ikke på traditionelt kinesisk"
+          }
+        }
+      }
+    },
+    "We know this picture, but not this card" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi kender billedet, men ikke kortet"
           }
         }
       }

@@ -157,6 +157,13 @@ struct ScanPipelineLogTests {
         #expect(try scans().first?.line.considered?.count == 31)
     }
 
+    @Test func aCardThatIsNotKnownComesWithThoseThatHaveItsPicture() async throws {
+        var result = looks([], printed: ["7/9"])
+        (result.foreign, result.script, result.samePicture) = (true, .simplified, [Candidate(card: japanese, similarity: 0.9)])
+        await report(result, times: 2)
+        #expect(updates.all.last?.foreign == .simplified && updates.all.last?.samePicture == [japanese])
+    }
+
     @Test func aCardGivenUpOnKeepsWhatItsLastFrameShowed() async throws {
         await report(looks([(eevee, 0.65)], printed: ["7/9"]), times: ScanTracker.Event.framesToGiveUp)
         await report(looks([(pineco, 0.1)]), times: 5)

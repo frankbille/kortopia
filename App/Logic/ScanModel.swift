@@ -70,10 +70,14 @@ final class ScanModel {
     enum State: Equatable {
         case idle
         case looking
-        case unknownSet(String)
+        /// - Parameter coming: some cards are still being fetched, and it may be one of them.
+        case unknownSet(String, coming: Bool)
         /// The card is written with this, and there is none like it that is.
-        /// - Parameter coming: cards in that language are still being fetched.
-        case otherLanguage(CardScript, coming: Bool)
+        /// Nil when its text couldn't be read.
+        /// - Parameter coming: cards in that language are still being fetched, or in any when it isn't known.
+        case otherLanguage(CardScript?, coming: Bool)
+        /// The same, but other cards have its picture. None of them is the card in the hand.
+        case knownPicture(CardScript?, [Card])
         /// There are no cards to scan with yet.
         case fetching(KnownCards.Fetching)
         case found(ScanResult)
@@ -97,7 +101,7 @@ final class ScanModel {
     }
 
     private enum Phase: Equatable {
-        case idle, looking, unknownSet(String), otherLanguage(CardScript), found, choose([Card]), failed(String)
+        case idle, looking, unknownSet(String), otherLanguage(CardScript), knownPicture(CardScript?, [Card]), found, choose([Card]), failed(String)
     }
 
     private struct Current {
@@ -119,12 +123,16 @@ final class ScanModel {
     private(set) var chosenCount = 0
     /// While it is set, the user searches for the card it really was, and nothing else happens.
     private(set) var rejected: Rejection?
+    /// The card with the same picture that is looked at. Only looked at: it isn't the card in the hand.
+    private(set) var closerLook: Card?
 
     @ObservationIgnored private var others = 0
     @ObservationIgnored private var absences = 0
     /// The user put the last result or the choices aside. The card may still be in view, and the recogniser doesn't report it again
     /// until it has been away: it is nothing to look at.
     @ObservationIgnored private var discarded = false
+    /// The cards with the same picture that the user put away, while the card that they were shown for is still held up.
+    @ObservationIgnored private var leftPicture: Set<String>?
     @ObservationIgnored private var chooseStamp: String?
     @ObservationIgnored private var chooseAlike: [Card] = []
     /// When each scan was last added to or undone.
@@ -161,9 +169,10 @@ final class ScanModel {
         switch phase {
         case .idle: return .idle
         case .looking: return .looking
-        case .unknownSet(let number): return .unknownSet(number)
-        case .otherLanguage(let script):
-            return .otherLanguage(script, coming: known.coming.contains { script.fits($0) })
+        case .unknownSet(let number): return .unknownSet(number, coming: !known.coming.isEmpty)
+        case .otherLanguage(let script): return .otherLanguage(script, coming: coming(script))
+        // The card itself may be on its way.
+        case .knownPicture(let script, let cards): return coming(script) ? .otherLanguage(script, coming: true) : .knownPicture(script, cards)
         case .choose(let cards): return .choose(cards)
         case .failed(let message): return .failed(message)
         case .found:
@@ -171,6 +180,19 @@ final class ScanModel {
             return .found(ScanResult(scan: scan.id, card: scan.card, numberOnly: current.numberOnly, version: scan.version,
                                      prices: portfolio.prices[scan.card.id], owned: portfolio.owned(scan.card.id),
                                      added: portfolio.added(from: scan.id), ownership: ownership(of: scan)))
+        }
+    }
+
+    private func coming(_ script: CardScript?) -> Bool { known.coming.contains { script?.fits($0) != false } }
+
+    private static func ids(_ cards: [Card]) -> Set<String> { Set(cards.map(\.id)) }
+
+    /// A found card stays when its card is gone, and so do cards with the same picture, to be tapped without holding the phone still.
+    private var stays: Bool {
+        switch phase {
+        case .found: true
+        case .knownPicture(let script, _): !trade.isOn && !coming(script)
+        default: false
         }
     }
 
@@ -202,7 +224,7 @@ final class ScanModel {
         if case .choose = phase { return true }
         // Nor the result while it is looked at closely, or while another is searched for. Scanning has stopped by then, but the last frame can
         // come in just after the tap.
-        if previewed != nil || rejected != nil {
+        if previewed != nil || closerLook != nil || rejected != nil {
             switch update.event {
             case .accept, .choose: return false
             case .none, .abandoned: return true
@@ -216,6 +238,7 @@ final class ScanModel {
         if case .failed = phase { phase = .idle }
         switch update.event {
         case .accept(let found, let how):
+            leftPicture = nil
             // The card that the user searched for instead is still in the hand.
             if phase == .found, let current, scan(current.scan)?.insteadOf == found.id {
                 others = 0
@@ -240,24 +263,56 @@ final class ScanModel {
             }
             others = 0
             discarded = false
+            leftPicture = nil
             chooseStamp = update.stamp
             chooseAlike = update.alike
             phase = .choose(cards.map(portfolio.named))
         case .none, .abandoned:
-            others = update.other ? others + 1 : 0
-            let seen = update.present && (update.other || !discarded)
-            absences = seen ? 0 : absences + 1
-            let seeing = update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
-            switch phase {
-            // A result stays when its card is gone, but not while another card is being held up:
-            // nobody must add the previous one by mistake.
-            case .found:
-                if others >= Self.otherUpdates { phase = seeing }
-            default:
-                if seen { phase = seeing } else if absences >= Self.goneUpdates { phase = .idle }
-            }
+            see(update)
         }
         return true
+    }
+
+    /// A frame in which nothing was recognised.
+    private func see(_ update: ScanUpdate) {
+        let same = Set(update.samePicture.map(\.id))
+        if let left = leftPicture {
+            if !update.present {
+                // It may be back in a moment.
+                absences += 1
+                if absences >= Self.goneUpdates { leftPicture = nil }
+                return
+            }
+            if same == left {
+                absences = 0
+                return
+            }
+            leftPicture = nil
+        }
+        // The same card: the others stay as they are, so that none of them moves under a finger.
+        if case .knownPicture(let script, let cards) = phase, update.present, same == Self.ids(cards) {
+            // Its text may have become readable.
+            if let foreign = update.foreign, foreign != script { phase = .knownPicture(foreign, cards) }
+            others = 0
+            absences = 0
+            return
+        }
+        others = update.other ? others + 1 : 0
+        let seen = update.present && (update.other || !discarded)
+        absences = seen ? 0 : absences + 1
+        let seeing = !update.samePicture.isEmpty ? Phase.knownPicture(update.foreign, update.samePicture.map(portfolio.named))
+            : update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
+        // But not while another card is being held up: nobody must add the previous one by mistake.
+        if stays {
+            guard others >= Self.otherUpdates else { return }
+            phase = seeing
+        } else if seen {
+            phase = seeing
+        } else if absences >= Self.goneUpdates {
+            phase = .idle
+        }
+        // Those counted so far were of the card that is shown now.
+        if case .knownPicture = phase { others = 0 }
     }
 
     /// The scan a found card belongs to, as it is to be shown. Changes nothing: see `show`.
@@ -303,6 +358,22 @@ final class ScanModel {
     }
 
     func closePreview() { previewed = nil }
+
+    /// A closer look at one of the cards with the same picture. It can't be added from there.
+    func lookCloser(_ card: Card) {
+        guard !trade.isOn, case .knownPicture(_, let cards) = state, cards.contains(card) else { return }
+        closerLook = card
+    }
+
+    func closeCloserLook() { closerLook = nil }
+
+    /// Back to scanning from the cards with the same picture. While that card is still held up, they aren't shown again.
+    func leaveKnownPicture() {
+        guard case .knownPicture(_, let cards) = phase else { return }
+        closerLook = nil
+        becomeReady()
+        leftPicture = Self.ids(cards)
+    }
 
     /// A closer look at the found card. Only that: the result behind it stays as it is.
     func previewFound() {
@@ -361,6 +432,8 @@ final class ScanModel {
     private func changeMode(_ change: () -> Void) {
         leaveChoices()
         previewed = nil
+        closerLook = nil
+        leftPicture = nil
         current = nil
         rejected = nil
         change()

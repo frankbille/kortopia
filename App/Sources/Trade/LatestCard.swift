@@ -17,12 +17,15 @@ struct LatestCard: View {
             switch model.state {
             case .failed(let reason):
                 message("exclamationmark.triangle", Text("The scanner couldn't start"), detail: reason)
-            case .unknownSet(let number):
-                message("questionmark.square.dashed", Text("\(ResultPanel.padded(number)): that set isn't in Kortopia yet"))
+            case .unknownSet(let number, let coming):
+                message(ResultPanel.unknownSet(number, coming: coming, hindrance: model.known.hindrance))
             case .otherLanguage(let script, let coming):
-                message("questionmark.square.dashed", ResultPanel.otherLanguage(script, coming: coming))
+                message(ResultPanel.otherLanguage(script, coming: coming, hindrance: model.known.hindrance))
+            // Without the cards: there is no room for them, and a trade is no time to look.
+            case .knownPicture(let script, _):
+                message(Notice(text: Text(ResultPanel.knownPicture(script))))
             case .fetching(let fetching) where trade.latestID == nil && trade.lastRemoval == nil && trade.finished == nil:
-                FetchingCards(fetching: fetching, trouble: model.known.trouble(), small: true)
+                FetchingCards(fetching: fetching, hindrance: model.known.hindrance, small: true)
             default:
                 if let removed = trade.lastRemoval {
                     removal(removed)
@@ -40,13 +43,20 @@ struct LatestCard: View {
         .animation(animation, value: trade.lastRemoval == nil)
     }
 
+    private func message(_ notice: Notice) -> some View {
+        message("questionmark.square.dashed", notice.text, detail: notice.detail)
+    }
+
     private func message(_ symbol: String, _ text: Text, detail: String? = nil) -> some View {
         let layout = tall ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             Image(systemName: symbol).font(.title).foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(spacing: 2) {
                 text.font(.headline).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.6)
-                if let detail { Text(verbatim: detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                if let detail {
+                    Text(verbatim: detail).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                }
             }
         }
         .padding(.horizontal, 16)

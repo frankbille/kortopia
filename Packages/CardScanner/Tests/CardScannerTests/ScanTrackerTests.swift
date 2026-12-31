@@ -6,16 +6,19 @@ func card(_ id: String, printed: String? = nil, pictured: Bool = true, language:
 }
 
 /// A made-up frame: cards with their similarity, best first within each language, the numbers read, and what the text is written with.
-/// - Parameter sharing: cards that all have the same artwork.
-private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil) -> FrameResult {
-    var names: [String] = [], r = FrameResult()
-    for (card, _) in found where !names.contains(card.language) { names.append(card.language) }
+/// - Parameters:
+///   - sharing: cards that all have the same artwork.
+///   - names: what is written at the top of the card.
+private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil, names: [String] = []) -> FrameResult {
+    var inOrder: [String] = [], r = FrameResult()
+    for (card, _) in found where !inOrder.contains(card.language) { inOrder.append(card.language) }
     func others(_ card: Card) -> [Card] { sharing.contains(card) ? sharing.filter { $0 != card } : [] }
-    var languages = Languages(names.map { name in found.filter { $0.0.language == name }.map { Candidate(card: $0.0, similarity: $0.1) } })
+    var languages = Languages(inOrder.map { name in found.filter { $0.0.language == name }.map { Candidate(card: $0.0, similarity: $0.1) } })
     languages.printed = read
     languages.sharing = languages.top.map { others($0.card) } ?? []
     if languages.needsScript { languages.script = script }
     languages.settle(into: &r, sharing: others)
+    languages.findPicture(into: &r, setSizes: [98, 24, 165, 198], sharing: others) { names }
     return r
 }
 
@@ -451,5 +454,147 @@ struct SeveralLanguages {
         #expect(CardScript(of: ["受到正面攻方受到正面攻方"]) == .chinese)
         #expect(CardScript(of: ["HP 120"]) == nil)
         #expect(CardScript(of: []) == nil)
+    }
+}
+
+/// A card that isn't in the data, in a language that only has a few others. Their sets are often of the same size, so its number fits one of them.
+struct PictureKnownInAnotherLanguage {
+    private let known = card("bird", printed: "24/98", language: "zh-tw"), japanese = card("bird", printed: "24/98", language: "ja")
+    private let wrong = card("fish", printed: "1/24", language: "zh-cn"), far = card("tree", printed: "9/24", language: "zh-cn")
+
+    private func seen(_ similarity: Float = 0.91, read: [String] = ["1/24"], script: CardScript? = .simplified, names: [String] = []) -> FrameResult {
+        frame([(known, similarity), (wrong, 0.67)], read: read, script: script, names: names)
+    }
+
+    @Test func theNumberOfACardThatLooksLessLikeItIsNoMatch() {
+        var run = Run()
+        #expect(run.events(seen(), times: 30) == [])
+        #expect(run.tracker.foreign == .simplified && run.tracker.samePicture == [known])
+    }
+
+    @Test func norIsItsArtwork() {
+        var run = Run()
+        #expect(run.events(frame([(known, 0.95), (wrong, 0.72), (far, 0.60)], script: .simplified), times: 30) == [])
+    }
+
+    /// Its own fingerprint can be from a poorer picture than the one in another language.
+    @Test func theNumberCountsUpTo20BehindTheBestOfAllLanguages() {
+        var run = Run()
+        #expect(run.events(frame([(known, 0.91), (wrong, 0.72)], read: ["1/24"], script: .simplified)) == [.accept(wrong, how: .number)])
+        run = Run()
+        #expect(run.events(frame([(known, 0.91), (wrong, 0.70)], read: ["1/24"], script: .simplified), times: 30) == [])
+    }
+
+    @Test func aLanguageThatHasThePictureHasTheCard() {
+        let own = card("own", printed: "2/24", language: "zh-cn")
+        var run = Run()
+        _ = run.events(frame([(known, 0.91), (own, 0.75)], sharing: [known, own], script: .simplified), times: 30)
+        #expect(run.tracker.foreign == nil && run.tracker.samePicture.isEmpty)
+    }
+
+    @Test func theLanguageIsOnlyNamedWhenItWasReadTwiceTheSame() {
+        var run = Run()
+        _ = run.events(seen(script: .simplified))
+        #expect(run.tracker.foreign == nil && run.tracker.samePicture.isEmpty)
+        _ = run.events(seen(script: .japanese), times: 2)
+        #expect(run.tracker.foreign == nil && run.tracker.samePicture.isEmpty)
+        _ = run.events(seen(script: .simplified), times: 5)
+        #expect(run.tracker.foreign == .simplified)
+    }
+
+    /// The number would say that the card is there after all.
+    @Test func theNumberIsWaitedForButNotForLong() {
+        var run = Run()
+        _ = run.events(seen(read: []), times: 11)
+        #expect(run.tracker.samePicture.isEmpty && run.tracker.foreign == nil)
+        _ = run.events(seen(read: []))
+        #expect(run.tracker.samePicture == [known])
+    }
+
+    @Test func aFrameThatSaysLittleChangesNothing() {
+        var run = Run()
+        _ = run.events(seen(), times: 2)
+        for script in [CardScript?.none, .chinese] {
+            #expect(run.events(seen(script: script), times: 20) == [])
+            #expect(run.tracker.foreign == .simplified && run.tracker.samePicture == [known])
+        }
+        // Both kinds of Chinese can have that number, but the text was read as the one that hasn't got the card.
+        #expect(run.events(seen(read: ["24/98"], script: .chinese), times: 20) == [])
+        _ = run.events(empty, times: 5)
+        #expect(run.tracker.foreign == nil && run.tracker.samePicture.isEmpty)
+    }
+
+    @Test func aCardThatOnlyLooksALittleLikeItIsNotItsPicture() {
+        var run = Run()
+        let other = card("moth", printed: "3/98", language: "zh-tw")
+        _ = run.events(frame([(known, 0.83), (other, 0.80), (wrong, 0.62)], read: ["7/24"], script: .simplified), times: 30)
+        #expect(run.tracker.samePicture.isEmpty && run.tracker.foreign == nil)
+        run = Run()
+        _ = run.events(frame([(known, 0.83), (other, 0.77), (wrong, 0.62)], read: ["7/24"], script: .simplified), times: 30)
+        #expect(run.tracker.samePicture == [known])
+    }
+
+    /// Also when another card is a little more alike.
+    @Test func theNameSaysWhichPictureItIs() {
+        let bird = Card(id: "zh-tw/b", name: "鐵鳥葉ex", number: "1", setID: "s", setName: "Set", official: 98, printed: "5/98")
+        let moth = Card(id: "zh-tw/m", name: "飛蛾", number: "2", setID: "s", setName: "Set", official: 98, printed: "6/98")
+        func shown(_ names: [String]) -> [Card] {
+            var run = Run()
+            _ = run.events(frame([(moth, 0.75), (bird, 0.73), (wrong, 0.62)], read: ["7/24"], script: .simplified, names: names), times: 3)
+            return run.tracker.samePicture
+        }
+        #expect(shown(["基础", "铁鸟叶ex", "HP 220"]) == [bird])
+        #expect(shown(["从铁鸟叶进化"]) == [])
+        #expect(shown([]) == [])
+    }
+
+    @Test func otherLanguagesWithTheSamePictureAreShownToo() {
+        var run = Run()
+        _ = run.events(frame([(known, 0.91), (japanese, 0.86), (wrong, 0.67)], read: ["1/24"], sharing: [known, japanese], script: .simplified), times: 2)
+        #expect(run.tracker.samePicture == [known, japanese])
+    }
+
+    @Test func anotherCardRightAfterTakesItsPlace() {
+        var run = Run()
+        #expect(run.events(frame([(japanese, 0.9)], read: ["24/98"], script: .japanese)) == [.accept(japanese, how: .number)])
+        // The card that was found isn't in the hand any more.
+        let r = frame([(japanese, 0.91), (wrong, 0.67)], read: ["1/24"], script: .simplified)
+        _ = run.events(r)
+        #expect(run.tracker.showsOther)
+        _ = run.events(r)
+        #expect(run.tracker.samePicture == [japanese])
+        #expect(run.events(frame([(japanese, 0.9)], read: ["24/98"], script: .japanese)) == [.accept(japanese, how: .number)])
+        #expect(run.tracker.samePicture.isEmpty && run.tracker.foreign == nil)
+    }
+
+    @Test func aFoundCardWhoseNumberIsNotReadForAMomentIsStillThatCard() {
+        var run = Run()
+        #expect(run.events(frame([(known, 0.91), (wrong, 0.75)], read: ["1/24"], script: .simplified)) == [.accept(wrong, how: .number)])
+        _ = run.events(frame([(known, 0.91), (wrong, 0.75)], script: .simplified), times: 20)
+        #expect(run.tracker.samePicture.isEmpty && !run.tracker.showsOther)
+    }
+
+    /// Without the text only another number can say that it isn't the card with that picture, and no language is named.
+    @Test func theTextCannotBeRead() {
+        var run = Run()
+        _ = run.events(frame([(japanese, 0.90), (wrong, 0.6)], read: ["30/165"]), times: 2)
+        #expect(run.tracker.samePicture.isEmpty)
+        _ = run.events(frame([(japanese, 0.90), (wrong, 0.6)], read: ["30/165"]))
+        #expect(run.tracker.samePicture == [japanese] && run.tracker.foreign == nil)
+    }
+
+    /// One wrong digit, or a set size that nothing has.
+    @Test(arguments: ["21/98", "24/165", "30/990"]) func aMisreadNumberSaysNothing(read: String) {
+        var run = Run()
+        _ = run.events(frame([(japanese, 0.90), (wrong, 0.6)], read: [read]), times: 11)
+        #expect(run.tracker.samePicture.isEmpty)
+    }
+
+    /// An English card without a picture can only be known by its number.
+    @Test func aCardThatIsThereWithoutItsPicture() {
+        var run = Run(numberOnly: ["SVP 1": promo])
+        let r = frame([(japanese, 0.92), (a, 0.65)], read: ["SVP 1"], script: .latin)
+        #expect(run.events(r, times: 2) == [] && run.tracker.samePicture.isEmpty)
+        #expect(run.events(r) == [.accept(promo, how: .numberOnly)])
     }
 }
