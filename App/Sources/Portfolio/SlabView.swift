@@ -56,8 +56,6 @@ struct SlabView: View {
         var factor: CGFloat? = nil
     }
 
-    private var yearSet: String { label.year.map { "\($0) \(label.set)" } ?? label.set }
-
     /// The space a frame or an outline takes at the label's edge, plus a margin inside it, so that no text touches
     /// the line. 0 when the label has neither, so that its strips span the full width (CGC's header, ACE's footer).
     private func contentInset(width: CGFloat, frameWidth: CGFloat, outlineInset: CGFloat) -> CGFloat {
@@ -119,25 +117,14 @@ extension SlabView {
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: max(0.5, w * 0.005))
                 .frame(width: w - 2 * seam, height: h - 2 * seam)
                 .offset(x: seam, y: seam)
-            // The logo at the label's top edge (TAG).
-            if let loose = design.looseLogo {
-                looseLogoView(loose, labelWidth: labelW, labelHeight: labelH, top: top,
-                              labelInset: labelInset, inset: inset)
+            // The logo at the label's top edge (TAG), in the space the design keeps free above the columns, so that
+            // the name written as text is whole in both appearances and not cut by the edge.
+            if let color = design.looseLogo {
+                logoView(in: Zone(labelWidth: labelW, alignment: .center, text: color, dim: color,
+                                  boxWidth: labelW * 0.4, boxHeight: labelH * 0.1))
+                    .frame(width: labelW, alignment: .center)
+                    .offset(x: labelInset, y: top + inset + labelH * 0.012)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func looseLogoView(_ loose: (place: SlabDesign.LooseLogo, color: Color), labelWidth: CGFloat, labelHeight: CGFloat,
-                               top: CGFloat, labelInset: CGFloat, inset: CGFloat) -> some View {
-        switch loose.place {
-        case .labelTopCenter:
-            // Just inside the label's top edge, in the space the design keeps free above the columns, so that the
-            // name written as text is whole in both appearances and not cut by the edge.
-            logoView(in: Zone(labelWidth: labelWidth, alignment: .center,
-                              text: loose.color, dim: loose.color, boxWidth: labelWidth * 0.4, boxHeight: labelHeight * 0.1))
-                .frame(width: labelWidth, alignment: .center)
-                .offset(x: labelInset, y: top + inset + labelHeight * 0.012)
         }
     }
 }
@@ -264,21 +251,27 @@ extension SlabView {
         .background(column.background)
     }
 
+    /// The strip at the top of the label: the design's items in their order. The logo sits at the leading edge and
+    /// the rest is centered in what is left of the strip. When there is no logo image the logo item writes the
+    /// company's name as text, and a company item is left out so that the name is not drawn twice.
     private func headerView(_ strip: SlabDesign.Strip, width: CGFloat, inset: CGFloat, height: CGFloat) -> some View {
         let design = design
         let contentWidth = width - 2 * inset
         let padding = inset + contentWidth * 0.03
         let inner = width - 2 * padding
         let text = strip.text ?? design.text
-        // The company's name once: beside the logo when there is one, alone in its place when there is not.
         let hasLogo = label.design.flatMap { GradingLogos.image(forCode: $0) } != nil
+        let items = strip.items.filter { $0 != .company || hasLogo || !strip.items.contains(.logo) }
         return HStack(spacing: inner * 0.025) {
-            itemView(.logo, in: Zone(labelWidth: contentWidth, alignment: .leading, text: text, dim: text,
-                                     boxWidth: inner * 0.16, boxHeight: height * 0.62, caps: strip.caps, factor: 0.065))
-            if hasLogo {
-                itemView(.company, in: Zone(labelWidth: contentWidth, alignment: .center, text: text, dim: text,
+            ForEach(items, id: \.self) { item in
+                if item == .logo {
+                    itemView(item, in: Zone(labelWidth: contentWidth, alignment: .leading, text: text, dim: text,
+                                            boxWidth: inner * 0.16, boxHeight: height * 0.62, caps: strip.caps, factor: 0.065))
+                } else {
+                    itemView(item, in: Zone(labelWidth: contentWidth, alignment: .center, text: text, dim: text,
                                             boxWidth: 0, boxHeight: 0, caps: strip.caps, factor: 0.065))
-                    .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
         .padding(.horizontal, padding)
@@ -322,25 +315,28 @@ extension SlabView {
     private func itemView(_ item: SlabDesign.Item, in zone: Zone) -> some View {
         let design = design
         let caps = zone.caps
+        // The left lines are in capitals when the design says so (BGS), whatever the strip asks.
+        let lineCaps = design.capsLines || caps
         switch item {
         case .yearSet:
-            line(yearSet, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim, caps: design.capsLines || caps)
+            line(yearSetText(caps: lineCaps), in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim)
         case .year:
             if let year = label.year { line(year, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim, caps: caps) }
         case .set:
-            line(label.set, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.text, caps: design.capsLines || caps)
+            line(nameText(label.set, caps: lineCaps), in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.text)
         case .name:
-            line(label.name, in: zone, factor: textSize(item, in: zone, default: 0.07), color: zone.text, bold: design.boldName, limit: 2,
-                 caps: design.capsLines || caps)
+            line(nameText(label.name, caps: lineCaps), in: zone, factor: textSize(item, in: zone, default: 0.07), color: zone.text,
+                 bold: design.boldName, limit: 2)
         case .number:
-            line(label.number, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim, caps: design.capsLines || caps)
-        // The card line: the number and the subject in one run of type, as PSA prints them.
+            line(label.number, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim, caps: lineCaps)
+        // The card line: the number and the subject in one run of type, as PSA prints them. Only the name carries
+        // the card's language; the number stays verbatim.
         case .numberName:
-            line("\(label.number) \(label.name)", in: zone, factor: textSize(item, in: zone, default: 0.07), color: zone.text, bold: design.boldName,
-                 limit: 2, caps: design.capsLines || caps)
+            line(joined(verbatimText("\(label.number) ", caps: lineCaps), nameText(label.name, caps: lineCaps)), in: zone,
+                 factor: textSize(item, in: zone, default: 0.07), color: zone.text, bold: design.boldName, limit: 2)
         case .yearSetNumber:
-            line("\(yearSet) \(label.number)", in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim,
-                 caps: design.capsLines || caps)
+            line(joined(yearSetText(caps: lineCaps), verbatimText(" \(label.number)", caps: lineCaps)), in: zone,
+                 factor: textSize(item, in: zone, default: 0.04), color: zone.dim)
         case .gradeTitle:
             if let title = label.gradeTitle {
                 line(title, in: zone, factor: textSize(item, in: zone, default: 0.04), color: zone.dim, caps: design.capsTitle || caps)
@@ -365,14 +361,41 @@ extension SlabView {
 
     /// A line of text on the label. The size comes from the label's width, not from Dynamic Type, and a long text
     /// shrinks or wraps instead of breaking the layout. No frame of its own: the column or strip aligns it.
-    private func line(_ text: String, in zone: Zone, factor: CGFloat, color: Color, bold: Bool = false, limit: Int = 1,
-                      caps: Bool = false) -> some View {
-        Text(verbatim: caps ? text.uppercased() : text)
+    private func line(_ text: Text, in zone: Zone, factor: CGFloat, color: Color, bold: Bool = false, limit: Int = 1) -> some View {
+        text
             .font(.system(size: max(1, zone.labelWidth * factor), weight: bold ? .bold : .regular))
             .foregroundStyle(color)
             .lineLimit(limit)
             .minimumScaleFactor(0.3)
             .multilineTextAlignment(zone.alignment == .center ? .center : zone.alignment == .trailing ? .trailing : .leading)
+    }
+
+    /// A line as it is printed, in capitals when the design asks for them.
+    private func line(_ text: String, in zone: Zone, factor: CGFloat, color: Color, bold: Bool = false, limit: Int = 1,
+                      caps: Bool = false) -> some View {
+        line(verbatimText(text, caps: caps), in: zone, factor: factor, color: color, bold: bold, limit: limit)
+    }
+
+    /// The year and the set's name as one line, or the set's name alone when the set has no year. Only the set's
+    /// name carries the card's language; the year stays verbatim.
+    private func yearSetText(caps: Bool) -> Text {
+        if let year = label.year { return joined(verbatimText("\(year) ", caps: caps), nameText(label.set, caps: caps)) }
+        return nameText(label.set, caps: caps)
+    }
+
+    /// Two pieces of a line as one text, so that each keeps its own language tag. Interpolated rather than added:
+    /// `+` on Text is deprecated, and interpolation keeps the pieces as separate arguments with their own modifiers.
+    private func joined(_ first: Text, _ second: Text) -> Text { Text("\(first)\(second)") }
+
+    /// The card's or the set's name, tagged with the card's language so that VoiceOver says it in it. In capitals
+    /// when the design asks: uppercased before the tag, which changes nothing in Japanese or Chinese.
+    private func nameText(_ name: String, caps: Bool) -> Text {
+        Text.name(caps ? name.uppercased() : name, in: card.language)
+    }
+
+    /// A year or a number as it is printed, in capitals when the design asks for them.
+    private func verbatimText(_ text: String, caps: Bool) -> Text {
+        Text(verbatim: caps ? text.uppercased() : text)
     }
 
     /// The company's logo, or its name as text in the same place when there is no logo.

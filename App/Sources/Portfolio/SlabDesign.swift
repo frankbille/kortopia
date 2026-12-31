@@ -50,9 +50,6 @@ struct SlabDesign {
     /// The code on the label. `automatic`: a QR of the company's page when there is one, else a barcode of the cert.
     enum Code { case qr, barcode, automatic, none }
 
-    /// Where the logo sits when it is not in a column or a strip: at the top of the label, over its outline (TAG).
-    enum LooseLogo { case labelTopCenter }
-
     /// An ink of the code image, as components, so that the image can be made off the main thread.
     struct Ink: Sendable {
         var red, green, blue, alpha: CGFloat
@@ -80,8 +77,9 @@ struct SlabDesign {
     var frosted = false
     /// Extra space above the columns, as a share of the label's height, for the logo at the top edge (TAG).
     var topInset = 0.0
-    /// The logo at the label's top edge, and the color of the company's name as text there.
-    var looseLogo: (place: LooseLogo, color: Color)? = nil
+    /// The logo at the label's top edge, over its outline (TAG), and the color the company's name is written in as
+    /// text there when there is no image. Nil: no logo at the top edge.
+    var looseLogo: Color? = nil
     var code: Code = .none
     /// The code's modules and background. Nil: the label's text color for the modules and no background of its
     /// own, so that the label shows through and the code cannot sit on a patch a shade off (the neutral design).
@@ -191,7 +189,7 @@ extension SlabDesign {
         text: .white, dim: rgb(0xBBBBBB),
         outline: (color: .white, inset: 0.03),
         topInset: 0.13,
-        looseLogo: (place: .labelTopCenter, color: .white),
+        looseLogo: .white,
         code: .qr, codeInk: (.white, ink(0x0B0B0B)),
         codeBox: (width: 0.95, height: 0.95),
         factors: [.grade: 0.075, .gradeTitle: 0.03]

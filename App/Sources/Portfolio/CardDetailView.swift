@@ -123,15 +123,28 @@ struct CardDetailView: View {
 
     @ViewBuilder
     private func chips(_ lines: [CopyLine], _ names: [String: String], _ shown: CopyLine?) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 10) {
-                ForEach(lines) { line in
-                    chip(for: line, shown: shown?.id == line.id,
-                         label: ChipText.label(for: line, in: lines, names: names, gradings: portfolio.gradings))
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 10) {
+                    ForEach(lines) { line in
+                        chip(for: line, shown: shown?.id == line.id,
+                             label: ChipText.label(for: line, in: lines, names: names, gradings: portfolio.gradings))
+                            .id(line.id)
+                    }
                 }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .onAppear { scrollToShown(reader, shown) }
+            // The -copy launch argument chooses the line in the page's own onAppear, so the first scroll can come
+            // from here too: the shown chip is scrolled to whenever the shown line changes, that choice included.
+            .onChange(of: shown?.id) { scrollToShown(reader, shown) }
         }
+    }
+
+    /// Scrolls the chips row to the shown chip, centered, animated unless motion is reduced.
+    private func scrollToShown(_ reader: ScrollViewProxy, _ shown: CopyLine?) {
+        guard let shown else { return }
+        withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(shown.id, anchor: .center) }
     }
 
     private func chip(for line: CopyLine, shown: Bool, label: String) -> some View {
@@ -140,7 +153,10 @@ struct CardDetailView: View {
                 let slab = slabLabel(for: grading)
                 SlabView(label: slab, card: card, design: SlabDesign.design(for: grading, label: slab), compact: true)
             } else {
+                // The condition (and the version's name when the lines span several versions) on the picture's bottom
+                // edge, so that two ungraded chips never look the same. The same words as the VoiceOver label.
                 CardImageView(card, size: .small, standinText: false)
+                    .overlay(alignment: .bottom) { caption(label) }
             }
         }
         .frame(width: 52, height: 52 / SlabView.aspect)
@@ -153,6 +169,21 @@ struct CardDetailView: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(shown ? .isSelected : [])
+    }
+
+    /// What an ungraded chip says on the picture: small, on a dark pill so that it reads over any picture, and
+    /// shrinking or wrapping instead of breaking the chip's layout.
+    private func caption(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: 8, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .padding(.bottom, 3)
     }
 
     private func list(pictureHeight: CGFloat?, _ lines: [CopyLine], _ names: [String: String], _ shown: CopyLine?, _ chipsShown: Bool) -> some View {
