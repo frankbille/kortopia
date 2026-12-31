@@ -14,6 +14,8 @@ struct CardDetailView: View {
     @State private var conditionHelp = false
     /// The explanation of the calculated price, with text too large for a popover.
     @State private var priceHelp = false
+    /// The line whose grading is chosen, as it was when it was tapped. Here: the row can go away under the sheet.
+    @State private var grading: CopyLine?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -51,11 +53,15 @@ struct CardDetailView: View {
         .presentationSizing(.page)
         .saveFailedAlert(portfolio, active: openSet == nil)
         .sheet(isPresented: $conditionHelp) { ConditionHelp() }
-        .sheet(isPresented: $priceHelp) { PriceByConditionHelpSheet() }
+        .sheet(isPresented: $priceHelp) { HelpSheet(text: PriceByConditionText.text) }
+        .sheet(item: $grading) { GradingSheet(copies: copies, line: $0) }
         // Set here and not from the start, so that it is presented.
         .onAppear {
             portfolio.prices.load([card.id])
             if DebugLaunch.screen == "condition-help" { conditionHelp = true }
+            if DebugLaunch.screen?.hasPrefix("grading") == true {
+                grading = copies.lines.first { ($0.grading != nil) == (DebugLaunch.screen == "grading-edit") }
+            }
         }
     }
 
@@ -81,7 +87,8 @@ struct CardDetailView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
-            CopiesSection(copies: copies, lines: lines, names: names, remove: ask, conditionHelp: { conditionHelp = true }, priceHelp: { priceHelp = true })
+            CopiesSection(copies: copies, lines: lines, names: names, remove: ask, conditionHelp: { conditionHelp = true }, priceHelp: { priceHelp = true },
+                          grade: { grading = $0 })
             Section {
                 LabeledContent("Language", value: LanguageName.name(card.language))
                 Button(action: showSet) {
@@ -128,8 +135,11 @@ struct CardDetailView: View {
 
     /// By what tells the copies from the others, when there are any.
     private var question: Text {
-        guard removing.count == 1, let line = removing.first, copies.lines.count > 1 else { return Text("Remove \(card.name)?") }
-        let what = [copies.names[line.version] ?? line.version, line.condition.isEmpty ? "" : CardCondition.name(line.condition)].filter { !$0.isEmpty }
+        // A slab is always told apart, also when it is all there is.
+        let alone = copies.lines.count <= 1
+        guard removing.count == 1, let line = removing.first, !alone || line.grading != nil else { return Text("Remove \(card.name)?") }
+        let what = [alone ? card.name : copies.names[line.version] ?? line.version, line.condition.isEmpty ? "" : CardCondition.name(line.condition),
+                    line.grading.map(portfolio.gradings.name) ?? "", line.grading?.number ?? ""].filter { !$0.isEmpty }
         return Text("Remove \(what.isEmpty ? card.name : what.joined(separator: ", "))?")
     }
 

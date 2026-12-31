@@ -126,6 +126,11 @@ final class Scanner {
     /// What the camera was last asked. It is started at launch.
     @ObservationIgnored private var cameraUse = ScannerUse.Camera.on
 
+    /// Something else wants the camera, which may still be running for a moment after the scanner was left. It comes back as usual.
+    func letGoOfCamera() {
+        if cameraUse != .on { device?.stop() }
+    }
+
     private func update() {
         // Signed out is like being away for good, whatever happens on the screen meanwhile.
         let app = ended ? .background : app

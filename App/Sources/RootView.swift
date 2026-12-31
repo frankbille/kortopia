@@ -71,7 +71,9 @@ private struct HomeView: View {
             }
         }
         .task { await home.sync.watchConnection() }
-        .modifier(ShownPrices(currency: home.currency) { tab == .scan ? home.scanner.model.offer : nil })
+        // For letting go of its camera where another one is used.
+        .environment(home.scanner)
+        .modifier(ShownPrices(currency: home.currency, portfolio: home.portfolio) { tab == .scan ? home.scanner.model.offer : nil })
     }
 
     /// Whatever is still in front of the scanner and doesn't look at `returns`, such as an open menu. At once: the user wants to scan.

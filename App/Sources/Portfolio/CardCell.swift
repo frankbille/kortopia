@@ -16,6 +16,10 @@ struct CardCell: View {
     var dimmed = false
     /// The condition of the copies, short. Nil: none is set.
     var condition: String? = nil
+    /// Which of the copies are graded. Nil: none.
+    var graded: String? = nil
+    /// The value is a price.
+    var priced = false
     /// What VoiceOver says: the card, and then how many we have.
     let spoken: AttributedString
     let state: Text
@@ -50,14 +54,30 @@ struct CardCell: View {
                 .overlay(alignment: .topTrailing) {
                     if checked || quantity > 1 { badge }
                 }
+                .overlay(alignment: .bottomLeading) {
+                    if let graded { GradeTag(name: graded, font: .caption, lines: 2).minimumScaleFactor(0.7).padding(8) }
+                }
                 .padding(.bottom, 4)
             Text.name(of: card).font(.subheadline.weight(.semibold)).lineLimit(1)
             detailLine
             if let versions {
                 Text(verbatim: versions).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             }
-            // A price broken over two lines reads as another price.
-            Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+            if graded != nil, priced {
+                // Beside the price where there is room: the price never gives way to it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        price.fixedSize()
+                        AsUngraded().fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        price
+                        AsUngraded()
+                    }
+                }
+            } else {
+                price
+            }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
@@ -65,6 +85,9 @@ struct CardCell: View {
         .accessibilityValue(state)
         .accessibilityAddTraits(.isButton)
     }
+
+    // A price broken over two lines reads as another price.
+    private var price: some View { Text(verbatim: value).font(.subheadline.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5) }
 
     /// With the condition at its end, not by the price, which needs its line to itself.
     @ViewBuilder private var detailLine: some View {
@@ -94,8 +117,11 @@ struct CardCell: View {
         }
     }
 
-    /// How many we have, and their conditions when one is set.
-    static func state(_ start: String, _ copies: [PortfolioCopy]) -> Text {
+    /// How many we have, and their conditions when one is set. With graded ones, what each is.
+    static func state(_ start: String, _ copies: [PortfolioCopy], _ gradings: GradingList, priced: Bool) -> Text {
+        if copies.contains(where: { $0.grading != nil }), let kinds = CopyText.kinds(copies, gradings) {
+            return Text(verbatim: ([start, kinds] + (priced ? [String(localized: "as ungraded")] : [])).joined(separator: ", "))
+        }
         let set = copies.contains { !$0.condition.isEmpty }
         return Text(verbatim: set ? "\(start), \(CardCondition.summary(copies))" : start)
     }
@@ -119,8 +145,9 @@ extension CardCell {
         let detail = Self.detail(entry.card, version: entry.version, among: portfolio.several.contains(entry.card.id))
         let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
         self.init(card: entry.card, detail: underSet || entry.card.isEnglish ? detail : "\(LanguageName.name(entry.card.language)) · \(detail)", value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
+                  graded: portfolio.gradings.badge(entry.copies), priced: worth != nil,
                   spoken: CardLabel.list(entry.card.spokenName, [entry.card.setLabel, detail, Self.spoken(worth, known: known, priceText)]),
-                  state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies))
+                  state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies, portfolio.gradings, priced: worth != nil))
     }
 }
 
@@ -135,5 +162,46 @@ struct ConditionTag: View {
             .fixedSize()
             // Takes no more height than the text, so that prices beside each other stay level.
             .padding(.vertical, -2)
+    }
+}
+
+/// That a company has graded the copy, filled so that it isn't taken for a condition, which is framed.
+struct GradeTag: View {
+    let name: String
+    var font = Font.caption2
+    /// More than one: it wraps rather than being wider than its place.
+    var lines = 1
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        // Black and white themselves: a panel of glass greys the system's colours.
+        let dark = colorScheme == .dark
+        Text(verbatim: name).font(font.weight(.semibold)).foregroundStyle(dark ? .black : .white).lineLimit(lines)
+            .padding(.horizontal, 4).padding(.vertical, 1)
+            .background(dark ? .white : .black, in: .rect(cornerRadius: 4))
+            .fixedSize(horizontal: lines == 1, vertical: true)
+            // As `ConditionTag`.
+            .padding(.vertical, -2)
+    }
+}
+
+/// Beside the price of a graded card: there are no prices of those yet.
+struct AsUngraded: View {
+    var body: some View {
+        Text("as ungraded").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+    }
+}
+
+extension AttributedString {
+    /// A number on a label, which VoiceOver says sign by sign.
+    static func spelledOut(_ text: String) -> AttributedString {
+        var text = AttributedString(text)
+        text.accessibilitySpeechSpellsOutCharacters = true
+        return text
+    }
+
+    /// "Number 00000123", as VoiceOver is told it.
+    static func spokenNumber(_ number: String) -> AttributedString {
+        AttributedString(String(localized: "Number") + ", ") + spelledOut(number)
     }
 }

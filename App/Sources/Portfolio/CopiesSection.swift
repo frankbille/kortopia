@@ -11,6 +11,7 @@ struct CopiesSection: View {
     let remove: ([CopyLine]) -> Void
     let conditionHelp: () -> Void
     let priceHelp: () -> Void
+    let grade: (CopyLine) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.priceText) private var priceText
 
@@ -22,7 +23,16 @@ struct CopiesSection: View {
             ForEach(lines) { line in
                 CopyLineRow(copies: copies, line: line, name: names[line.version] ?? line.version, alone: lines.count == 1,
                             part: copies.portfolio.part(line), known: prices != nil, remove: { remove([line]) }) {
-                    CopyMenu(copies: copies, line: line, alone: lines.count == 1, versions: versions, names: names, remove: { remove([line]) }, help: conditionHelp)
+                    CopyMenu(copies: copies, line: line, alone: lines.count == 1, versions: versions, names: names, remove: { remove([line]) }, help: conditionHelp,
+                             grade: { grade(line) })
+                }
+                // Part of the line above it.
+                .listRowSeparator(line.grading?.number == nil ? .automatic : .hidden, edges: .bottom)
+                .listRowInsets(.bottom, line.grading?.number == nil ? nil : 0)
+                if let grading = line.grading, let number = grading.number {
+                    NumberRow(grading: grading, number: number)
+                        .listRowSeparator(.hidden, edges: .top)
+                        .listRowInsets(.vertical, 0)
                 }
             }
             add(versions.filter { !$0.isEmpty }, names, prices)
@@ -45,9 +55,12 @@ struct CopiesSection: View {
         let help = total.worth?.calculated == true
         if lines.count > 1 {
             let count = lines.reduce(0) { $0 + $1.count }
+            // A condition is only for those that aren't graded.
+            let ungraded = lines.filter { $0.grading == nil }, left = ungraded.reduce(0) { $0 + $1.count }
             let title = HStack(spacing: 0) {
                 Menu {
-                    CopyChoices(count: count, versions: versions, names: names, version: Set(lines.map(\.version)), condition: Set(lines.map(\.condition)),
+                    CopyChoices(count: count, versions: versions, names: names, version: Set(lines.map(\.version)),
+                                condition: left == 0 ? nil : Set(ungraded.map(\.condition)), ungraded: left < count ? left : nil,
                                 help: conditionHelp) { copies.change(lines, $0) }
                 } label: {
                     HStack(spacing: 4) {
@@ -123,6 +136,7 @@ private struct CopyLineRow<Choices: View>: View {
     @ViewBuilder let menu: Choices
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.priceText) private var priceText
+    @Environment(\.gradings) private var gradings
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
@@ -154,13 +168,26 @@ private struct CopyLineRow<Choices: View>: View {
         return line.count > 1 ? Text(verbatim: "\(line.count) × \(name)") : Text(verbatim: name)
     }
 
-    private var condition: String { line.condition.isEmpty ? String(localized: "Condition not set") : CardCondition.name(line.condition) }
+    /// What the line says of its copies: the grade, or else the condition.
+    private var condition: String {
+        if let grading = line.grading { return [gradings.name(grading), gradings.title(grading)].compactMap(\.self).joined(separator: ", ") }
+        return line.condition.isEmpty ? String(localized: "Condition not set") : CardCondition.name(line.condition)
+    }
 
     private var what: some View {
         VStack(alignment: .leading, spacing: 2) {
             title.fontWeight(.semibold)
             HStack(spacing: 4) {
-                Text(verbatim: condition)
+                if let grading = line.grading {
+                    // Under each other with very large text, where they don't fit beside each other.
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+                    layout {
+                        GradeTag(name: gradings.name(grading), lines: typeSize.isAccessibilitySize ? 3 : 1)
+                        if let title = gradings.title(grading) { Text(verbatim: title) }
+                    }
+                } else {
+                    Text(verbatim: condition)
+                }
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
             }
             .font(.subheadline).foregroundStyle(.secondary)
@@ -210,6 +237,45 @@ private struct CopyLineRow<Choices: View>: View {
     }
 }
 
+/// The number on the label of a graded line. Tapped, it opens the company's page about it, where there is one.
+private struct NumberRow: View {
+    let grading: Grading
+    let number: String
+    @Environment(\.gradings) private var gradings
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let company = gradings[grading.company]?.name ?? grading.company
+        Group {
+            if let page = gradings.page(grading) {
+                Button { openURL(page) } label: {
+                    HStack {
+                        text
+                        Spacer()
+                        Image(systemName: "arrow.up.right.square").foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .tint(.primary)
+                .accessibilityLabel(Text(AttributedString.spokenNumber(number)))
+                .accessibilityRemoveTraits(.isButton)
+                .accessibilityAddTraits(.isLink)
+                .accessibilityHint(Text("Opens the page at \(company)"))
+            } else {
+                text.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(AttributedString.spokenNumber(number)))
+            }
+        }
+        .contextMenu { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = number } }
+    }
+
+    private var text: some View { Text("Number \(number)").font(.subheadline).monospacedDigit().foregroundStyle(Color.primary) }
+}
+
 /// The system's stepper, which is the same with every text size.
 private enum CountSize {
     static let value = UIStepper().intrinsicContentSize
@@ -224,9 +290,12 @@ private struct CopyMenu: View {
     let names: [String: String]
     let remove: () -> Void
     let help: () -> Void
+    let grade: () -> Void
+    @Environment(\.gradings) private var gradings
 
     var body: some View {
-        if line.count > 1 {
+        // Of a graded line, only the version can be chosen for one.
+        if line.count > 1, line.grading == nil || versions.count(where: { !$0.isEmpty }) > 1 {
             Menu("Only one of them") { choices(.one) }
         }
         choices(.all)
@@ -237,8 +306,19 @@ private struct CopyMenu: View {
     }
 
     private func choices(_ which: Portfolio.Which) -> some View {
-        CopyChoices(count: which == .all ? line.count : 1, versions: versions, names: names, version: [line.version], condition: [line.condition], help: help) {
+        CopyChoices(count: which == .all ? line.count : 1, versions: versions, names: names, version: [line.version],
+                    condition: line.grading == nil ? [line.condition] : nil, help: help,
+                    grade: which == .all && (line.grading != nil || !gradings.companies.isEmpty) ? (gradeTitle, grade) : nil) {
             copies.change(line, which, $0)
+        }
+    }
+
+    private var gradeTitle: LocalizedStringKey {
+        switch (line.grading == nil, line.count > 1) {
+        case (true, false): "Graded…"
+        case (true, true): "One of them is graded…"
+        case (false, false): "Change grade or number…"
+        case (false, true): "Change one of them…"
         }
     }
 }
@@ -251,8 +331,13 @@ private struct CopyChoices: View {
     let names: [String: String]
     /// What they are now. Without a checkmark when they differ.
     let version: Set<String>
-    let condition: Set<String>
+    /// Nil: they are all graded, and have none to choose.
+    let condition: Set<String>?
+    /// How many aren't graded, where the others are.
+    var ungraded: Int? = nil
     let help: () -> Void
+    /// The item that leads to the grading, and what it is called.
+    var grade: (LocalizedStringKey, () -> Void)? = nil
     let choose: (CopyChange) -> Void
 
     var body: some View {
@@ -266,8 +351,18 @@ private struct CopyChoices: View {
                 }
             }
         }
-        Section(count > 1 ? "Condition of all \(count) cards" : "Condition") {
-            ConditionChoices(condition: condition.count == 1 ? condition.first : nil, help: help) { choose(.condition($0)) }
+        if let (title, action) = grade {
+            Section { Button(title, systemImage: "rectangle.portrait.inset.filled", action: action) }
         }
+        if let condition {
+            Section(conditionTitle) {
+                ConditionChoices(condition: condition.count == 1 ? condition.first : nil, help: help) { choose(.condition($0)) }
+            }
+        }
+    }
+
+    private var conditionTitle: LocalizedStringKey {
+        if let ungraded { return "Condition of \(ungraded) cards that aren't graded" }
+        return count > 1 ? "Condition of all \(count) cards" : "Condition"
     }
 }

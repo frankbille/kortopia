@@ -14,6 +14,16 @@
         }
       }
     },
+    "%@ each · price of a card that isn't graded" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pr. stk. · pris for et kort, der ikke er gradet"
+          }
+        }
+      }
+    },
     "%@ in your portfolio" : {
       "localizations" : {
         "da" : {
@@ -294,6 +304,46 @@
         }
       }
     },
+    "%lld graded" : {
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gradet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gradede"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld graded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld graded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld not set" : {
       "localizations" : {
         "da" : {
@@ -334,6 +384,16 @@
         }
       }
     },
+    "A company has judged the card, given it a grade and sealed it in a plastic case. Choose the company and the grade that are on the label.\n\nThe number is on the label too. Tap it afterwards to see the company's own page about it. A label can be copied, so compare the card and the grade with yours.\n\nThere are no prices for graded cards yet, so the price is that of a card that isn't graded." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et firma har vurderet kortet, givet det en karakter og forseglet det i et plastiketui. Vælg firmaet og karakteren, der står på etiketten.\n\nNummeret står også på etiketten. Tryk på det bagefter for at se firmaets egen side om det. En etiket kan kopieres, så sammenlign kortet og karakteren med dit.\n\nDer er ingen priser på gradede kort endnu, så prisen er for et kort, der ikke er gradet."
+          }
+        }
+      }
+    },
     "A little wear that you see right away, such as white spots along the edges." : {
       "localizations" : {
         "da" : {
@@ -370,6 +430,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "cirka %@"
+          }
+        }
+      }
+    },
+    "About graded cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om gradede kort"
           }
         }
       }
@@ -494,6 +564,16 @@
         }
       }
     },
+    "as ungraded" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "som ugradet"
+          }
+        }
+      }
+    },
     "As worn as a card gets from being played with." : {
       "localizations" : {
         "da" : {
@@ -590,6 +670,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kort i scanneren"
+          }
+        }
+      }
+    },
+    "Change grade or number…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ret karakter eller nummer…"
+          }
+        }
+      }
+    },
+    "Change one of them…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ret et af dem…"
           }
         }
       }
@@ -694,12 +794,62 @@
         }
       }
     },
+    "Condition of %lld cards that aren't graded" : {
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stand på %lld kort, der ikke er gradet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stand på %lld kort, der ikke er gradede"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Condition of %lld card that isn't graded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Condition of %lld cards that aren't graded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fortsæt"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiér"
           }
         }
       }
@@ -876,6 +1026,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Henter dine kort…"
+          }
+        }
+      }
+    },
+    "Graded card" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradet kort"
+          }
+        }
+      }
+    },
+    "Graded copies" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradede eksemplarer"
+          }
+        }
+      }
+    },
+    "Graded…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradet…"
           }
         }
       }
@@ -1210,6 +1390,16 @@
         }
       }
     },
+    "Not graded" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke gradet"
+          }
+        }
+      }
+    },
     "Not in your portfolio" : {
       "localizations" : {
         "da" : {
@@ -1260,6 +1450,36 @@
         }
       }
     },
+    "Number %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummer %@"
+          }
+        }
+      }
+    },
+    "Number on the label" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummer på etiketten"
+          }
+        }
+      }
+    },
+    "Numbers from %@ look like %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numre fra %1$@ ser sådan ud: %2$@"
+          }
+        }
+      }
+    },
     "Off" : {
       "localizations" : {
         "da" : {
@@ -1300,6 +1520,16 @@
         }
       }
     },
+    "One of them is graded…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et af dem er gradet…"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "localizations" : {
         "da" : {
@@ -1310,12 +1540,42 @@
         }
       }
     },
+    "Opens the page at %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner siden hos %@"
+          }
+        }
+      }
+    },
     "Opens the Settings app" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Åbner appen Indstillinger"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valgfrit"
+          }
+        }
+      }
+    },
+    "Optional, such as %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valgfrit, f.eks. %@"
           }
         }
       }
@@ -1450,6 +1710,16 @@
         }
       }
     },
+    "Price of a card that isn't graded" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris for et kort, der ikke er gradet"
+          }
+        }
+      }
+    },
     "Price per card" : {
       "localizations" : {
         "da" : {
@@ -1540,6 +1810,26 @@
         }
       }
     },
+    "Remove the grading" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern gradingen"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gem"
+          }
+        }
+      }
+    },
     "Saved scans" : {
       "localizations" : {
         "da" : {
@@ -1566,6 +1856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan et kort"
+          }
+        }
+      }
+    },
+    "Scan the code on the label" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan koden på etiketten"
           }
         }
       }
@@ -1950,6 +2250,16 @@
         }
       }
     },
+    "There is no camera here. You can still type the number." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der er intet kamera her. Du kan stadig skrive nummeret."
+          }
+        }
+      }
+    },
     "There is no exchange rate for %@, so prices are shown in euros." : {
       "localizations" : {
         "da" : {
@@ -1996,6 +2306,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De hentes igen, når der er brug for dem. Indtil da viser kortene navn og nummer."
+          }
+        }
+      }
+    },
+    "This code doesn't have a number from %@. You can type it instead." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koden har ikke et nummer fra %@. Du kan skrive det i stedet."
+          }
+        }
+      }
+    },
+    "This code isn't from a grading company. You can type the number instead." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koden er ikke fra et gradingfirma. Du kan skrive nummeret i stedet."
+          }
+        }
+      }
+    },
+    "This number is already on another copy: %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummeret står allerede på et andet eksemplar: %@"
           }
         }
       }
@@ -2230,6 +2570,16 @@
         }
       }
     },
+    "You can still type the number." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan stadig skrive nummeret."
+          }
+        }
+      }
+    },
     "You don't have a user on this server. Ask the one who runs it." : {
       "localizations" : {
         "da" : {
@@ -2300,12 +2650,62 @@
         }
       }
     },
+    "You no longer have it as %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har det ikke længere som %@"
+          }
+        }
+      }
+    },
     "You only have %lld in this version" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du har kun %lld i den version"
+          }
+        }
+      }
+    },
+    "You only have %lld that isn't graded" : {
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Du har kun %lld, der ikke er gradet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Du har kun %lld, der ikke er gradede"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You only have %lld that isn't graded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You only have %lld that aren't graded"
+                }
+              }
+            }
           }
         }
       }

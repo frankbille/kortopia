@@ -33,13 +33,13 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kortopia bruger kameraet til at genkende dine kort. Billederne bliver på denne enhed."
+            "value" : "Kortopia bruger kameraet til at genkende dine kort og til at læse koden på etiketten på et gradet kort. Billederne bliver på denne enhed."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kortopia uses the camera to recognise your cards. Pictures stay on this device."
+            "value" : "Kortopia uses the camera to recognise your cards and to read the code on the label of a graded card. Pictures stay on this device."
           }
         }
       }
