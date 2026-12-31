@@ -14,6 +14,7 @@ public enum CardGeometry {
     static let numberRight = CGRect(x: 0.48, y: 0.015, width: 0.51, height: 0.085)
     /// Where there is most text: the attacks or the rules, whatever the kind of card.
     static let text = CGRect(x: 0.04, y: 0.08, width: 0.92, height: 0.42)
+    static let name = CGRect(x: 0.02, y: 0.86, width: 0.80, height: 0.13)
     /// Raise when `size`, `art` or `full` change: the index must then be rebuilt.
     static let version = 1
     static let visionRevision = VNGenerateImageFeaturePrintRequestRevision2

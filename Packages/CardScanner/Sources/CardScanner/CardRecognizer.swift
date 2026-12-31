@@ -22,10 +22,12 @@ public struct FrameResult: Sendable {
     public var otherLanguages: [Card] = []
     /// It is written with something that no card like it is: `script` says what.
     public var foreign = false
-    /// When it is `foreign`: cards in other languages with the same picture. None if none is alike enough to be sure of that.
-    public var samePicture: [Candidate] = []
     /// A card in a language that is ruled out looks much more like it than the candidates, so what they look like says nothing.
     public var outdone = false
+    /// Cards in other languages with the very same picture, when the card itself isn't there: it is `foreign`, or has `otherNumber`.
+    public var samePicture: [Candidate] = []
+    /// A number that none of `samePicture` has, when the text can't be read.
+    public var otherNumber: String?
     public var usedEdges = false
     public var edgesMs = 0.0, artMs = 0.0, numberMs = 0.0, scriptMs = 0.0
 
@@ -125,6 +127,12 @@ public final class CardRecognizer: Sendable {
         }
         t = Self.now()
         languages.settle(into: &result, sharing: sharing)
+        result.artMs += Self.now() - t
+        t = Self.now()
+        // Nothing waits for this: it is only looked at when the card isn't there.
+        try languages.findPicture(into: &result, setSizes: index.setSizes, sharing: sharing) { try readNames(crops[best.crop]) }
+        result.scriptMs += Self.now() - t
+        t = Self.now()
         // The straightened outline when there is one: there the stamp is where it should be.
         let alike = result.sharing + [result.candidates.first?.card, result.confirmed].compactMap { $0 }
         if alike.contains(where: \.stamped), !alike.allSatisfy(\.stamped) { result.stamped = StampDetector.find(in: crops[crops.count - 1]) }
@@ -174,6 +182,17 @@ public final class CardRecognizer: Sendable {
         r.regionOfInterest = CardGeometry.text
         try VNImageRequestHandler(cgImage: card).perform([r])
         return CardScript(of: (r.results ?? []).compactMap { $0.topCandidates(1).first?.string })
+    }
+
+    /// What is written at the top of the card, among it the name.
+    private func readNames(_ card: CGImage) throws -> [String] {
+        let r = VNRecognizeTextRequest()
+        r.recognitionLevel = .accurate
+        r.usesLanguageCorrection = false
+        r.recognitionLanguages = ["zh-Hans", "zh-Hant", "ja-JP", "en-US"]
+        r.regionOfInterest = CardGeometry.name
+        try VNImageRequestHandler(cgImage: card).perform([r])
+        return (r.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 
     private func findCard(in frame: CIImage, near guide: CGRect) throws -> VNRectangleObservation? {
