@@ -124,7 +124,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     /// What a recognised frame adds to those before it. Call on `queue`.
     func decide(_ result: FrameResult, frame: CIImage, numberOnly: [String: Card], setSizes: Set<Int>, barePrinted: Set<String> = []) {
         let before = tracker
-        let event = tracker.feed(result, numberOnly: numberOnly, now: CardRecognizer.now())
+        let event = tracker.feed(result, numberOnly: numberOnly, setSizes: setSizes, barePrinted: barePrinted, now: CardRecognizer.now())
         let unknown = tracker.unknownNumber(setSizes: setSizes, barePrinted: barePrinted)
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign,
                                 samePicture: tracker.samePicture)

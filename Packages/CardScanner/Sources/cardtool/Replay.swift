@@ -153,7 +153,7 @@ func scan(_ n: Int, prefix: String, flags: Set<String>, languages: [String], out
             func seen() -> String {
                 "sim \(r.candidates.first?.similarity ?? 0) margin \(r.margin) read \(r.printed) script \(r.script?.rawValue ?? "-")"
             }
-            switch tracker.feed(r, numberOnly: numberOnly, now: 0) {
+            switch tracker.feed(r, numberOnly: numberOnly, setSizes: index.setSizes, barePrinted: index.barePrinted, now: 0) {
             case .none, .abandoned:
                 scanned.note = seen()
                 continue

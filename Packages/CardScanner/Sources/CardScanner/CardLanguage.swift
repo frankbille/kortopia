@@ -257,10 +257,20 @@ struct Languages {
         let lists = lists.filter { possible.contains($0[0].card.language) }
         result.candidates = Array(lists.joined().sorted { $0.similarity > $1.similarity }.prefix(lists.count > 1 ? 50 : 25))
         guard let top = result.candidates.first, let best = self.top else { return }
+        // The cards whose number was read: among the near matches and the cards found by their number, in a language
+        // that is still possible, whatever rank the picture search gave them. Too far behind to confirm gates
+        // accepting them, not asking about them.
+        let numbers = readable(for: top.card)
+        func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
+        let found = (lists.flatMap(Self.near) + byNumber.filter { possible.contains($0.card.language) }).sorted { $0.similarity > $1.similarity }
+        result.readCards = found.filter { read($0.card) }
         // What the text is written with has ruled out the languages where cards look much more like it, so the one that is left doesn't have it.
         // Its number may still say that it does, if the picture isn't too far off.
         // A language that has a card with the same picture has it after all: only this one's picture is a poorer one there.
-        if best.similarity - top.similarity >= Self.artworkBehind, !confirmed.contains(where: { possible.contains($0.card.language) }),
+        // A number read with four digits before the line says so too: it names one card per set, looked up by number,
+        // so it is asked about rather than ruled out. A number that only fits a near match may be another card's.
+        let lookedUp = byNumber.contains { possible.contains($0.card.language) && read($0.card) }
+        if !lookedUp, best.similarity - top.similarity >= Self.artworkBehind, !confirmed.contains(where: { possible.contains($0.card.language) }),
            !self.sharing.contains(where: { possible.contains($0.language) }) {
             result.outdone = true
             return
@@ -275,10 +285,6 @@ struct Languages {
         // number has no twin, while the card whose number was read does. It is compared with that card's own likeness, not the top match's:
         // an unrelated card with the same number is further behind than a real twin.
         let language = top.card.language, numbered = confirmed.contains { possible.contains($0.card.language) }
-        let numbers = readable(for: top.card)
-        func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
-        // The card whose number was read: among the near matches and the cards found by their number, in a language that is still possible.
-        let found = (lists.flatMap(Self.near) + byNumber.filter { possible.contains($0.card.language) }).sorted { $0.similarity > $1.similarity }
         let wouldConfirm = found.first { $0.similarity > best.similarity - Self.numberBehind && read($0.card) }?.card ?? result.sharing.first(where: read)
         let readSimilarity = wouldConfirm.map { card in found.first { $0.card.id == card.id }?.similarity ?? likeness(card) ?? top.similarity } ?? top.similarity
         // The text says Chinese without the kind, or couldn't be read at all: a twin must be among the choices.

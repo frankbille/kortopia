@@ -79,8 +79,10 @@ public struct ScanTracker: Sendable {
 
     /// - Parameters:
     ///   - numberOnly: `CardIndex.numberOnly`.
+    ///   - setSizes: `CardIndex.setSizes`, and `barePrinted`: `CardIndex.barePrinted`, to know when a message about
+    ///     a number from a set that isn't there is shown instead.
     ///   - now: milliseconds, e.g. `CardRecognizer.now()`.
-    public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], now: Double) -> Event {
+    public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], setSizes: Set<Int>, barePrinted: Set<String>, now: Double) -> Event {
         showsOther = false
         if r.foreign || r.outdone { return unknown(r, numberOnly, now) }
         if let card = r.confirmed ?? r.candidates.first?.card, r.script == nil || r.script == .chinese {
@@ -234,7 +236,20 @@ public struct ScanTracker: Sendable {
             guard top.card.printed != nil else { return n.value >= 2 && n.key.contains("/") }
             return n.value >= 2 || (n.key.contains(" ") && n.key.split(separator: " ").first != code)
         }
-        guard !contradicted || numbered else { return .none }
+        if contradicted && !numbered {
+            // Don't accept on the artwork alone, but never stay silent either: when no message is shown, ask after
+            // a few frames, with the card whose number was read first, then the cards the picture points to.
+            guard attemptFrames >= Self.chooseFrames, foreign == nil, samePicture.isEmpty,
+                  unknownNumber(setSizes: setSizes, barePrinted: barePrinted) == nil else { return .none }
+            let read = unique(r.readCards.map(\.card) + (r.candidates.map(\.card) + r.sharing).filter { card in
+                card.printed.map(r.printed.contains) == true
+            })
+            let choices = unique(read + ties + r.sharing)
+            settled = Set(alike + choices.map(\.id))
+            endAttempt(now)
+            restart()
+            return .choose(Array(choices.prefix(Self.choices)))
+        }
         if streak >= Self.artFrames && onlyOne { return accept(top.card, .artwork, alike, now) }
         var offered = unique((numbered ? r.candidates.map(\.card) : ties) + r.sharing)
         if stampSeen {

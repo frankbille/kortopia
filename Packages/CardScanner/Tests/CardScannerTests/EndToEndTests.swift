@@ -69,7 +69,7 @@ private let featurePrintAvailable = (try? CardRecognizer().fingerprints(drawCard
 
         var tracker = ScanTracker(), accepted: Card?
         for _ in 0..<ScanTracker.artFrames {
-            if case .accept(let c, _) = tracker.feed(result, numberOnly: index.numberOnly, now: 0) { accepted = c }
+            if case .accept(let c, _) = tracker.feed(result, numberOnly: index.numberOnly, setSizes: index.setSizes, barePrinted: index.barePrinted, now: 0) { accepted = c }
         }
         #expect(accepted == cards[2])
     }

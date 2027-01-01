@@ -12,6 +12,10 @@ public struct FrameResult: Sendable {
     public var gemPackPrinted: [String] = []
     /// The card whose printed number was read and whose artwork also looks right.
     public var confirmed: Card?
+    /// Cards whose printed number was read, with their own similarity to the frame, whatever rank the picture
+    /// search gave them: among the near matches, or looked up by number (Gem Packs). Being too far behind to
+    /// confirm gates accepting them, not asking about them.
+    public var readCards: [Candidate] = []
     /// Cards with the same artwork as the confirmed card, or else the best match.
     public var sharing: [Card] = []
     /// The anniversary stamp was seen. Only looked for when that decides between cards with the same artwork or number.

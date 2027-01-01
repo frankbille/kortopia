@@ -35,11 +35,13 @@ private let empty = frame([(c, 0.3)])
 private struct Run {
     var tracker = ScanTracker()
     var numberOnly: [String: Card] = [:]
+    var setSizes: Set<Int> = [98, 24, 165, 198]
+    var barePrinted: Set<String> = []
 
     /// Events other than `.none`, with the frame (from 1) they came on.
     mutating func feed(_ r: FrameResult, times: Int = 1) -> [(Int, ScanTracker.Event)] {
         (1...times).compactMap { i in
-            let e = tracker.feed(r, numberOnly: numberOnly, now: Double(i))
+            let e = tracker.feed(r, numberOnly: numberOnly, setSizes: setSizes, barePrinted: barePrinted, now: Double(i))
             return e == .none ? nil : (i, e)
         }
     }
@@ -107,9 +109,13 @@ struct AcceptByArtwork {
 
     @Test func aNumberReadTwiceThatIsNotThisCardsBlocksIt() {
         var run = Run()
-        #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["9/198"])) == [])
-        #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["9/198"])) == [])
-        #expect(run.events(frame([(a, 0.9), (b, 0.6)]), times: 10) == [])
+        // The number still blocks the artwork accept, but the app must not stay silent: after a few frames it asks.
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["9/198"]), times: 2) == [])
+        let events = run.feed(frame([(a, 0.9), (b, 0.6)]), times: 20)
+        #expect(events.map(\.0) == [10])
+        #expect(events.map(\.1) == [.choose([a])])
+        // Only once while the card stays.
+        #expect(run.events(frame([(a, 0.9), (b, 0.6)]), times: 20) == [])
     }
 
     @Test func aNumberReadOnceDoesNot() {
@@ -546,10 +552,14 @@ struct SeveralLanguages {
         let events = run.feed(found, times: 40)
         #expect(events.map(\.0) == [2])
         #expect(events.map(\.1) == [.choose([right, versions[0], versions[1], versions[2], versions[3], versions[5]])])
-        // Without the lookup by number nothing is ever said, though the number is read in every frame.
-        run = Run()
+        // Without the lookup by number the read card is still among the choices: the app asks, with it first,
+        // instead of saying nothing though the number is read in every frame. The bare printed numbers say that
+        // no message about a set that isn't there is shown.
+        run = Run(barePrinted: Set(versions.compactMap(\.printed)))
         let blind = frame(likeness, read: ["105/9", "105"], sharing: versions, script: .chinese)
-        #expect(run.events(blind, times: 40) == [])
+        let blindEvents = run.feed(blind, times: 40)
+        #expect(blindEvents.map(\.0) == [12])
+        #expect(blindEvents.map(\.1) == [.choose([right, versions[0], versions[1], versions[2], versions[3], versions[5]])])
     }
 
     /// The text says which kind of Chinese it is, so a twin doesn't hold the number back.
@@ -863,5 +873,62 @@ struct PictureKnownInAnotherLanguage {
         let r = frame([(japanese, 0.92), (a, 0.65)], read: ["SVP 1"], script: .latin)
         #expect(run.events(r, times: 2) == [] && run.tracker.samePicture.isEmpty)
         #expect(run.events(r) == [.accept(promo, how: .numberOnly)])
+    }
+}
+
+/// A card whose number was read never ends without a card, a question or a message. Each way it could end
+/// in silence, with a test that fails while it does.
+struct NeverSilentWhenANumberIsRead {
+    private let versions = (1...6).map { Card(id: "zh-cn/v\($0)", name: "宝可梦", number: "v\($0)", setID: "s", setName: "Set", official: 0, printed: "10\($0)") }
+    private var likeness: [(Card, Float)] { versions.enumerated().map { ($0.element, 0.95 - 0.01 * Float($0.offset)) } }
+
+    /// The lookup by number finds the read card, but too far behind the best match to confirm it. That must not
+    /// end in silence either: ask, with the read card first among the choices.
+    @Test func readCardBeyondNumberBehindAsks() {
+        var run = Run(barePrinted: Set(versions.compactMap(\.printed)))
+        let r = frame(likeness, read: ["105/9", "105"], sharing: versions, script: .chinese,
+                      byNumber: [(versions[4], 0.50)], gemPack: ["105/9", "105"])
+        let events = run.feed(r, times: 40)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([versions[4], versions[0], versions[1], versions[2], versions[3], versions[5]])])
+        #expect(run.events(r, times: 40) == [])
+    }
+
+    /// The text rules out the language where the best matches are, and the number read names a card the lookup
+    /// by number found, too far behind them to confirm it. A read number says something, so this must not end
+    /// in silence: ask, with the read card first.
+    @Test func lookedUpCardBehindARuledOutLanguageAsks() {
+        let gem = card("g", printed: "2607/7", language: "zh-cn"), other = card("o", printed: "1/198", language: "ja")
+        let cn = card("c", printed: "3/198", language: "zh-cn")
+        // The set size after the line is known, so no message about a set that isn't there is shown.
+        var run = Run(setSizes: [7, 98, 198])
+        let r = frame([(other, 0.77), (cn, 0.60)], read: ["2607/7", "2607"], script: .simplified,
+                      byNumber: [(gem, 0.50)], gemPack: ["2607/7"])
+        let events = run.feed(r, times: 40)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([gem, cn])])
+        #expect(run.events(r, times: 40) == [])
+    }
+
+    /// When the number read is from a set that isn't there, the message about it is shown instead of a question.
+    @Test func aMessageShownInsteadOfAQuestion() {
+        var run = Run()
+        let r = frame([(a, 0.9), (b, 0.6)], read: ["9/77"])
+        #expect(run.events(r, times: 40) == [])
+        #expect(run.tracker.unknownNumber(setSizes: run.setSizes, barePrinted: run.barePrinted) == "9/77")
+    }
+
+    /// A rival's number read in an earlier frame blocks the accept, though every later frame reads only the read
+    /// card's number, with a clear lead in the picture.
+    @Test func aRivalsNumberReadEarlierBlocksTheAccept() {
+        let v1 = Card(id: "zh-tw/v1", name: "宝可梦", number: "v1", setID: "s", setName: "Set", official: 165, printed: "7/165")
+        let v2 = Card(id: "zh-tw/v2", name: "宝可梦", number: "v2", setID: "s", setName: "Set", official: 165, printed: "8/165")
+        var run = Run()
+        let both = frame([(v1, 0.95), (v2, 0.90)], read: ["7/165", "8/165"], sharing: [v1, v2], script: .chinese)
+        let mine = frame([(v1, 0.95), (v2, 0.90)], read: ["7/165"], sharing: [v1, v2], script: .chinese)
+        #expect(run.events(both) == [])
+        #expect(run.events(mine, times: 40) == [.choose([v1, v2])])
+        // Only once while the card stays.
+        #expect(run.events(mine, times: 40) == [])
     }
 }
