@@ -170,6 +170,8 @@ final class CardSearch {
     /// The index the searches use, and the catalog's change counter as it was when its build started.
     @ObservationIgnored private var index: CardFinder?
     @ObservationIgnored private var indexStamp: Int?
+    /// The same counter for the index that the cards shown were found in.
+    @ObservationIgnored private var foundStamp: Int?
     /// The build under way, if any. At most one at a time.
     @ObservationIgnored private var building: Build?
     /// Raised at every build and at every invalidation, so that a finished build that is no longer the current one is dropped.
@@ -226,12 +228,13 @@ final class CardSearch {
 
     /// Follows the catalog while the search is open: when it has changed since the lists were read, they are read anew,
     /// and the cards of a chosen set are dropped. An index made before the change is replaced in the background. The cards
-    /// shown are not searched again: they must not jump while somebody reads them. The lists follow live; their sort is
-    /// deterministic.
+    /// shown are not searched again: they must not jump while somebody reads them. A text that nothing was found for is, as
+    /// soon as there is a newer index. The lists follow live; their sort is deterministic.
     func follow(every: Duration = .seconds(2)) async {
         while !Task.isCancelled {
             try? await Task.sleep(for: every)
             guard !Task.isCancelled else { return }
+            if cards.isEmpty, searched == wanting, !wanting.allSatisfy(\.isWhitespace), foundStamp != indexStamp { await search(wanting) }
             let count = catalog.changeCount
             if let listsStamp, count == listsStamp {
                 rebuildIfStale()
@@ -319,17 +322,17 @@ final class CardSearch {
         }
         // With an index the answer comes from it at once, and a stale one is replaced in the background: a search never
         // waits for a build. Without an index the first build is awaited, with the spinner.
-        let finder: CardFinder
+        let finder: CardFinder, stamp: Int?
         if let ready = index {
             loading = false
-            finder = ready
+            (finder, stamp) = (ready, indexStamp)
             rebuildIfStale()
         } else {
             loading = true
             let build = building ?? startBuild()
             let built = await build.task.value
             land(built, mark: build.mark, stamp: build.stamp)
-            finder = built
+            (finder, stamp) = (built, build.stamp)
         }
         let setID = set?.id
         let found = await Task.detached(priority: .userInitiated) { [language] in
@@ -339,7 +342,7 @@ final class CardSearch {
         guard turn == latest else { return }
         loading = false
         guard !Task.isCancelled else { return }
-        (cards, searched) = (found, text)
+        (cards, searched, foundStamp) = (found, text, stamp)
     }
 
     /// Sees to it that an index is there or on its way: the first build is started when there is none, and a stale index is
