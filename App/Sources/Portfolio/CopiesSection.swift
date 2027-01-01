@@ -39,7 +39,13 @@ struct CopiesSection: View {
         } header: {
             header(versions, names)
         } footer: {
-            if copies.changedElsewhere { Text("Your portfolio has just changed. Check again.") }
+            let sources = copies.portfolio.total(of: lines).worth?.sources ?? []
+            if copies.changedElsewhere || !PriceCredit.of(sources).isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    PriceCredits(sources: sources, font: .footnote)
+                    if copies.changedElsewhere { Text("Your portfolio has just changed. Check again.") }
+                }
+            }
         }
         .onChange(of: lines) { copies.changed($0, $1) }
         .task(id: copies.changedElsewhere) {
@@ -52,7 +58,7 @@ struct CopiesSection: View {
     /// With one line, the line says it all.
     @ViewBuilder private func header(_ versions: [String], _ names: [String: String]) -> some View {
         let total = copies.portfolio.total(of: lines)
-        let help = total.worth?.calculated == true
+        let help = PriceHelpText(total.worth)
         if lines.count > 1 {
             let count = lines.reduce(0) { $0 + $1.count }
             // A condition is only for those that aren't graded.
@@ -78,7 +84,7 @@ struct CopiesSection: View {
                 .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 // Large enough to hit, without making the header taller.
                 .padding(.vertical, -13)
-                if help { PriceHelpButton(showHelp: priceHelp) }
+                if !help.isEmpty { PriceHelpButton(text: help, showHelp: priceHelp) }
             }
             let amount = VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                 Text(verbatim: total.worth.map { priceText.worth($0) } ?? "").foregroundStyle(.primary).monospacedDigit()
@@ -91,10 +97,10 @@ struct CopiesSection: View {
             } else {
                 HStack(alignment: total.unpriced > 0 ? .firstTextBaseline : .center) { title; Spacer(); amount }
             }
-        } else if help {
+        } else if !help.isEmpty {
             HStack(spacing: 0) {
-                Text("Price by condition")
-                PriceHelpButton(showHelp: priceHelp)
+                Text(help.byGrade ? "Price by grade" : "Price by condition")
+                PriceHelpButton(text: help, showHelp: priceHelp)
             }
         }
     }

@@ -186,7 +186,7 @@ struct CurrencyChoices {
         let days = SampleData.rates.day
         func seen() -> ([PortfolioEntry.ID], Portfolio.Totals, [ValueGraph.Point]) {
             let totals = owned.totals
-            let graph = ValueGraph([PortfolioDay(day: days, value: 100, fromPrices: nil)], now: Int((totals.value * 100).rounded()), priceDay: days,
+            let graph = ValueGraph([PortfolioDay(day: days, value: 100, fromPrices: nil)], now: totals.value * 100, priceDay: days,
                                    today: Day(number: days.number + 1), period: .all) { _ in 0 }
             return (owned.list(.init(.value)).map(\.id), totals, graph.points)
         }

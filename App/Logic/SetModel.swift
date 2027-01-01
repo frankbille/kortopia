@@ -85,11 +85,10 @@ final class SetModel: Hashable {
     func worth(_ item: Item) -> Portfolio.Worth? {
         guard item.owned else {
             let price = portfolio.prices[item.id]?.price(for: item.card.versions.first ?? "")
-            return price?.cents.map { Portfolio.Worth(cents: $0, calculated: false) }
+            return price?.cents.map { Portfolio.Worth(cents: Double($0), calculated: false) }
         }
         let worths = item.entries.compactMap(portfolio.worth(of:))
-        if worths.isEmpty { return nil }
-        return Portfolio.Worth(cents: worths.reduce(0) { $0 + $1.cents }, calculated: worths.contains(where: \.calculated))
+        return worths.first.map { worths.dropFirst().reduce($0, +) }
     }
 
     /// Whether the price has come, also when there turned out to be none.

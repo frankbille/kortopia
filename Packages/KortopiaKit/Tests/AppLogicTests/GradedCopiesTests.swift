@@ -155,13 +155,13 @@ struct GradedCopies {
             return
         }
         let total = expected.reduce(0, +)
-        #expect(rig.owned.worth(of: entry)?.cents == total)
-        #expect(rig.owned.total(of: rig.lines).worth?.cents == total)
+        #expect(rig.owned.worth(of: entry)?.cents == Double(total))
+        #expect(rig.owned.total(of: rig.lines).worth?.cents == Double(total))
         #expect(rig.owned.totals.value == Double(total) / 100)
         #expect(rig.owned.worth(addedAfter: Day(Date(timeIntervalSince1970: 0))) == total)
         for copy in entry.copies {
-            let worth = rig.owned.worth(of: pineco.id, version: "normal", condition: copy.condition, graded: copy.grading != nil)
-            #expect(worth?.cents == server(price, copy.condition, graded: copy.grading != nil))
+            let worth = rig.owned.price(of: pineco.id, version: "normal", condition: copy.condition, grading: copy.grading)?.worth
+            #expect(worth?.cents == server(price, copy.condition, graded: copy.grading != nil).map(Double.init))
             if copy.grading != nil { #expect(worth?.calculated == false) }
         }
     }
@@ -170,11 +170,11 @@ struct GradedCopies {
         let rig = try Rig([("poor", psa()), ("poor", psa("10")), ("good", psa("10")), ("poor", nil)])
         let parts = rig.lines.compactMap(rig.owned.part)
         #expect(parts == [
-            .init(code: "", count: 2, price: 1000, each: 1000, share: nil, graded: true),
-            .init(code: "", count: 1, price: 1000, each: 1000, share: nil, graded: true),
-            .init(code: "poor", count: 1, price: 1000, each: 300, share: 30, graded: false),
+            .init(count: 2, copy: CopyPrice(price: 1000, cents: 1000, basis: .asUngraded)),
+            .init(count: 1, copy: CopyPrice(price: 1000, cents: 1000, basis: .asUngraded)),
+            .init(count: 1, copy: CopyPrice(price: 1000, cents: 300, basis: .condition(30))),
         ])
-        #expect(rig.owned.total(of: Array(rig.lines.prefix(2))).worth == Portfolio.Worth(cents: 3000, calculated: false))
+        #expect(rig.owned.total(of: Array(rig.lines.prefix(2))).worth == Portfolio.Worth(cents: 3000, calculated: false, asUngraded: true))
         let english = inEuro("en_US")
         #expect(parts.map(english.explanation) == ["€10.00 each · price of a card that isn't graded", "Price of a card that isn't graded",
                                                    "30% of €10.00"])

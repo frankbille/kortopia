@@ -99,7 +99,7 @@ struct TradeRow: View {
                 .foregroundStyle(row.worth == nil ? .secondary : .primary)
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 .layoutPriority(1)
-            if row.card.grading != nil, row.worth != nil { AsUngraded() }
+            if row.worth?.asUngraded == true { AsUngraded() }
         }
     }
 }
@@ -144,7 +144,7 @@ extension Trade.Comparison.Row {
             parts.append(CardCondition.name(card.condition))
         }
         parts.append(CardCell.spoken(worth, known: known, priceText))
-        if card.grading != nil, worth != nil { parts.append(String(localized: "as ungraded")) }
+        if worth?.asUngraded == true { parts.append(String(localized: "as ungraded")) }
         if card.numberOnly { parts.append(String(localized: "Check the number: this card has no picture to compare")) }
         return CardLabel.list([AttributedString(card.side.name), card.card.spokenName] + parts.map { AttributedString($0) })
     }

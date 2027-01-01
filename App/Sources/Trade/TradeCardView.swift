@@ -43,14 +43,17 @@ struct TradeCardView: View {
                         Text(verbatim: CardCell.value(row.worth, known: row.known, priceText)).monospacedDigit()
                             .foregroundStyle(row.worth == nil ? .secondary : .primary)
                             .fontWeight(row.worth == nil ? .regular : .bold)
-                        if row.card.grading != nil, row.worth != nil { AsUngraded() }
+                        if row.worth?.asUngraded == true { AsUngraded() }
                     }
                 }
                 .frame(minHeight: 44)
                 // One element: the label is otherwise also read by itself.
                 .accessibilityRepresentation {
                     Text(verbatim: "\(String(localized: "Price")), \(CardCell.spoken(row.worth, known: row.known, priceText))"
-                         + (row.card.grading != nil && row.worth != nil ? ", " + String(localized: "as ungraded") : ""))
+                         + (row.worth?.asUngraded == true ? ", " + String(localized: "as ungraded") : ""))
+                }
+                if let sources = row.worth?.sources, !PriceCredit.of(sources).isEmpty {
+                    PriceCredits(sources: sources).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, -8).padding(.bottom, 12)
                 }
             }
             .padding(.horizontal, 16)

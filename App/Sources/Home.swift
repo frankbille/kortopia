@@ -43,13 +43,14 @@ final class Home {
         start.load(catalog, store)
         let known = KnownCards(catalog: catalog, store: store) { [pipeline = start.pipeline] in pipeline.use($0, isWhole: $1) }
         let portfolio = Portfolio(catalog: catalog) { try accounts.portfolio(of: account) }
-        let history = ValueHistory(database: portfolio.database)
+        let history = ValueHistory(database: portfolio.database, catalog: catalog)
         let currency = CurrencyModel(catalog: catalog, defaults: .standard)
+        portfolio.rates = { currency.rates }
         let cardList = CardList(catalog: catalog)
         let images = CardImages(catalog: catalog, store: CardImageStore(folder: folder.appending(path: "pictures"), server: connection))
         let engine = SyncEngine(server: connection, portfolio: portfolio.database, catalog: catalog, fingerprints: store, came: { _ in await known.came() }) { data in
             switch data {
-            case .portfolio: await portfolio.reload()
+            case .portfolio, .gradedPrices: await portfolio.reload()
             case .values: await history.reload()
             case .prices: await portfolio.prices.reload()
             case .cards:
@@ -94,8 +95,10 @@ final class Home {
         (self.account, self.portfolio, self.catalog, self.images, self.sync) = (account, portfolio, catalog, images, sync)
         (accounts, connection, engine, store) = (nil, nil, nil, nil)
         cardList = CardList(catalog: catalog)
-        currency = CurrencyModel(catalog: catalog, defaults: .standard)
-        history = ValueHistory(database: portfolio.database)
+        let currency = CurrencyModel(catalog: catalog, defaults: .standard)
+        portfolio.rates = { currency.rates }
+        self.currency = currency
+        history = ValueHistory(database: portfolio.database, catalog: catalog)
         scanner = Scanner(portfolio: portfolio, known: known, start: ScannerStart())
         scanner.begin { [weak self] in self?.scannerIsReady() }
     }

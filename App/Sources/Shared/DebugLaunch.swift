@@ -33,6 +33,7 @@ import Foundation
 /// Ids can begin with a language, as in `-card ja/SV2a-025` and `-set ja/SV2a`. In trade mode `-card <id,id>` puts those on top of our
 /// side, `trade` also scans the first last, and `trade-list` is then our list.
 /// `-invented YES` has only cards that don't exist in the portfolio, in the set moss1: moss1-012 has one copy, moss1-034 five and moss1-051 forty.
+/// Two of its graded copies have a price for their grade, moss1-095 and moss1-097; `-graded none` is as before there were any such prices.
 /// `number-only` is the card that `scan` shows, recognised by its number alone. `wrong-card` is the search after "Wrong card" for the card that `scan` shows.
 /// `search` is the search by hand open on the scan screen, `search-chosen` the same with a series and a set chosen, `picked` the panel with
 /// the card of `-card` chosen by hand (`-add YES` also adds it), and `trade-picked` the same card in trade mode. `search-bench` measures the search with 60,000 invented cards and shows the times.
@@ -57,6 +58,7 @@ enum DebugLaunch {
     static let pictures = value("pictures")
     static let history = value("history").flatMap { Int($0) } ?? 500
     static let add = value("add") != nil
+    static let graded = value("graded")
     static let invented = value("invented") != nil
     static let avatar = value("avatar") != nil
     static let share = value("share").flatMap(Double.init)

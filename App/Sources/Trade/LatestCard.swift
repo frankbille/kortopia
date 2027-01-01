@@ -96,7 +96,7 @@ struct LatestCard: View {
             Text(verbatim: CardCell.value(row.worth, known: row.known, priceText))
                 .foregroundStyle(row.worth == nil ? .secondary : .primary)
             // Where it is narrow, the price shrinks a little rather than leaving this unsaid.
-            if row.card.grading != nil, row.worth != nil { AsUngraded().layoutPriority(1) }
+            if row.worth?.asUngraded == true { AsUngraded().layoutPriority(1) }
         }
         .font(.title3.weight(row.worth == nil ? .regular : .bold))
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)

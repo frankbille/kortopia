@@ -13,16 +13,19 @@ struct TradePanel: View {
 
     /// Larger text needs more, out of what the panel has grown by.
     private var totalHeight: CGFloat { (60 * min(max(textScale, 1), 1.15)).rounded() }
+    /// Of the credit under the totals. It takes the place of the room that is there without it, and little more: the latest card needs the rest.
+    private static let creditHeight = 15.0
     /// Of the seesaw and the totals, with the room under them.
-    private var bottomHeight: CGFloat { totalHeight + 56 }
+    private func bottomHeight(_ credited: Bool) -> CGFloat { totalHeight + (credited ? 46 + Self.creditHeight : 56) }
 
     var body: some View {
         let comparison = trade.comparison
         let open = trade.list
         let frame = open == nil ? layout.panel : layout.drawer
         let choosing = if case .choose = model.state { true } else { false }
+        let bottomHeight = bottomHeight(!PriceCredit.of(comparison.ours.sources.union(comparison.theirs.sources)).isEmpty)
         ZStack {
-            upper(comparison, open, choosing: choosing)
+            upper(comparison, open, choosing: choosing, bottomHeight: bottomHeight)
                 .frame(width: frame.width, height: frame.height)
                 // A list that grows or shrinks never shows over the seesaw and the totals.
                 .mask { Rectangle().padding(.bottom, choosing ? 0 : bottomHeight) }
@@ -41,7 +44,7 @@ struct TradePanel: View {
         .accessibilityAction(.escape) { trade.list = nil }
     }
 
-    @ViewBuilder private func upper(_ comparison: Trade.Comparison, _ open: TradeCard.Side?, choosing: Bool) -> some View {
+    @ViewBuilder private func upper(_ comparison: Trade.Comparison, _ open: TradeCard.Side?, choosing: Bool, bottomHeight: CGFloat) -> some View {
         if choosing {
             ResultPanel(model: model).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         } else {
@@ -89,7 +92,11 @@ struct TradePanel: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 10)
-        .padding(.bottom, 10)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) {
+            PriceCredits(sources: comparison.ours.sources.union(comparison.theirs.sources), font: .caption2)
+                .dynamicTypeSize(...DynamicTypeSize.large).frame(height: Self.creditHeight)
+        }
         .contentShape(.rect)
         .highPriorityGesture(swipe)
     }

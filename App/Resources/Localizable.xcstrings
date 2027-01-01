@@ -14,6 +14,16 @@
         }
       }
     },
+    "%@ each · price for this grade from %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ pr. stk. · pris for denne karakter fra %2$@"
+          }
+        }
+      }
+    },
     "%@ each · price of a card that isn't graded" : {
       "localizations" : {
         "da" : {
@@ -394,12 +404,12 @@
         }
       }
     },
-    "A company has judged the card, given it a grade and sealed it in a plastic case. Choose the company and the grade that are on the label.\n\nThe number is on the label too. Tap it afterwards to see the company's own page about it. A label can be copied, so compare the card and the grade with yours.\n\nThere are no prices for graded cards yet, so the price is that of a card that isn't graded." : {
+    "A company has judged the card, given it a grade and sealed it in a plastic case. Choose the company and the grade that are on the label.\n\nThe number is on the label too. Tap it afterwards to see the company's own page about it. A label can be copied, so compare the card and the grade with yours.\n\nThe price is the one for that company and grade, when there is one. Otherwise it is that of a card that isn't graded." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Et firma har vurderet kortet, givet det en karakter og forseglet det i et plastiketui. Vælg firmaet og karakteren, der står på etiketten.\n\nNummeret står også på etiketten. Tryk på det bagefter for at se firmaets egen side om det. En etiket kan kopieres, så sammenlign kortet og karakteren med dit.\n\nDer er ingen priser på gradede kort endnu, så prisen er for et kort, der ikke er gradet."
+            "value" : "Et firma har vurderet kortet, givet det en karakter og forseglet det i et plastiketui. Vælg firmaet og karakteren, der står på etiketten.\n\nNummeret står også på etiketten. Tryk på det bagefter for at se firmaets egen side om det. En etiket kan kopieres, så sammenlign kortet og karakteren med dit.\n\nPrisen er den for det firma og den karakter, når den findes. Ellers er det prisen for et kort, der ikke er gradet."
           }
         }
       }
@@ -1780,6 +1790,26 @@
         }
       }
     },
+    "Price by grade" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris efter karakter"
+          }
+        }
+      }
+    },
+    "Price for this grade from %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris for denne karakter fra %@"
+          }
+        }
+      }
+    },
     "Price not fetched yet" : {
       "localizations" : {
         "da" : {
@@ -2286,6 +2316,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filen er beskadiget."
+          }
+        }
+      }
+    },
+    "The price for a grade is what cards with the same grade from the same company sell for. It is renewed every few days, so it can be some days old. When there is none, the price is that of a card that isn't graded." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prisen for en karakter er, hvad kort med samme karakter fra samme firma sælges for. Den opdateres med få dages mellemrum, så den kan godt være nogle dage gammel. Hvis der ikke er nogen, vises prisen for et kort, der ikke er gradet."
           }
         }
       }

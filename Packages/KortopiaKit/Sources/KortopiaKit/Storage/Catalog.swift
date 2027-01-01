@@ -190,6 +190,15 @@ public final class Catalog: Sendable {
             // only for the search, and what is there goes on being shown, found and scanned while they come.
             for name in ["cards", "cards-other"] { try FeedPosition.startOver(db, name) }
         }
+        // What one euro was worth on earlier days, for amounts that were worked out in another currency then.
+        migrator.registerMigration("rateDays") { db in
+            try db.create(table: "rateDay", options: .withoutRowID) { t in
+                t.column("currency", .text).notNull()
+                t.column("day", .integer).notNull()
+                t.column("perEuro", .double).notNull()
+                t.primaryKey(["currency", "day"])
+            }
+        }
         return migrator
     }
 
@@ -327,7 +336,53 @@ public final class Catalog: Sendable {
         return (rates, row["tag"])
     }
 
+    /// Of earlier days, in these currencies.
+    public func rateHistory(of currencies: Set<String>) -> RateHistory { (try? db.read { try Self.rateHistory($0, currencies) }) ?? RateHistory() }
+
+    /// The same without holding up the caller.
+    public func currentRateHistory(of currencies: Set<String>) async -> RateHistory {
+        (try? await db.read { try Self.rateHistory($0, currencies) }) ?? RateHistory()
+    }
+
+    private static func rateHistory(_ db: Database, _ currencies: Set<String>) throws -> RateHistory {
+        guard !currencies.isEmpty else { return RateHistory() }
+        let rows = try Row.fetchAll(db, sql: "SELECT day, currency, perEuro FROM rateDay WHERE currency IN (\(databaseQuestionMarks(count: currencies.count)))",
+                                    arguments: StatementArguments(Array(currencies)))
+        return RateHistory(rows.map { (Day(number: $0[0]), $0[1], $0[2]) })
+    }
+
+    /// The newest day whose rates are here. Nil: none are.
+    func newestRateDay() async throws -> Day? {
+        try await db.read { try Int.fetchOne($0, sql: "SELECT MAX(day) FROM rateDay").map(Day.init(number:)) }
+    }
+
     // MARK: Writing
+
+    /// Each day in place of what there was of it. Whether anything became different.
+    func save(_ history: [ExchangeRates]) async throws -> Bool {
+        try await db.write { db in
+            func saved(_ day: Day) throws -> [String: Double] {
+                Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: "SELECT currency, perEuro FROM rateDay WHERE day = ?", arguments: [day.number])
+                    .map { ($0[0] as String, $0[1] as Double) })
+            }
+            let newest = try Int.fetchOne(db, sql: "SELECT MAX(day) FROM rateDay")
+            var different = false
+            for rates in history {
+                let new = Dictionary(uniqueKeysWithValues: rates.rates.keys.filter { $0 != "EUR" }.compactMap { code in rates.perEuro(code).map { (code, $0) } })
+                // Most of them are new, and only the newest one comes again.
+                if let newest, rates.day.number <= newest {
+                    if try saved(rates.day) == new { continue }
+                    // A scan of a few thousand short rows, for a day that was corrected.
+                    try db.execute(sql: "DELETE FROM rateDay WHERE day = ?", arguments: [rates.day.number])
+                }
+                different = true
+                for (code, perEuro) in new {
+                    try db.cachedStatement(sql: "INSERT OR REPLACE INTO rateDay (currency, day, perEuro) VALUES (?, ?, ?)").execute(arguments: [code, rates.day.number, perEuro])
+                }
+            }
+            return different
+        }
+    }
 
     /// Whether they are other rates than before.
     func save(_ rates: ExchangeRates, tag: String?) async throws -> Bool {
@@ -420,6 +475,17 @@ public final class Catalog: Sendable {
         try db.write { try Self.write($0, rates, tag: nil) }
     }
 
+    /// The rates of earlier days.
+    public func store(_ history: [ExchangeRates]) throws {
+        try db.write { db in
+            for rates in history {
+                for (code, _) in rates.rates {
+                    try db.execute(sql: "INSERT OR REPLACE INTO rateDay (currency, day, perEuro) VALUES (?, ?, ?)", arguments: [code, rates.day.number, rates.perEuro(code)])
+                }
+            }
+        }
+    }
+
     public func store(_ prices: CardPrices) throws {
         try db.write { db in
             for price in prices.prices {
@@ -452,6 +518,7 @@ extension SyncedData {
         case .fingerprints: "fingerprints"
         case .values: "values"
         case .rates: "rates"
+        case .gradedPrices: "gradedPrices"
         }
     }
 }

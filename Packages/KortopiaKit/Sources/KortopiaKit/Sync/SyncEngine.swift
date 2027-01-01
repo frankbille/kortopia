@@ -23,6 +23,12 @@ public actor SyncEngine {
     private var running: Task<Void, any Error>?
     private var ratesRunning: Task<Void, any Error>?
     private var stopped = false
+    /// The server said that it has no prices for graded cards. It is asked again with everything else, and not after each change.
+    private var lacksGradedPrices = false
+    /// The days were asked for without the prices for graded cards, as there were no exchange rates yet.
+    private var lacksRates = false
+    /// What went wrong with those prices after a change that was sent in the middle of something else, which goes on.
+    private var late: (any Error)?
 
     /// - Parameters:
     ///   - portfolio: nil if it can't be opened. The rest is fetched all the same.
@@ -36,10 +42,8 @@ public actor SyncEngine {
         self.catalog = catalog
         self.came = came
         self.changed = changed
-        // The server works the days' values out from the prices: asked for before them, the phone seldom has newer prices than days.
-        let values: [any Feed] = portfolio.map { [ValueFeed(portfolio: $0)] } ?? []
-        // Then the prices: they are what a trade needs. English is all there before the other languages begin.
-        var feeds = values
+        // The prices first: they are what a trade needs. English is all there before the other languages begin.
+        var feeds: [any Feed] = []
         for languages in [CardLanguage.first, CardLanguage.others] {
             feeds += [PriceFeed(catalog: catalog, languages: languages), CardFeed(catalog: catalog, languages: languages)]
             if let fingerprints { feeds += languages.map { FingerprintFeed(store: fingerprints, language: $0) } }
@@ -83,12 +87,24 @@ public actor SyncEngine {
     }
 
     private func run(_ scope: Scope) async throws {
+        late = nil
         var failures = [try await failure { try await server.renewIfOld() }]
-        if let portfolio { failures.append(try await failure { try await exchange(portfolio) }) }
+        if let portfolio {
+            failures.append(try await failure { try await exchange(portfolio) })
+            if scope == .everything {
+                // The server works the days' values out from the prices: asked for before them, the phone seldom has newer prices than days.
+                failures += try await fetchValues(portfolio)
+            } else if !lacksGradedPrices {
+                // A card that was added, or graded, may have a price for its grade.
+                failures.append(try await failure { try await fetch(GradedPriceFeed(portfolio: portfolio)) })
+            }
+        }
         if scope == .everything {
             for feed in feeds { failures.append(try await failure { try await fetch(feed) }) }
+            // The first rates may have come only now. Until the days are asked for again, graded copies would count in the value now and not in them.
+            if let portfolio, lacksRates, try await catalog.ratesAndTag().rates != nil { failures += try await fetchValues(portfolio) }
         }
-        if let first = failures.compactMap(\.self).first { throw first }
+        if let first = (failures + [late]).compactMap(\.self).first { throw first }
     }
 
     /// Something wrong with one kind of data doesn't keep the others back: it is returned. No connection and an ended session are thrown.
@@ -149,6 +165,45 @@ public actor SyncEngine {
         if let refusal, try await portfolio.takesGradings() { throw refusal }
     }
 
+    /// The prices for graded cards, and the value of each day, which counts with them. They are shown at the same moment: the value now follows the
+    /// first and the graph, which ends with it, the second.
+    private func fetchValues(_ portfolio: PortfolioDatabase) async throws -> [(any Error)?] {
+        var failures: [(any Error)?] = []
+        var prices = false, days = false
+        lacksGradedPrices = false
+        let failed = await error {
+            failures.append(try await failure { try await fetch(GradedPriceFeed(portfolio: portfolio), &prices) })
+            let first = try await portfolio.needsRateHistory()
+            if first { failures.append(try await failure { if try await fetchRateHistory() { days = true } }) }
+            lacksRates = try await catalog.ratesAndTag().rates == nil
+            let values = ValueFeed(portfolio: portfolio, graded: !lacksRates)
+            failures.append(try await failure { try await fetch(values, &days) })
+            // On a phone that is new, only the days say that there ever were any.
+            if !first, try await portfolio.needsRateHistory() { failures.append(try await failure { if try await fetchRateHistory() { days = true } }) }
+        }
+        if prices { await changed(.gradedPrices) }
+        if days { await changed(.values) }
+        if let failed { throw failed }
+        return failures
+    }
+
+    /// The exchange rates of earlier days, from the newest one that is here: only that one can have been corrected. Whether anything became different.
+    private func fetchRateHistory() async throws -> Bool {
+        struct Answer: Decodable { var days: [Lossy] }
+        /// A day that can't be read is left out, not the rest with it.
+        struct Lossy: Decodable {
+            let rates: ExchangeRates?
+            init(from decoder: any Decoder) throws { rates = try? ExchangeRates(from: decoder) }
+        }
+        let newest = try await catalog.newestRateDay()
+        do {
+            let answer: Answer = try await server.get("/rates/history", query: newest.map { [URLQueryItem(name: "from", value: $0.text)] } ?? [])
+            return try await catalog.save(answer.days.compactMap(\.rates))
+        } catch ServerError.refused(404, _) {
+            return false
+        }
+    }
+
     /// One small answer, so not a `Feed`.
     private func fetchRates() async throws {
         let saved = try await catalog.ratesAndTag()
@@ -186,17 +241,30 @@ public actor SyncEngine {
                 restarted = true
                 try await feed.startOver()
             } catch let error as ServerError where error == .refused(status: 404, code: "not_found") {
-                guard feed.missing() else { throw error }
+                guard let changed = try await feed.missing() else { throw error }
+                if changed { different = true }
+                if feed.data == .gradedPrices { lacksGradedPrices = true }
                 more = false
             }
             // Something was changed here meanwhile: it isn't kept back by 25,000 cards or years of days. Everything else that was asked for waits.
             if asked, let portfolio {
                 asked = false
+                var exchanged = true
                 if wanted == .portfolio {
                     wanted = nil
                     try await exchange(portfolio)
                 } else if try await portfolio.isBehind() {
                     try await exchange(portfolio)
+                } else {
+                    exchanged = false
+                }
+                // Then the prices for the grades of what is new, as after every exchange.
+                if exchanged, !lacksGradedPrices {
+                    if feed.data == .gradedPrices {
+                        more = true
+                    } else if let error = try await failure({ try await fetch(GradedPriceFeed(portfolio: portfolio)) }) {
+                        late = error
+                    }
                 }
             }
         }

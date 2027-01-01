@@ -20,8 +20,8 @@ struct FingerprintFeed: Feed {
     func save(_ page: Page) async throws -> Bool { try await store.save(page, of: language) }
 
     /// The server is older than the app, or no longer keeps what this old app needs. It is asked again next time.
-    func missing() -> Bool {
+    func missing() -> Bool? {
         store.missing(language)
-        return true
+        return false
     }
 }
