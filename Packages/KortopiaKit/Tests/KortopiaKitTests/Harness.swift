@@ -47,6 +47,14 @@ final class PretendServer: Sendable {
         var day: String, value: Int
         var fromPrices: Int?
         var source = "cardmarket", currency = "EUR"
+        /// What counted with a price for its grade. Only sent when it is asked for, and then also when nothing did.
+        var graded: [PortfolioDay.Graded] = []
+    }
+    /// A price for a company and a grade. Without an amount it was taken away.
+    struct Slab: Sendable {
+        var card = "en/sv01-001", version = "normal", company = "moss", grade = "9", source = "slabsales", currency = "USD", day = "2030-06-15"
+        var market: Int?, low: Int?
+        var key: String { [card, version, company, grade, source, currency].joined(separator: "|") }
     }
     struct User { var copies: [String: Copy] = [:], seen: Set<String> = [], rev = 0 }
     struct State {
@@ -83,6 +91,20 @@ final class PretendServer: Sendable {
         var ratesTrouble: Trouble?
         /// Where each user's profile picture is, by user. None: left out, as also a server from before there were any does.
         var pictures: [String: String] = [:]
+        /// The prices for graded cards, with when they came by `clock`. Nil: a server from before there were any.
+        var gradedPrices: [(slab: Slab, stamp: Int)]?
+        /// The cursor each time they were asked for, also of a server that has none. Such a server's question isn't among `requests`, as with the rates.
+        var gradedAsked: [String?] = []
+        var clock = 0
+        /// When a copy was last added or changed, by `clock`, found out when the prices are asked for: by user and copy.
+        var entered: [String: (rev: Int, stamp: Int)] = [:]
+        /// Whether each request for the days asked for the graded ones.
+        var valuesGraded: [Bool] = []
+        /// The rates of earlier days. Empty: the server has none.
+        var history: [(day: String, rates: [String: Double])] = []
+        /// `from` each time they were asked for. Beside the rest, as `ratesTags`.
+        var historyAsked: [String?] = []
+        var historyTrouble: Trouble?
         var newKeys = 0
         var busy = 0, mostAtOnce = 0
     }
@@ -108,6 +130,21 @@ final class PretendServer: Sendable {
     func takeGradings(_ companies: [[String: Any]] = PretendServer.companies) {
         state.withLockUnchecked { $0.gradingCompanies = companies }
     }
+
+    /// New or other prices for graded cards. The first one makes it a server that has them.
+    func price(_ slabs: Slab...) {
+        change { state in
+            state.clock += 1
+            for slab in slabs {
+                var all = state.gradedPrices ?? []
+                all.removeAll { $0.slab.key == slab.key }
+                state.gradedPrices = all + [(slab, state.clock)]
+            }
+        }
+    }
+
+    /// From now on it has prices for graded cards, none to begin with.
+    func takeGradedPrices() { change { $0.gradedPrices = $0.gradedPrices ?? [] } }
 
     /// What a change says about the grading, checked as the server does it. Nil: refused. `.some(nil)`: it isn't graded any more.
     private static func grading(_ sent: Any, _ companies: [[String: Any]]) -> [String: String]?? {
@@ -186,9 +223,13 @@ final class PretendServer: Sendable {
         { request in
             let path = String(request.url!.path(percentEncoded: true).dropFirst("/api/v1".count))
             let key = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "")
-            let isRates = path == "/rates"
+            // Not among `requests`: the rates, and the prices for graded cards of a server that has none.
+            let beside = path == "/rates" || path == "/rates/history"
+                || path == "/portfolio/graded-prices" && self.change { $0.gradedPrices == nil }
             let trouble: Trouble? = self.change { state in
-                if isRates { return state.ratesTrouble }
+                if path == "/rates" { return state.ratesTrouble }
+                if path == "/rates/history" { return state.historyTrouble }
+                if beside { return nil }
                 state.busy += 1
                 state.mostAtOnce = max(state.mostAtOnce, state.busy)
                 state.requests.append((request.httpMethod!, path, key.flatMap { state.keys[$0] }, request.httpBody))
@@ -198,7 +239,7 @@ final class PretendServer: Sendable {
                 }
                 return state.trouble.isEmpty ? nil : state.trouble.removeFirst()
             }
-            defer { if !isRates { self.change { $0.busy -= 1 } } }
+            defer { if !beside { self.change { $0.busy -= 1 } } }
             switch trouble {
             case .answer(let status, let body):
                 return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
@@ -234,13 +275,33 @@ final class PretendServer: Sendable {
         switch path {
         case "/portfolio/sync": return try portfolio(request, user)
         case "/portfolio/values":
-            return feed(request, query, rows: change { ($0.days[user] ?? []).map { ($0.rev, $0.id, $0.value as Any) } }) { page in
+            // A server from before there were graded ones pays no attention to the word. A cursor is only good for the same answer.
+            let graded = change { state in
+                let graded = query.contains { $0.name == "graded" && $0.value == "true" }
+                state.valuesGraded.append(graded)
+                return graded && state.gradedPrices != nil
+            }
+            return feed(request, query, kind: graded ? "g|" : "", rows: change { ($0.days[user] ?? []).map { ($0.rev, $0.id, $0.value as Any) } }) { page in
                 ["days": page.map { row in
                     let value = row.2 as! Value
+                    let parts = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(value.graded))
                     return ["day": value.day, "source": value.source, "currency": value.currency, "value": value.value, "copies": 3, "unpriced": 1, "olderPrice": 0]
                         .merging(value.fromPrices.map { ["fromPrices": $0, "fromCards": 500] } ?? [:]) { $1 }
+                        .merging(graded ? ["graded": parts] : [:]) { $1 }
                 }]
             }
+        case "/portfolio/graded-prices":
+            return gradedPrices(request, query, user)
+        case "/rates/history":
+            let from = query.first { $0.name == "from" }?.value
+            let history = change { state in
+                state.historyAsked.append(from)
+                return state.history
+            }
+            if history.isEmpty { return problem(request, 404, "no_rates") }
+            let days = history.filter { $0.day >= from ?? "" }.sorted { $0.day < $1.day }
+                .map { ["day": $0.day, "rates": $0.rates.merging(["EUR": 1]) { a, _ in a }] as [String: Any] }
+            return reply(request, 200, ["base": "EUR", "source": "ecb", "days": days])
         case "/rates":
             let tag = request.value(forHTTPHeaderField: "If-None-Match")
             guard let rates = change({ state in
@@ -290,6 +351,37 @@ final class PretendServer: Sendable {
         }
     }
 
+    /// Of the cards in the user's portfolio, and all of a card's again when a copy of it was added, brought back or changed.
+    private func gradedPrices(_ request: URLRequest, _ query: [URLQueryItem], _ user: String) -> (Data, URLResponse) {
+        let rows: [(Int, String, Any?)]? = change { state in
+            state.gradedAsked.append(query.first { $0.name == "cursor" }?.value)
+            guard let prices = state.gradedPrices else { return nil }
+            var cards: [String: Int] = [:]
+            for (id, copy) in state.users[user]?.copies ?? [:] where !copy.removed {
+                let key = "\(user)/\(id)"
+                if state.entered[key]?.rev != copy.rev {
+                    state.clock += 1
+                    state.entered[key] = (copy.rev, state.clock)
+                }
+                cards[copy.card.id] = max(cards[copy.card.id] ?? 0, state.entered[key]!.stamp)
+            }
+            return prices.compactMap { slab, stamp in
+                cards[slab.card].map { (max(stamp, $0), slab.key, slab.market ?? slab.low != nil ? slab as Any : nil) }
+            }
+        }
+        guard let rows else { return problem(request, 404, "not_found") }
+        return feed(request, query, rows: rows) { page in
+            ["prices": page.map { _, key, row in
+                let parts = key.split(separator: "|").map(String.init), slab = row as? Slab
+                var price: [String: Any] = ["card": parts[0], "version": parts[1], "company": parts[2], "grade": parts[3], "source": parts[4],
+                                            "currency": parts[5], "day": slab?.day ?? "2030-06-20"]
+                price["market"] = slab?.market
+                price["low"] = slab?.low
+                return price
+            }]
+        }
+    }
+
     /// "<epoch>.<rev>.<id>": after that row.
     private func position(_ cursor: String?, epoch: Int) -> (rev: Int, id: String)?? {
         guard let cursor else { return .some(nil) }
@@ -297,12 +389,12 @@ final class PretendServer: Sendable {
         return Int(parts[0]) == epoch ? .some((Int(parts[1])!, String(parts[2]))) : nil
     }
 
-    private func feed(_ request: URLRequest, _ query: [URLQueryItem], rows: [(Int, String, Any?)],
+    private func feed(_ request: URLRequest, _ query: [URLQueryItem], kind: String = "", rows: [(Int, String, Any?)],
                       _ body: ([(Int, String, Any?)]) -> [String: Any]) -> (Data, URLResponse) {
         let (epoch, size) = change { ($0.epoch, $0.pageSize) }
         // A cursor is only good for the same languages.
         let languages = query.filter { $0.name == "language" }.compactMap(\.value)
-        let prefix = languages.isEmpty ? "" : languages.joined(separator: "+") + "|"
+        let prefix = kind + (languages.isEmpty ? "" : languages.joined(separator: "+") + "|")
         let cursor = query.first { $0.name == "cursor" }?.value
         if let cursor, !cursor.hasPrefix(prefix) { return problem(request, 410, "cursor_expired") }
         guard let after = position(cursor.map { String($0.dropFirst(prefix.count)) }, epoch: epoch) else { return problem(request, 410, "cursor_expired") }

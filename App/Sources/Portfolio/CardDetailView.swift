@@ -12,7 +12,7 @@ struct CardDetailView: View {
     @State private var removing: [CopyLine] = []
     @State private var confirmRemove = false
     @State private var conditionHelp = false
-    /// The explanation of the calculated price, with text too large for a popover.
+    /// The explanation of the price, with text too large for a popover.
     @State private var priceHelp = false
     /// The line whose grading is chosen, as it was when it was tapped. Here: the row can go away under the sheet.
     @State private var grading: CopyLine?
@@ -64,7 +64,7 @@ struct CardDetailView: View {
         .presentationSizing(.page)
         .saveFailedAlert(portfolio, active: openSet == nil)
         .sheet(isPresented: $conditionHelp) { ConditionHelp() }
-        .sheet(isPresented: $priceHelp) { HelpSheet(text: PriceByConditionText.text) }
+        .sheet(isPresented: $priceHelp) { HelpSheet(text: PriceHelpText(portfolio.total(of: lines).worth).text) }
         .sheet(item: $grading) { GradingSheet(copies: copies, line: $0) }
         // Set here and not from the start, so that it is presented.
         .onAppear {

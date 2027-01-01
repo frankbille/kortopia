@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a sync can change on the phone.
-public enum SyncedData: Sendable, CaseIterable { case portfolio, prices, cards, fingerprints, values, rates }
+public enum SyncedData: Sendable, CaseIterable { case portfolio, prices, cards, fingerprints, values, rates, gradedPrices }
 
 /// An answer with a part of what is new.
 protocol FeedPage: Decodable, Sendable {
@@ -24,10 +24,10 @@ protocol Feed: Sendable {
     func save(_ page: Page) async throws -> Bool
     /// The server doesn't know the cursor any more. What is there stays until all has come again.
     func startOver() async throws
-    /// The server says that it has no such data. Whether that is all right: what is on the phone is then kept.
-    func missing() -> Bool
+    /// The server says that it has no such data. Nil: that is a fault. Else it is all right, and whether anything became different on the phone.
+    func missing() async throws -> Bool?
 }
 
 extension Feed {
-    func missing() -> Bool { false }
+    func missing() async throws -> Bool? { nil }
 }

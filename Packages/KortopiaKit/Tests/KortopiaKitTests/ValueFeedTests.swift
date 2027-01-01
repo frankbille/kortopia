@@ -254,6 +254,65 @@ import Testing
         #expect(try database.unsent() == 3)
     }
 
+    @Test func theDaysOfAVersion6DatabaseAreStillThere() async throws {
+        let database = try version6 { _ in }
+        #expect(try database.days().map(\.value) == [900, 1250, 1810] && database.days().allSatisfy { $0.graded.isEmpty })
+        #expect(try database.gradedPrices().isEmpty)
+        #expect(try await ValueFeed(portfolio: database).cursor() == "1.1.~")
+    }
+
+    /// Was all being fetched again, the app shows what there is until all have come once more.
+    @Test func aVersion6DatabaseThatWasFetchingAllAgainShowsItsDaysAndBeginsAgain() async throws {
+        let database = try version6 { db in
+            try db.execute(sql: "UPDATE feed SET round = 2, fetchingAll = 1, cursor = '2.1.~' WHERE name = 'values'")
+            // One of them had come again.
+            try db.execute(sql: "UPDATE portfolioDay SET round = 2, value = 950 WHERE value = 900")
+        }
+        #expect(try database.days().map(\.value) == [950, 1250, 1810])
+        let feed = ValueFeed(portfolio: database)
+        #expect(try await feed.cursor() == nil)
+        func page(_ day: Int, _ value: Int, more: Bool) throws -> ValueFeed.Page {
+            try JSONDecoder().decode(ValueFeed.Page.self, from: Data("""
+                {"cursor": "\(day)", "more": \(more), "days": [{"day": "2030-06-\(day)", "source": "cardmarket", "currency": "EUR", "value": \(value)}]}
+                """.utf8))
+        }
+        _ = try await feed.save(page(14, 1300, more: true))
+        #expect(try database.days().map(\.value) == [950, 1250, 1810])
+        #expect(try await feed.save(page(15, 1900, more: false)))
+        #expect(try database.days().map(\.value) == [1300, 1900])
+    }
+
+    /// The v6 fixture, changed as `change` says before this version opens it.
+    private func version6(_ change: (Database) throws -> Void) throws -> PortfolioDatabase {
+        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
+        try fixture("v6.sqlite").write(to: url)
+        let old = try DatabaseQueue(path: url.path)
+        try old.write(change)
+        try old.close()
+        return try PortfolioDatabase(url: url, owner: "mira")
+    }
+
+    @Test func opensAVersion7Database() async throws {
+        let url = temporaryDirectory().appending(path: "portfolio.sqlite")
+        try fixture("v7.sqlite").write(to: url)
+        try Data().write(to: URL(filePath: url.path + "-wal")) // as the app leaves it
+        let database = try PortfolioDatabase(url: url, owner: "mira")
+        #expect(try database.entries().map(\.card.id) == ["en/sv01-004", "en/sv01-003", "en/sv01-001", "en/sv01-005"])
+        #expect(try database.tradeCards().count == 4 && database.unsent() == 3)
+        let moss = Grading(company: "moss", grade: "9")
+        #expect(try database.gradedPrices()["en/sv01-005", "normal", moss]
+            == GradedPrice(key: .init(cardID: "en/sv01-005", version: "normal", company: "moss", grade: "9"), source: "slabsales", currency: "USD",
+                           day: Day("2030-06-15")!, amount: 4200))
+        #expect(try database.days() == [
+            PortfolioDay(day: Day("2030-06-13")!, value: 900, fromPrices: nil),
+            PortfolioDay(day: Day("2030-06-14")!, value: 1250, fromPrices: 50),
+            PortfolioDay(day: Day("2030-06-15")!, value: 1510, fromPrices: 60,
+                         graded: [.init(source: "slabsales", currency: "USD", value: 4200, fromPrices: 0, fromCards: 4200)]),
+        ])
+        #expect(try await ValueFeed(portfolio: database).cursor() == "g|1.2.~")
+        #expect(try await GradedPriceFeed(portfolio: database).cursor() == "1.3.~")
+    }
+
     // MARK: The sample
 
     @Test(arguments: [1, 3, 30, 365, 2000]) func theSampleHistoryAddsUp(count: Int) throws {

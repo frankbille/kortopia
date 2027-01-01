@@ -24,6 +24,10 @@ grading of another copy that waits in the queue, and a graded card of ours in th
 `v6.sqlite` is the same for schema version "v6", which added the saved scan that a card of a trade came from, and `opensAVersion6Database` opens a copy of
 it. It began as a copy of `v5.sqlite` that the app upgraded: then a card with an invented stamp on their side of the comparison.
 
+`v7.sqlite` is the same for schema version "v7", which added the prices for graded cards and what they were worth each day, and `opensAVersion7Database`
+opens a copy of it. It began as a copy of `v6.sqlite` that the app upgraded: then an invented price for the grade of the graded card `en/sv01-005` and
+the last day with a graded part, each saved as a sync saves it.
+
 Each new migration adds a new fixture (`v5.sqlite`, ...) with its own test. The old ones are never regenerated,
 edited or removed: they stand for databases that are on someone's phone.
 

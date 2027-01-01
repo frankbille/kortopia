@@ -34,35 +34,6 @@ final class Portfolio {
         let stamp: String?
     }
 
-    /// What one or more copies are worth.
-    struct Worth: Equatable {
-        var cents: Int
-        /// Not the price as it is: at least one copy is worth another amount, because of its condition.
-        var calculated: Bool
-        var euro: Double { Double(cents) / 100 }
-    }
-
-    /// The copies of a line, which are in one condition or graded alike.
-    struct WorthPart: Equatable {
-        let code: String
-        let count: Int
-        /// The price of one copy as it is, and what one in this condition is worth, in cents.
-        let price: Int, each: Int
-        /// The share of the price, in percent. Nil: they are worth the price as it is.
-        let share: Int?
-        /// Then the price is that of a card that isn't graded: there are none for graded ones.
-        let graded: Bool
-        var cents: Int { each * count }
-        var worth: Worth { Worth(cents: cents, calculated: share != nil) }
-    }
-
-    struct Totals: Equatable {
-        var value = 0.0
-        var cards = 0
-        /// Copies without a price.
-        var unpriced = 0
-    }
-
     private(set) var entries: [PortfolioEntry] = []
     /// `entries` by card, so that a card's page doesn't look through thousands each time it is drawn.
     @ObservationIgnored private var byCard: [String: [PortfolioEntry]] = [:]
@@ -71,6 +42,10 @@ final class Portfolio {
     /// What a copy in each condition is worth of the usual price.
     private(set) var shares = ConditionShares()
     private(set) var gradings = GradingList()
+    /// What cards with a certain company and grade sell for. Who wants to know what a copy is worth asks `price(of:)`.
+    private(set) var gradedPrices = GradedPrices()
+    /// The newest exchange rates, for prices that don't come in euro. Nil: none have come.
+    @ObservationIgnored var rates: () -> ExchangeRates? = { nil }
     /// The copies added by scanning since the app was opened that are still in the portfolio, oldest first. Only in memory.
     private(set) var additions: [Addition] = [] { didSet { answers?.follow(additions + tradedAway) } }
     /// Those that left in a finished trade: they were the right cards all the same.
@@ -102,6 +77,7 @@ final class Portfolio {
             entries = try opened.entries()
             shares = try opened.shares()
             gradings = GradingList(companies: try opened.gradingCompanies())
+            gradedPrices = try opened.gradedPrices()
             complete = try opened.isComplete()
             database = opened
         } catch PortfolioError.newerVersion {
@@ -301,11 +277,12 @@ final class Portfolio {
         while true {
             let before = changes
             guard let read = try? await Task.detached(priority: .utility, operation: {
-                (try await database.currentEntries(), try database.isComplete(), try database.shares(), try database.gradingCompanies())
+                (try await database.currentEntries(), try database.isComplete(), try database.shares(), try database.gradingCompanies(), try database.gradedPrices())
             }).value else { return }
             // Something was changed here while it was read: then this isn't what is saved.
             guard before == changes else { continue }
-            // Before the entries, so that whoever follows them has the list that goes with them.
+            // These before the entries, so that whoever follows them has what goes with them.
+            if read.4 != gradedPrices { gradedPrices = read.4 }
             let list = GradingList(companies: read.3)
             if list != gradings { gradings = list }
             if read.0 != entries { show(read.0) }
@@ -364,55 +341,6 @@ final class Portfolio {
     func added(from scan: UUID) -> [String: Int] {
         additions.reduce(into: [:]) { added, addition in
             if addition.scan == scan { added[addition.version, default: 0] += 1 }
-        }
-    }
-
-    /// What all copies of an entry are worth, each in its own condition or graded. Nil without a price.
-    func worth(of entry: PortfolioEntry) -> Worth? {
-        guard let price = prices[entry.card.id]?.price(for: entry.version), let full = price.cents else { return nil }
-        let shares = shares
-        var worth = Worth(cents: 0, calculated: false)
-        for copy in entry.copies {
-            let cents = Self.cents(of: price, full: full, condition: copy.condition, graded: copy.grading != nil, shares)
-            worth.cents += cents
-            if cents != full { worth.calculated = true }
-        }
-        return worth
-    }
-
-    /// What one copy is worth, by the same rule.
-    func worth(of cardID: String, version: String, condition: String, graded: Bool) -> Worth? {
-        guard let price = prices[cardID]?.price(for: version), let full = price.cents else { return nil }
-        let cents = Self.cents(of: price, full: full, condition: condition, graded: graded, shares)
-        return Worth(cents: cents, calculated: cents != full)
-    }
-
-    private static func cents(of price: VersionPrice, full: Int, condition: String, graded: Bool, _ shares: ConditionShares) -> Int {
-        // Most have no condition, and nothing is looked up for them.
-        condition.isEmpty ? full : shares.cents(of: price, condition: condition, graded: graded) ?? full
-    }
-
-    /// `worth(of:)` in euro, to sort by.
-    func value(of entry: PortfolioEntry) -> Double? { worth(of: entry)?.euro }
-
-    var totals: Totals { totals(of: entries) }
-
-    func totals(of entries: [PortfolioEntry]) -> Totals {
-        var totals = Totals(), cents = 0
-        for entry in entries {
-            totals.cards += entry.quantity
-            if let worth = worth(of: entry) { cents += worth.cents } else { totals.unpriced += entry.quantity }
-        }
-        totals.value = Double(cents) / 100
-        return totals
-    }
-
-    /// What the copies added after a day are worth, in cents.
-    func worth(addedAfter day: Day) -> Int {
-        entries.reduce(0) { sum, entry in
-            guard let price = prices[entry.card.id]?.price(for: entry.version) else { return sum }
-            // Newest first.
-            return sum + entry.copies.prefix { Day($0.addedAt) > day }.reduce(0) { $0 + (shares.cents(of: price, condition: $1.condition, graded: $1.grading != nil) ?? 0) }
         }
     }
 

@@ -164,7 +164,7 @@ struct GradingSheet: View {
         .accessibilityLabel(Text("Remove the grading"))
     }
 
-    private static let helpText: LocalizedStringResource = "A company has judged the card, given it a grade and sealed it in a plastic case. Choose the company and the grade that are on the label.\n\nThe number is on the label too. Tap it afterwards to see the company's own page about it. A label can be copied, so compare the card and the grade with yours.\n\nThere are no prices for graded cards yet, so the price is that of a card that isn't graded."
+    private static let helpText = String(localized: "A company has judged the card, given it a grade and sealed it in a plastic case. Choose the company and the grade that are on the label.\n\nThe number is on the label too. Tap it afterwards to see the company's own page about it. A label can be copied, so compare the card and the grade with yours.\n\nThe price is the one for that company and grade, when there is one. Otherwise it is that of a card that isn't graded.")
 
     private var helpButton: some View {
         Button {

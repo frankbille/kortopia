@@ -5,15 +5,22 @@ import Observation
 /// The server's value for each day, as far as it is on the phone, and the graph that is made of it.
 @Observable
 final class ValueHistory {
+    /// As the server has them, each amount in the currency it came in.
     private(set) var days: [PortfolioDay] = []
+    /// For the currencies in `days`.
+    private(set) var rates = RateHistory()
     /// In Central Europe, as the server's days.
     private(set) var today: Day
     @ObservationIgnored private var loaded = false
+    /// What was made last of `days` and these rates: the screen asks for it each time a price or a card changes.
+    @ObservationIgnored private var converted: (rates: RateHistory, euro: [PortfolioDay])?
     @ObservationIgnored private let database: PortfolioDatabase?
+    @ObservationIgnored private let catalog: Catalog?
     @ObservationIgnored private let clock: () -> Date
 
-    init(database: PortfolioDatabase?, clock: @escaping () -> Date = { Date() }) {
-        self.database = database
+    /// - Parameter catalog: has the exchange rates. Without them, only days that are all in euro can be shown.
+    init(database: PortfolioDatabase?, catalog: Catalog? = nil, clock: @escaping () -> Date = { Date() }) {
+        (self.database, self.catalog) = (database, catalog)
         self.clock = clock
         today = Day(clock())
     }
@@ -28,30 +35,49 @@ final class ValueHistory {
     func load() {
         look()
         guard !loaded else { return }
-        show(try? database?.days())
+        guard let days = try? database?.days() else { return }
+        show(days, catalog?.rateHistory(of: Self.currencies(days)))
     }
 
     /// In the background: when the app has started, and after a sync.
     func reload() async {
         look()
         guard let database else { return }
-        show(await Task.detached(priority: .utility) { try? await database.currentDays() }.value)
+        let catalog = catalog
+        let read = await Task.detached(priority: .utility) { () -> ([PortfolioDay], RateHistory?)? in
+            guard let days = try? await database.currentDays() else { return nil }
+            return (days, await catalog?.currentRateHistory(of: Self.currencies(days)))
+        }.value
+        if let read { show(read.0, read.1) }
     }
 
     /// The phone has newer prices than days: the server works the days out a moment after it got the prices.
     func isBehind(_ priceDay: Day?) -> Bool { days.last.map { last in priceDay.map { last.day < $0 } ?? false } ?? false }
 
-    private func show(_ read: [PortfolioDay]?) {
-        guard let read else { return }
+    private nonisolated static func currencies(_ days: [PortfolioDay]) -> Set<String> {
+        days.reduce(into: []) { found, day in for part in day.graded { found.insert(part.currency) } }
+    }
+
+    private func show(_ days: [PortfolioDay], _ rates: RateHistory?) {
         loaded = true
-        if read != days { days = read }
+        converted = nil
+        if days != self.days { self.days = days }
+        if let rates, rates != self.rates { self.rates = rates }
+    }
+
+    private func inEuro(_ rates: RateHistory) -> [PortfolioDay] {
+        if let converted, converted.rates == rates { return converted.euro }
+        let euro = PortfolioDay.inEuro(days, rates)
+        converted = (rates, euro)
+        return euro
     }
 
     /// - Parameter totals: of the whole portfolio, which the screen has added up already.
     func graph(of portfolio: Portfolio, _ totals: Portfolio.Totals, period: ValuePeriod) -> ValueGraph {
         // Until the first prices have all come, the value now is too low for a graph to end with.
-        let known = portfolio.prices.complete ? days : []
-        return ValueGraph(known, now: Int((totals.value * 100).rounded()), priceDay: portfolio.prices.day, today: today, period: period) {
+        let known = portfolio.prices.complete ? days : [], rates = rates.with(portfolio.rates())
+        return ValueGraph(known.isEmpty ? [] : inEuro(rates), now: Int((totals.value * 100).rounded()), priceDay: portfolio.prices.day, today: today, period: period,
+                          byRates: { shown in known.first { $0.day == shown.day }?.movedByRates(rates, until: max(self.today, shown.day)) ?? 0 }) {
             portfolio.worth(addedAfter: $0)
         }
     }

@@ -41,3 +41,44 @@ extension ExchangeRates: Codable {
         try answer.encode(rates, forKey: .rates)
     }
 }
+
+/// What one euro was worth on each day, in the currencies that something was added up in.
+public struct RateHistory: Equatable, Sendable {
+    /// By currency, the oldest first.
+    private var days: [String: [Entry]]
+
+    private struct Entry: Equatable, Sendable {
+        let day: Day, perEuro: Double
+    }
+
+    /// - Parameter rates: in any order.
+    public init(_ rates: [(day: Day, currency: String, perEuro: Double)] = []) {
+        days = Dictionary(grouping: rates, by: \.currency).mapValues { $0.map { Entry(day: $0.day, perEuro: $0.perEuro) }.sorted { $0.day < $1.day } }
+    }
+
+    /// With the newest rates too, which can have come before their day is in the history.
+    public func with(_ newest: ExchangeRates?) -> RateHistory {
+        guard let newest else { return self }
+        var all = self
+        for currency in newest.rates.keys {
+            guard let perEuro = newest.perEuro(currency) else { continue }
+            let entry = Entry(day: newest.day, perEuro: perEuro)
+            if let last = all.days[currency]?.last, last.day > entry.day { continue }
+            if all.days[currency]?.last?.day == entry.day { all.days[currency]!.removeLast() }
+            all.days[currency, default: []].append(entry)
+        }
+        return all
+    }
+
+    /// Of that day, or else of the last day before it: there are none for weekends and some holidays. Nil before the first day there is.
+    public func perEuro(_ currency: String, on day: Day) -> Double? {
+        if currency == "EUR" { return 1 }
+        guard let days = days[currency] else { return nil }
+        var low = 0, high = days.count
+        while low < high {
+            let middle = (low + high) / 2
+            if days[middle].day <= day { low = middle + 1 } else { high = middle }
+        }
+        return low > 0 ? days[low - 1].perEuro : nil
+    }
+}

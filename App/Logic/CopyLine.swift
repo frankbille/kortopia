@@ -59,28 +59,6 @@ extension Portfolio {
         return Self.unique(known.filter { !$0.isEmpty } + ours.map(\.version))
     }
 
-    /// Nil without a price for the line's version.
-    func part(_ line: CopyLine) -> WorthPart? {
-        guard let price = prices[line.cardID]?.price(for: line.version), let full = price.cents,
-              let each = worth(of: line.cardID, version: line.version, condition: line.condition, graded: line.grading != nil)?.cents else { return nil }
-        return WorthPart(code: line.condition, count: line.count, price: full, each: each,
-                         share: each == full ? nil : shares.share(of: price, condition: line.condition, graded: false), graded: line.grading != nil)
-    }
-
-    func total(of lines: [CopyLine]) -> CopiesTotal {
-        var cents = 0, calculated = false, priced = false, unpriced = 0
-        for line in lines {
-            guard let part = part(line) else {
-                unpriced += line.count
-                continue
-            }
-            priced = true
-            cents += part.cents
-            if part.share != nil { calculated = true }
-        }
-        return CopiesTotal(worth: priced ? Worth(cents: cents, calculated: calculated) : nil, unpriced: unpriced)
-    }
-
     static func unique(_ versions: [String]) -> [String] {
         var seen = Set<String>()
         return versions.filter { seen.insert($0).inserted }

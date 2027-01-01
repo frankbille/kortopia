@@ -37,7 +37,7 @@ struct TradeSlabs {
         trading.away(1)
         trading.scan(pineco)
         #expect(trading.top.copy == ids[2] && trading.top.grading == two && !trading.top.conditionChosen)
-        #expect(trading.trade.row(trading.top.id)?.worth == Portfolio.Worth(cents: 1000, calculated: false))
+        #expect(trading.trade.row(trading.top.id)?.worth == Portfolio.Worth(cents: 1000, calculated: false, asUngraded: true))
         #expect(trading.trade.comparison.ours.cents == 1300)
     }
 

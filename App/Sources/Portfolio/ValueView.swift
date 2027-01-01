@@ -43,6 +43,7 @@ private struct ValueContent: View {
             HStack(alignment: .top, spacing: 32) {
                 VStack(alignment: .leading, spacing: 12) {
                     value(shown)
+                    PriceCredits(sources: totals.sources).padding(.top, -8)
                     if !first { ValueChange(change: change, stacked: true) }
                     Spacer(minLength: 0)
                     choice
@@ -54,6 +55,8 @@ private struct ValueContent: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 value(shown)
+                // As the line under it.
+                PriceCredits(sources: totals.sources).dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.top, -4)
                 if !first { ValueChange(change: change, stacked: false) }
                 chart(scale: false).frame(height: first ? 48 : typeSize.isAccessibilitySize ? 76 : 104)
                 choice

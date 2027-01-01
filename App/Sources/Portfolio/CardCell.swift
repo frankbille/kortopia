@@ -18,8 +18,8 @@ struct CardCell: View {
     var condition: String? = nil
     /// Which of the copies are graded. Nil: none.
     var graded: String? = nil
-    /// The value is a price.
-    var priced = false
+    /// One of the copies is graded and counts as one that isn't.
+    var asUngraded = false
     /// What VoiceOver says: the card, and then how many we have.
     let spoken: AttributedString
     let state: Text
@@ -63,7 +63,7 @@ struct CardCell: View {
             if let versions {
                 Text(verbatim: versions).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             }
-            if graded != nil, priced {
+            if asUngraded {
                 // Beside the price where there is room: the price never gives way to it.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -118,9 +118,9 @@ struct CardCell: View {
     }
 
     /// How many we have, and their conditions when one is set. With graded ones, what each is.
-    static func state(_ start: String, _ copies: [PortfolioCopy], _ gradings: GradingList, priced: Bool) -> Text {
+    static func state(_ start: String, _ copies: [PortfolioCopy], _ gradings: GradingList, asUngraded: Bool) -> Text {
         if copies.contains(where: { $0.grading != nil }), let kinds = CopyText.kinds(copies, gradings) {
-            return Text(verbatim: ([start, kinds] + (priced ? [String(localized: "as ungraded")] : [])).joined(separator: ", "))
+            return Text(verbatim: ([start, kinds] + (asUngraded ? [String(localized: "as ungraded")] : [])).joined(separator: ", "))
         }
         let set = copies.contains { !$0.condition.isEmpty }
         return Text(verbatim: set ? "\(start), \(CardCondition.summary(copies))" : start)
@@ -145,9 +145,9 @@ extension CardCell {
         let detail = Self.detail(entry.card, version: entry.version, among: portfolio.several.contains(entry.card.id))
         let worth = portfolio.worth(of: entry), known = portfolio.prices[entry.card.id] != nil
         self.init(card: entry.card, detail: underSet || entry.card.isEnglish ? detail : "\(LanguageName.name(entry.card.language)) · \(detail)", value: Self.value(worth, known: known, priceText), quantity: entry.quantity, condition: CardCondition.shortSummary(entry.copies),
-                  graded: portfolio.gradings.badge(entry.copies), priced: worth != nil,
+                  graded: portfolio.gradings.badge(entry.copies), asUngraded: worth?.asUngraded == true,
                   spoken: CardLabel.list(entry.card.spokenName, [entry.card.setLabel, detail, Self.spoken(worth, known: known, priceText)]),
-                  state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies, portfolio.gradings, priced: worth != nil))
+                  state: Self.state(String(localized: "\(entry.quantity) cards"), entry.copies, portfolio.gradings, asUngraded: worth?.asUngraded == true))
     }
 }
 
@@ -185,7 +185,7 @@ struct GradeTag: View {
     }
 }
 
-/// Beside the price of a graded card: there are no prices of those yet.
+/// Beside the price of a graded card when there is none for its grade: it is that of a card that isn't graded.
 struct AsUngraded: View {
     var body: some View {
         Text("as ungraded").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
