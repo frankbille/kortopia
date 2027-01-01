@@ -128,6 +128,9 @@ nonisolated struct CardFinder: Sendable {
 /// The search among all cards: by hand from the scan screen, and after "Wrong card". One set of rules for both.
 @Observable
 final class CardSearch {
+    /// A build of the index under way: its task, its mark and the change counter when it started.
+    private typealias Build = (task: Task<CardFinder, Never>, mark: Int, stamp: Int)
+
     /// A series to choose from.
     struct SeriesEntry: Identifiable, Equatable {
         let name: String
@@ -153,7 +156,7 @@ final class CardSearch {
     private(set) var cards: [SavedCard] = []
     /// The text that `cards` belong to.
     private(set) var searched = ""
-    /// The cards are still being read, or the index is still being built.
+    /// A set's cards are still being read, or there is no index to search in yet.
     private(set) var loading = false
     /// The series on the phone, A to Z. Empty until `reload()` has read them.
     private(set) var series: [SeriesEntry] = []
@@ -164,11 +167,17 @@ final class CardSearch {
 
     @ObservationIgnored private let catalog: Catalog
     @ObservationIgnored private let language: String
-    @ObservationIgnored private var finder: Task<CardFinder, Never>?
-    /// The catalog's change counter as it was when the finder was made.
-    @ObservationIgnored private var finderStamp: Int?
-    /// The finder's task has delivered its index. It describes the task, not any answer.
-    @ObservationIgnored private var finderReady = false
+    /// The index the searches use, and the catalog's change counter as it was when its build started.
+    @ObservationIgnored private var index: CardFinder?
+    @ObservationIgnored private var indexStamp: Int?
+    /// The build under way, if any. At most one at a time.
+    @ObservationIgnored private var building: Build?
+    /// Raised at every build and at every invalidation, so that a finished build that is no longer the current one is dropped.
+    @ObservationIgnored private var buildMark = 0
+    /// When the last build was started, for the minimum interval between the starts of two builds.
+    @ObservationIgnored private var lastBuildStart: ContinuousClock.Instant?
+    /// The shortest time between the starts of two builds of the index. Tests set it to 0 or to a huge value.
+    @ObservationIgnored var rebuildInterval: Duration = .seconds(2)
     /// How often the index of all cards has been built. For tests.
     @ObservationIgnored private(set) var finderBuilds = 0
     @ObservationIgnored private var latest = 0
@@ -193,19 +202,30 @@ final class CardSearch {
     }
 
     /// Reads the lists of series and sets, and searches again: a chosen set may have changed or gone. Keeps the choices.
-    /// The finder is left to `makeFinder()`: while the catalog has not changed, the one there is reused.
+    /// An index made before the catalog changed is dropped, so that the next search builds it fresh once and sees the new cards.
     func reload() async {
         // Before the read: a change during it is caught by the next look, not missed.
         let stamp = catalog.changeCount
         infos = await Task.detached(priority: .userInitiated) { [catalog] in catalog.setInfos() }.value
         listsStamp = stamp
         setCards = nil
+        let count = catalog.changeCount
+        // The catalog has changed since the index was made: drop it, and leave a build under way unheard, so that the
+        // next search builds fresh once.
+        if indexStamp != count {
+            index = nil
+            indexStamp = nil
+        }
+        if let building, building.stamp != count {
+            buildMark += 1
+            self.building = nil
+        }
         derive()
         await search(wanting)
     }
 
     /// Follows the catalog while the search is open: when it has changed since the lists were read, they are read anew,
-    /// the cards of a chosen set are dropped and the finder with them, so that the next search rebuilds it once. The cards
+    /// and the cards of a chosen set are dropped. An index made before the change is replaced in the background. The cards
     /// shown are not searched again: they must not jump while somebody reads them. The lists follow live; their sort is
     /// deterministic.
     func follow(every: Duration = .seconds(2)) async {
@@ -213,13 +233,15 @@ final class CardSearch {
             try? await Task.sleep(for: every)
             guard !Task.isCancelled else { return }
             let count = catalog.changeCount
-            if let listsStamp, count == listsStamp { continue }
+            if let listsStamp, count == listsStamp {
+                rebuildIfStale()
+                continue
+            }
             listsStamp = count
             infos = await Task.detached(priority: .userInitiated) { [catalog] in catalog.setInfos() }.value
             setCards = nil
-            finder = nil
-            finderStamp = nil
             derive()
+            rebuildIfStale()
         }
     }
 
@@ -275,10 +297,10 @@ final class CardSearch {
         latest += 1
         let turn = latest
         wanting = text
-        // Also without a text, so that they are ready when somebody has typed one.
-        let (finder, isNew) = makeFinder()
         let (series, set) = (chosenSeries, chosenSet)
         guard !text.allSatisfy(\.isWhitespace) else {
+            // Also without a text, so that an index is there or on its way when somebody types one.
+            ensureIndex()
             // A chosen set shows all of its cards, in number order, without typing a name.
             if let set {
                 // From the cache: nothing to wait for, and nothing to show while waiting.
@@ -295,13 +317,23 @@ final class CardSearch {
             }
             return
         }
-        // While the index is being built, also one started in the background: a warm one answers at once.
-        loading = isNew || !finderReady
-        let ready = await finder.value
-        finderReady = true
+        // With an index the answer comes from it at once, and a stale one is replaced in the background: a search never
+        // waits for a build. Without an index the first build is awaited, with the spinner.
+        let finder: CardFinder
+        if let ready = index {
+            loading = false
+            finder = ready
+            rebuildIfStale()
+        } else {
+            loading = true
+            let build = building ?? startBuild()
+            let built = await build.task.value
+            land(built, mark: build.mark, stamp: build.stamp)
+            finder = built
+        }
         let setID = set?.id
         let found = await Task.detached(priority: .userInitiated) { [language] in
-            ready.find(text, first: language, limit: setID == nil ? 100 : .max, series: series, set: setID)
+            finder.find(text, first: language, limit: setID == nil ? 100 : .max, series: series, set: setID)
         }.value
         // A newer text or choice has been searched for since.
         guard turn == latest else { return }
@@ -310,15 +342,49 @@ final class CardSearch {
         (cards, searched) = (found, text)
     }
 
-    /// The finder, made once and reused while the catalog has not changed since it was made. isNew: this call made it.
-    private func makeFinder() -> (task: Task<CardFinder, Never>, isNew: Bool) {
-        let stamp = catalog.changeCount
-        if let finder, finderStamp == stamp { return (finder, false) }
-        let task = Task.detached(priority: .userInitiated) { [readAllCards] in CardFinder(await readAllCards()) }
-        (finder, finderStamp) = (task, stamp)
-        finderReady = false
+    /// Sees to it that an index is there or on its way: the first build is started when there is none, and a stale index is
+    /// replaced in the background.
+    private func ensureIndex() {
+        if index == nil {
+            if building == nil { startBuild() }
+        } else {
+            rebuildIfStale()
+        }
+    }
+
+    /// Replaces a stale index in the background: at most one build at a time, and at most one started every
+    /// `rebuildInterval`. Searching goes on in the old index meanwhile, and the new one takes over when it completes.
+    private func rebuildIfStale() {
+        guard index != nil, building == nil, indexStamp != catalog.changeCount else { return }
+        if let lastBuildStart, ContinuousClock.now - lastBuildStart < rebuildInterval { return }
+        startBuild()
+    }
+
+    /// Starts a build of the index in the background. It takes over when it completes, not when it starts.
+    @discardableResult
+    private func startBuild() -> Build {
+        buildMark += 1
+        let (mark, stamp) = (buildMark, catalog.changeCount)
         finderBuilds += 1
-        return (task, true)
+        lastBuildStart = ContinuousClock.now
+        let task = Task.detached(priority: .userInitiated) { [readAllCards] in CardFinder(await readAllCards()) }
+        let build = (task: task, mark: mark, stamp: stamp)
+        building = build
+        // It lands by itself, also when nobody is waiting for it.
+        Task { [weak self] in
+            let finder = await task.value
+            self?.land(finder, mark: mark, stamp: stamp)
+        }
+        return build
+    }
+
+    /// Makes a finished build the index the searches use, unless a newer build or a reload has superseded it. The cards
+    /// shown are not searched again: they must not jump while somebody reads them.
+    private func land(_ finder: CardFinder, mark: Int, stamp: Int) {
+        guard buildMark == mark else { return }
+        building = nil
+        index = finder
+        indexStamp = stamp
     }
 
     /// The cards of a set, in number order, read once and kept until the lists are read again.

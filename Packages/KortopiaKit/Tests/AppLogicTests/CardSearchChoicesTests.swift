@@ -28,18 +28,6 @@ private func catalog() throws -> Catalog {
     return catalog
 }
 
-/// A signal a test closure can raise.
-private final class Flag { var value = false }
-
-/// Waits until the condition holds, and says so when it does not in time.
-private func until(_ condition: () -> Bool) async {
-    for _ in 0..<1000 {
-        if condition() { return }
-        try? await Task.sleep(for: .milliseconds(5))
-    }
-    Issue.record("timed out waiting for the search")
-}
-
 struct CardSearchChoicesTests {
     @Test func findsTheSeriesAndTheOtherNames() async throws {
         let search = CardSearch(catalog: try catalog(), language: "en")
@@ -220,19 +208,20 @@ struct CardSearchChoicesTests {
     @Test func loadingShowsWhileASetIsRead() async throws {
         let catalog = try catalog()
         let search = CardSearch(catalog: catalog, language: "en")
-        // A slow read of a set's cards, with a signal when it begins.
-        let begun = Flag()
+        // A slow read of a set's cards: the test says when it begins and when it may finish.
+        let (begun, gate) = (Flag(), Gate())
         search.readSet = { [catalog] id in
-            begun.value = true
-            try? await Task.sleep(for: .milliseconds(200))
+            begun.raise()
+            await gate.wait()
             return await Task.detached(priority: .userInitiated) { catalog.set(id) }.value
         }
         await search.reload()
         let moss = try #require(search.sets.first { $0.id == "en/moss1" })
         let choosing = Task { await search.choose(set: moss) }
-        await until { begun.value }
+        await waitUntil { begun.value }
         // The read is under way: the list says so, instead of showing the empty-set message.
         #expect(search.loading == true)
+        gate.open()
         await choosing.value
         #expect(search.loading == false)
         #expect(search.cards.map(\.number) == ["012/098", "034/098"])
@@ -244,8 +233,12 @@ struct CardSearchChoicesTests {
     @Test func anOpenSearchFollowsNewData() async throws {
         let catalog = try catalog()
         let search = CardSearch(catalog: catalog, language: "en")
+        search.rebuildInterval = .milliseconds(0)
         await search.reload()
         #expect(search.finderBuilds == 1)
+        await search.search("pebblit")
+        let shown = search.cards.map(\.id)
+        #expect(shown.count == 2)
         let following = Task { await search.follow(every: .milliseconds(10)) }
         defer { following.cancel() }
         // New data comes while the search is open: a set in a new series.
@@ -253,14 +246,40 @@ struct CardSearchChoicesTests {
             saved("fern1-001", "Sprig", "001/001", set: "Fern Gully"),
         ], series: "Fern"))
         // The lists follow live.
-        await until { search.series.contains { $0.name == "Fern" } }
+        await waitUntil { search.series.contains { $0.name == "Fern" } }
         #expect(search.sets.contains { $0.id == "en/fern1" })
-        // Following itself builds no index: only the next search does, and then once.
+        // Following rebuilds the index in the background. The cards shown are not searched again when it lands.
+        await waitUntil { search.finderBuilds >= 2 }
+        #expect(search.cards.map(\.id) == shown)
+        // Searching again finds the new card, without closing and reopening the search.
+        #expect(await searchUntil(search, "sprig", where: { $0.map(\.id) == ["en/fern1-001"] }))
+    }
+
+    /// A page of the sync saves a new set and a new card, and the open search hears of it: the lists follow, the index is
+    /// rebuilt in the background, and searching again finds the card. Without the save noting the change, nothing follows.
+    @Test func aSyncTellsTheOpenSearchAboutNewCards() async throws {
+        let catalog = try catalog()
+        let search = CardSearch(catalog: catalog, language: "en")
+        search.rebuildInterval = .milliseconds(0)
+        await search.reload()
         #expect(search.finderBuilds == 1)
-        following.cancel()
-        await search.search("sprig")
-        #expect(search.finderBuilds == 2)
-        #expect(search.cards.map(\.id) == ["en/fern1-001"])
+        let following = Task { await search.follow(every: .milliseconds(10)) }
+        defer { following.cancel() }
+        // The sync saves a page, as the engine does: a new set with a new card.
+        _ = try await CardFeed(catalog: catalog, languages: ["en"]).save(.init(
+            cursor: "c", more: true,
+            sets: [.init(id: "en/fern1", name: "Fern Gully", releaseDate: "2026-01-01", official: 1,
+                         series: "Fern", names: nil)],
+            cards: [.init(id: "en/fern1-001", set: "en/fern1", name: "Sprig", number: "001", versions: ["normal"],
+                          images: .init(small: nil, large: nil), printed: nil, illustrator: nil, reprinted: nil,
+                          stamped: nil, names: nil)],
+            removedSets: [], removedCards: []))
+        // The lists follow live.
+        await waitUntil { search.series.contains { $0.name == "Fern" } }
+        #expect(search.sets.contains { $0.id == "en/fern1" })
+        // The index is rebuilt in the background, and searching again finds the new card, without reopening the search.
+        #expect(await searchUntil(search, "sprig", where: { $0.map(\.id) == ["en/fern1-001"] }))
+        #expect(search.finderBuilds >= 2)
     }
 
     @Test func aChangeDropsTheCardsOfAChosenSet() async throws {
@@ -278,7 +297,7 @@ struct CardSearchChoicesTests {
             saved("moss1-050", "Newmon", "050/098", set: "Moss Hollow"),
         ], series: "Moss"))
         // The lists follow, and with them the cached cards are dropped.
-        await until { search.sets.first { $0.id == "en/moss1" }?.cards == 3 }
+        await waitUntil { search.sets.first { $0.id == "en/moss1" }?.cards == 3 }
         // The cards shown do not jump while somebody reads them.
         #expect(search.cards.count == 2)
         // The next look at the set reads its cards anew.
