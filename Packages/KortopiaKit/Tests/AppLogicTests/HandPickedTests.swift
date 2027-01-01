@@ -1,4 +1,5 @@
 import CardScanner
+import CoreImage
 import Foundation
 import KortopiaKit
 import Testing
@@ -38,6 +39,41 @@ private final class Picking {
 
 private extension ScanModel {
     var picked: ScanResult? { if case .found(let result) = state { result } else { nil } }
+}
+
+/// The updates the pipeline delivered.
+private final class SeenUpdates { var all: [ScanUpdate] = [] }
+
+/// Waits until the pipeline has done this on its own queue, and has delivered to the main actor.
+private func onQueue(_ pipeline: ScanPipeline, _ work: @escaping @Sendable (ScanPipeline) -> Void) async {
+    await withCheckedContinuation { done in
+        pipeline.queue.async {
+            work(pipeline)
+            DispatchQueue.main.async { done.resume() }
+        }
+    }
+}
+
+/// A clock the test moves itself.
+private final class PickClock { var time = Date(timeIntervalSince1970: 1000) }
+
+/// Trade mode with a portfolio and a clock of its own.
+private struct TradingPicking {
+    let clock = PickClock()
+    let trade: Trade
+    let model: ScanModel
+
+    init() throws {
+        let database = try PortfolioDatabase.inMemory()
+        let owned = portfolio(database)
+        trade = Trade(portfolio: owned, now: { [clock] in clock.time })
+        model = ScanModel(portfolio: owned, trade: trade, now: { [clock] in clock.time })
+        model.setTrading(true)
+    }
+
+    func accept(_ card: Card, stamp: String = "1") -> ScanUpdate {
+        ScanUpdate(event: .accept(card, how: .number), present: true, stamp: stamp)
+    }
 }
 
 struct HandPickedTests {
@@ -89,14 +125,65 @@ struct HandPickedTests {
         #expect(picking.model.recent.isEmpty && picking.lines.isEmpty)
     }
 
-    @Test func anotherCardReplacesItAsUsual() throws {
+    @Test func anUndecidedCardDoesNotReplaceIt() throws {
         let picking = try Picking()
         picking.model.pickByHand(pebblit)
-        // As for a scanned card: another card in view twice takes the panel over.
-        picking.model.receive(ScanUpdate(present: true, other: true))
-        #expect(picking.result != nil)
-        picking.model.receive(ScanUpdate(present: true, other: true))
+        // Frames the scanner cannot decide about say nothing about the card chosen by hand: it stays, however many come.
+        for _ in 0..<5 {
+            picking.model.receive(ScanUpdate(present: true, other: true))
+            let result = try #require(picking.result)
+            #expect(result.byHand && result.card.id == pebblit.id)
+        }
+    }
+
+    @Test func aRecognisedCardReplacesIt() throws {
+        let picking = try Picking()
+        picking.model.pickByHand(pebblit)
+        // Another card, really recognised: it takes the panel over, as a scan of its own.
+        picking.model.receive(ScanUpdate(event: .accept(Card(fernox), how: .number), present: true, stamp: "99"))
+        let result = try #require(picking.result)
+        #expect(!result.byHand && result.card.id == fernox.id)
+    }
+
+    @Test func itGoesWhenTheCardHasBeenAway() throws {
+        let picking = try Picking()
+        picking.model.pickByHand(pebblit)
+        // The card is put away: after goneUpdates frames without it, the panel is back to scanning.
+        for _ in 0..<(ScanModel.goneUpdates - 1) {
+            picking.model.receive(ScanUpdate())
+            #expect(picking.result != nil)
+        }
+        picking.model.receive(ScanUpdate())
+        #expect(picking.model.state == .idle)
         #expect(picking.result == nil)
+    }
+
+    @Test func undecidedFramesFromTheScannerDoNotReplaceIt() async throws {
+        let picking = try Picking()
+        let pipeline = ScanPipeline()
+        let seen = SeenUpdates()
+        pipeline.load { nil }
+        pipeline.begin { [seen, model = picking.model] update in
+            seen.all.append(update)
+            model.receive(update)
+        }
+        picking.model.pickByHand(pebblit)
+        // A card in view the scanner cannot decide about: present, no event, nothing settled.
+        let undecided = FrameResult(candidates: [Candidate(card: Card(fernox), similarity: 0.65)])
+        for _ in 0..<3 {
+            await onQueue(pipeline) { $0.decide(undecided, frame: CIImage(color: .gray), numberOnly: [:], setSizes: []) }
+            // The frames really are the undecided ones that must not take the choice away.
+            let update = try #require(seen.all.last)
+            #expect(update.present && update.other && update.event == ScanTracker.Event.none)
+            let result = try #require(picking.result)
+            #expect(result.byHand && result.card.id == pebblit.id)
+        }
+        // A different card, recognised: it replaces the choice with a scan of its own.
+        let recognised = FrameResult(candidates: [Candidate(card: Card(fernox), similarity: 0.9)], confirmed: Card(fernox))
+        await onQueue(pipeline) { $0.decide(recognised, frame: CIImage(color: .gray), numberOnly: [:], setSizes: []) }
+        #expect(seen.all.last?.event == .accept(Card(fernox), how: .number))
+        let result = try #require(picking.result)
+        #expect(!result.byHand && result.card.id == fernox.id)
     }
 
     @Test func aScannerReportAfterwardsMakesARealScan() throws {
@@ -152,6 +239,86 @@ struct HandPickedTests {
         #expect(trade.cards[0].stamp == nil)
         // The panel shows nothing of it: in trade mode the comparison is the result.
         #expect(model.picked == nil)
+    }
+
+    @Test func aLateFrameIsRefusedWhileSearching() throws {
+        let picking = try Picking()
+        picking.model.receive(ScanUpdate(event: .accept(Card(pebblit), how: .number), present: true, stamp: "1"))
+        let before = picking.result
+        picking.model.searching = true
+        // A late accept behind the open search sheet: refused, so that the pipeline reports the card again.
+        #expect(!picking.model.receive(ScanUpdate(event: .accept(Card(fernox), how: .number), present: true, stamp: "2")))
+        #expect(picking.result == before)
+        #expect(!picking.model.receive(ScanUpdate(event: .choose([Card(fernox)]), present: true, stamp: "2")))
+        #expect(picking.result == before)
+        // Frames without a decision are let through, and change nothing.
+        #expect(picking.model.receive(ScanUpdate(present: true, other: true)))
+        #expect(picking.result == before)
+        // The sheet is closed: updates work as before.
+        picking.model.searching = false
+        #expect(picking.model.receive(ScanUpdate(event: .accept(Card(fernox), how: .number), present: true, stamp: "2")))
+        #expect(picking.result?.card.id == fernox.id && picking.result?.byHand == false)
+    }
+
+    @Test func nothingIsAddedToTheTradeWhileSearching() throws {
+        let picking = try TradingPicking()
+        picking.model.searching = true
+        #expect(!picking.model.receive(picking.accept(Card(pebblit))))
+        #expect(picking.trade.cards.isEmpty)
+        picking.model.searching = false
+        #expect(picking.model.receive(picking.accept(Card(pebblit))))
+        #expect(picking.trade.cards.count == 1)
+    }
+
+    @Test func choosingTheSameCardTwiceAddsBoth() throws {
+        let picking = try TradingPicking()
+        // There is no camera that could report the same card twice: every choice adds one.
+        picking.model.pickByHand(pebblit)
+        picking.model.pickByHand(pebblit)
+        #expect(picking.trade.cards.count == 2 && picking.trade.scans == 2)
+    }
+
+    @Test func choosingAgainAfterRemovingAddsAgain() throws {
+        let picking = try TradingPicking()
+        picking.model.pickByHand(pebblit)
+        #expect(picking.trade.cards.count == 1)
+        picking.clock.time += 1 // past the pause after the change
+        let id = try #require(picking.trade.cards.first).id
+        #expect(picking.trade.remove(id))
+        #expect(picking.trade.cards.isEmpty)
+        picking.clock.time += 1
+        picking.model.pickByHand(pebblit)
+        #expect(picking.trade.cards.count == 1 && picking.trade.scans == 2)
+    }
+
+    @Test func aScannedCardChosenByHandWhileStillInViewAddsAgain() throws {
+        let picking = try TradingPicking()
+        // Scanned: the camera's guard holds it as in view.
+        picking.model.receive(picking.accept(Card(pebblit)))
+        #expect(picking.trade.cards.count == 1)
+        // Put away for longer than Trade.away, but no frame with a card comes back, so the guard still holds it.
+        picking.model.receive(ScanUpdate())
+        picking.clock.time += 1
+        picking.model.receive(ScanUpdate())
+        // Another copy of it, chosen by hand: the choice is not the camera reporting the same card twice.
+        picking.model.pickByHand(pebblit)
+        #expect(picking.trade.cards.count == 2)
+    }
+
+    @Test func aChoiceByHandLeavesTheScannedCardsGuardAlone() throws {
+        let picking = try TradingPicking()
+        picking.model.receive(picking.accept(Card(pebblit)))
+        #expect(picking.trade.cards.count == 1)
+        // Another card chosen by hand must not overwrite the guard of the scanned one.
+        picking.model.pickByHand(fernox)
+        #expect(picking.trade.cards.count == 2)
+        // The scanned card flickers away and back within Trade.away: it is still the one in view, and is not added again.
+        picking.model.receive(ScanUpdate())
+        picking.clock.time += Trade.away / 2
+        picking.model.receive(picking.accept(Card(pebblit), stamp: "2"))
+        #expect(picking.trade.cards.count == 2)
+        #expect(picking.trade.cards.filter { $0.card.id == pebblit.id }.count == 1)
+        #expect(picking.trade.cards.filter { $0.card.id == fernox.id }.count == 1)
     }
 
     @Test func aFinishedTradeConfirmsNothingForIt() throws {

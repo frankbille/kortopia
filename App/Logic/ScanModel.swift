@@ -228,9 +228,9 @@ final class ScanModel {
         }
         // Nothing the camera sees changes the choices: the user leaves them.
         if case .choose = phase { return true }
-        // Nor the result while it is looked at closely, or while another is searched for. Scanning has stopped by then, but the last frame can
-        // come in just after the tap.
-        if previewed != nil || closerLook != nil || rejected != nil {
+        // Nor the result while it is looked at closely, while another is searched for, or while the search by hand is open.
+        // Scanning has stopped by then, but the last frame can come in just after the tap.
+        if previewed != nil || closerLook != nil || rejected != nil || searching {
             switch update.event {
             case .accept, .choose: return false
             case .none, .abandoned: return true
@@ -308,13 +308,19 @@ final class ScanModel {
             absences = 0
             return
         }
-        others = update.other ? others + 1 : 0
+        // A card chosen by hand is not taken away by frames the scanner is undecided about: they say nothing about it.
+        // It goes when the card has been away, or when another card is recognised in receive(_:).
+        let byHand = phase == .found && current.map { scan($0.scan)?.byHand == true } == true
+        others = update.other && !byHand ? others + 1 : 0
         let seen = update.present && (update.other || !discarded)
         absences = seen ? 0 : absences + 1
         let seeing = !update.samePicture.isEmpty ? Phase.knownPicture(update.foreign, update.samePicture.map(portfolio.named))
             : update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
+        if byHand {
+            // Only the card being away takes it away.
+            if absences >= Self.goneUpdates { phase = .idle }
         // But not while another card is being held up: nobody must add the previous one by mistake.
-        if stays {
+        } else if stays {
             guard others >= Self.otherUpdates else { return }
             phase = seeing
         } else if seen {
@@ -534,7 +540,7 @@ final class ScanModel {
         previewed = nil
         closerLook = nil
         if trade.isOn {
-            _ = trade.scanned(card, numberOnly: false, stamp: nil)
+            _ = trade.chosen(card)
             becomeReady()
             return
         }

@@ -158,6 +158,28 @@ final class Trade {
     /// The last scanned card, if it is still there.
     var latest: TradeCard? { latestID.flatMap { row($0)?.card } }
 
+    /// A card chosen by hand in the search. Every choice adds a card, and the guard of the scanned card (`inView`) is left
+    /// untouched: there is no camera behind a choice that could report the same card twice.
+    @discardableResult
+    func chosen(_ card: Card, version: String? = nil) -> Bool {
+        load()
+        // Ours, while we own more of it than is on our side already.
+        let ours = portfolio.owned(card.id).values.reduce(0, +) > cards.count { $0.side == .ours && $0.card.id == card.id }
+        var new = TradeCard(card: SavedCard(card), side: ours ? .ours : .theirs, version: version ?? "", versionChosen: version != nil,
+                            numberOnly: false, stamp: nil, place: top)
+        settle(&new)
+        forgetRemovals()
+        finished = nil
+        // What was shown as done is over.
+        if plan == nil { reviewing = false }
+        change { cards.append(new) }
+        changed = now()
+        latestID = new.id
+        scans += 1
+        portfolio.prices.load([card.id], with: cards.map(\.card.id))
+        return true
+    }
+
     // MARK: Changes by hand
 
     /// Looks at a card closely. False right after the cards have changed places: it may not be the one that was tapped.
