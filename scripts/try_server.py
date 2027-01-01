@@ -13,7 +13,11 @@ The app uses https://localhost:<port> (trust the CA that is printed: xcrun simct
 /portfolio/condition?person=&card=&condition=&count=
 /portfolio/grading?person=&card=&company=&grade=&number=&count= grades the newest copies of a card, as another device does. An empty company takes the grading
 away, from the graded ones. /portfolio?person= says of each graded copy the company and grade, and whether it has a number, but never the number. A server from before gradings refuses.
-/portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change)
+/portfolio/values?person= (all the days of cardmarket in EUR, which the server works out a moment after a change) With graded=1 it asks with graded=true.
+/graded-price?card=&version=&company=&grade=&market=&ago= delivers a price for a graded card, from pokeinvest in USD unless source= and currency= say otherwise,
+dated today or ago= whole days ago. Without version= it is the card's first version. Without market, or with an empty one, the price is taken away. low= may be added.
+/graded-cards (what the server says it needs prices for) /graded-prices?person= (what the app now gets of prices for graded copies, all pages)
+/graded/none (as a server from before these prices: it has no /portfolio/graded-prices and pays no attention to graded=true, until /mode/clear)
 /rates?day=YYYY-MM-DD&DKK=&USD= /rates/none
 /scans?person= /scans/delete?person= (as another device) /login?person= (the name and password)
 /picture?person=&is=face|other|none|gone|html|huge|slow|error|moved|etag /picture/log /picture/log/clear
@@ -21,7 +25,8 @@ The first prices are dated 7 days ago, and /next-day moves on a day at a time, u
 delivered before READY, about 2% of the prices moving each day, and all of them on the first day and today. A day is one in Central Europe, as for the server.
 /portfolio/add, remove, condition, grading and fill take ago=DAYS (a fraction will do): the change is dated that long ago. With spread=DAYS, fill spreads the copies
 evenly over that many days, ending there.
-The exchange rates are invented, for today, and the server fetches none. With --no-rates there are none until /rates makes some. /rates saves the newest day's
+The exchange rates are invented, for today, and the server fetches none. With --history there are also rates for each weekday of it, and USD moves a little from day
+to day, the same way in each run. With --no-rates there are none until /rates makes some. /rates saves the newest day's
 rates with these changed, for that day or the one in day=, and answers what the app now gets. An empty rate, as in DKK=, removes it; /rates/none removes all.
 The cards: --sets of --cards in English, and of --asian-cards 3 sets in Japanese, 2 in traditional and 1 in simplified Chinese. Some Japanese cards have
 the artwork and number of a Chinese one, and some the artwork of an English one. The first --pictures English cards have a picture, and nearly all the
@@ -450,12 +455,13 @@ class Kortopia:
             headers["Content-Type"] = kind
         try:
             with urllib.request.urlopen(urllib.request.Request(self.base + "/api/v1" + path, body, headers, method=method), timeout=300) as answer:
-                data = answer.read()
+                data, answered = answer.read(), answer.headers.get("Content-Type", "")
                 if answer.headers.get("Content-Encoding") == "gzip": data = gzip.decompress(data)
         except urllib.error.HTTPError as error:
             data = error.read()
             if error.headers.get("Content-Encoding") == "gzip": data = gzip.decompress(data)
             raise Refused(error.code, f"{method} {path}: {error.code} {data[:300].decode(errors='replace')}")
+        if "ndjson" in answered: return [json.loads(line) for line in data.splitlines() if line]
         return json.loads(data) if data else None
 
     def key(self, login):
@@ -473,7 +479,8 @@ class Kortopia:
 
     def deliver(self, path, lines):
         answer = self.call("POST", path, lines, self.sync_key)
-        if answer["refusedCount"]: sys.exit(f"{path}: {answer['refused'][:3]}")
+        # When more than a tenth is refused, call has already raised. Refused, so that the control answers with it too.
+        if answer["refusedCount"]: raise Refused(422, f"{path}: {answer['refusedCount']} refused: {answer['refused'][:3]}")
         return answer
 
     def price_lines(self, keys=None):
@@ -537,6 +544,21 @@ class Kortopia:
         self.amounts[card, version] = int(market)
         return self.send_prices(self.price_lines([(card, version)]))
 
+    def graded_price(self, card, version, company, grade, market, low, source, currency, ago):
+        if card not in self.cards: raise Refused(404, "There is no such card")
+        line = {"card": card, "version": version if version is not None else (self.cards[card].get("versions") or [""])[0], "company": company, "grade": grade}
+        if market: line.update({"market": int(market), **({"low": int(low)} if low else {})})
+        return self.deliver("/ingest/graded-prices?" + urllib.parse.urlencode({"source": source, "currency": currency, "day": day(today() - ago)}), [line])
+
+    def graded_cards(self): return self.call("GET", "/ingest/graded-cards", key=self.sync_key)
+
+    def graded_prices(self, person):
+        found, cursor = [], None
+        while True:
+            page = self.as_user(person, "GET", "/portfolio/graded-prices" + ("?" + urllib.parse.urlencode({"cursor": cursor}) if cursor else ""))
+            found, cursor = found + page["prices"], page["cursor"]
+            if not page["more"]: return found
+
     def end_sessions(self, person):
         if person not in self.users: raise Refused(404, f"There is no user for '{person}'")
         for disabled in (True, False): self.as_user("keeper", "PATCH", "/admin/users/" + self.users[person], {"disabled": disabled})
@@ -594,9 +616,16 @@ class Kortopia:
     def sql(self, text):
         return run("docker", "exec", self.database, "psql", "-U", "kortopia", "-d", "kortopia", "-qtAX", "-v", "ON_ERROR_STOP=1", "-c", text).strip()
 
-    def save_rates(self, number, rates):
-        text = "{" + ",".join(f'"{code}":{rate}' for code, rate in sorted(rates.items())) + "}"
-        self.sql(f"INSERT INTO exchange_rate (day, rates) VALUES ({number:d}, '{text}') ON CONFLICT (day) DO UPDATE SET rates = excluded.rates")
+    def save_rates(self, number, rates, history=0):
+        """The rates of a day, and with history of the weekdays that many days back, from the one on or before the first of them. USD walks away from the day's."""
+        days, walk, usd, back = [(number, rates)], random.Random(3), float(rates["USD"]), 0
+        while history and (back < history or days[-1][0] > number - history):
+            back += 1
+            if (number - back + 3) % 7 >= 5: continue  # a weekend: the bank has none. Day 0 was a Thursday.
+            usd *= walk.uniform(0.996, 1.004)
+            days.append((number - back, {**rates, "USD": f"{usd:.4f}"}))
+        rows = ",".join(f"({when:d}, '{{" + ",".join(f'"{code}":{rate}' for code, rate in sorted(own.items())) + "}')" for when, own in days)
+        self.sql(f"INSERT INTO exchange_rate (day, rates) VALUES {rows} ON CONFLICT (day) DO UPDATE SET rates = excluded.rates")
 
     def rates(self, changes):
         if changes:
@@ -623,13 +652,16 @@ class Kortopia:
         def rows(table, order): return json.loads(self.sql(f"SELECT coalesce(json_agg(t ORDER BY {order}), '[]') FROM {table} t WHERE user_id = '{self.users[person]}'"))
         return {**self.as_user(person, "GET", "/me/scans"), "saved": rows("scan", "scanned_at"), "replays": rows("scan_replay", "received_at")}
 
-    def values(self, person):
+    def values(self, person, graded=False):
         found, cursor = {}, None
         while True:
-            page = self.as_user(person, "GET", "/portfolio/values" + ("?" + urllib.parse.urlencode({"cursor": cursor}) if cursor else ""))
+            query = {**({"graded": "true"} if graded else {}), **({"cursor": cursor} if cursor else {})}
+            page = self.as_user(person, "GET", "/portfolio/values" + ("?" + urllib.parse.urlencode(query) if query else ""))
             found.update({d["day"]: d for d in page["days"] if (d["source"], d["currency"]) == ("cardmarket", "EUR")})
             cursor = page["cursor"]
-            if not page["more"]: return [{key: found[when].get(key) for key in ("day", "value", "fromPrices", "fromCards", "copies", "unpriced")} for when in sorted(found)]
+            if not page["more"]: break
+        keys = ("day", "value", "fromPrices", "fromCards", "copies", "unpriced", *(("graded",) if graded else ()))
+        return [{key: found[when].get(key) for key in keys} for when in sorted(found)]
 
 
 class Refused(Exception):
@@ -679,6 +711,10 @@ def proxy_and_control(port, server, kortopia, context):
             if path.endswith("/changes/fingerprints") and take("no-fingerprints", path):
                 # A method that no server has, so that the answer is the server's own.
                 self.path = re.sub(r"method=[^&]*", "method=none", self.path)
+            if take("no-graded", path):
+                # An address that no server has, so that the answer is the server's own 404, and the values without the parameter, which an older server ignores.
+                if path.endswith("/portfolio/graded-prices"): self.path = self.path.replace("/graded-prices", "/graded-prices-none")
+                if path.endswith("/portfolio/values"): self.path = re.sub(r"([?&])graded=true(&|$)", lambda m: m[1] if m[2] else "", self.path)
             delay = take("delay", path)
             if delay: time.sleep(delay["value"] / 1000)
             answer_with = take("status", path)
@@ -745,6 +781,9 @@ def proxy_and_control(port, server, kortopia, context):
             if path == "/fingerprints/none":
                 with lock: modes["no-fingerprints"] = {"count": -1, "path": ""}
                 return {"ok": True}
+            if path == "/graded/none":
+                with lock: modes["no-graded"] = {"count": -1, "path": ""}
+                return {"ok": True}
             if path == "/mode":
                 with lock:
                     where = q.get("path", "")
@@ -771,7 +810,11 @@ def proxy_and_control(port, server, kortopia, context):
                 if path == "/portfolio/condition": return kortopia.condition(q["person"], q["card"], q.get("condition", ""), int(q.get("count", 1)), ago)
                 if path == "/portfolio/grading": return kortopia.grading(q["person"], q["card"], q.get("company", ""), q.get("grade", ""), q.get("number", ""), int(q.get("count", 1)), ago)
                 if path == "/portfolio/fill": return kortopia.fill_portfolio(q["person"], int(q.get("copies", 1000)), ago, float(q.get("spread", 0)))
-                if path == "/portfolio/values": return kortopia.values(q["person"])
+                if path == "/portfolio/values": return kortopia.values(q["person"], q.get("graded") == "1")
+                if path == "/graded-price": return kortopia.graded_price(q["card"], q.get("version"), q["company"], q["grade"], q.get("market"), q.get("low"),
+                    q.get("source", "pokeinvest"), q.get("currency", "USD"), int(q.get("ago", 0)))
+                if path == "/graded-cards": return kortopia.graded_cards()
+                if path == "/graded-prices": return kortopia.graded_prices(q["person"])
                 if path == "/scans": return kortopia.scans(q["person"])
                 if path == "/scans/delete": return kortopia.as_user(q["person"], "DELETE", "/me/scans")
                 if path == "/login": return {"login": q["person"], "password": kortopia.passwords[q["person"]]}
@@ -857,7 +900,7 @@ def main():
                 time.sleep(0.2)
         print("Delivering cards, prices, pictures and fingerprints...", flush=True)
         pictured = kortopia.fill(args.pictures, art, folder, cardtool)
-        if not args.no_rates: kortopia.save_rates(today(), RATES)
+        if not args.no_rates: kortopia.save_rates(today(), RATES, args.history or 0)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(folder + "/tls.pem", folder + "/tls.key")
         proxy_and_control(port, port + 1, kortopia, context)
