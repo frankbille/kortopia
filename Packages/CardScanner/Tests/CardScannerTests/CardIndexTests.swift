@@ -144,6 +144,41 @@ struct SearchOrder {
     }
 }
 
+struct SimilarityOfOneCard {
+    /// `similarity(of:)` must give the same as `search` for every card, not only the first in a piece.
+    /// Several cards share one piece; reading the wrong offset would give another card's picture.
+    @Test func sameAsSearchForEveryCard() throws {
+        let cards = [card("a"), card("b"), card("c"), card("d")]
+        // Each card has one row: art then full. Distinct vectors so a wrong offset is caught.
+        let values = unit(0) + unit(0) + unit(1) + unit(1) + unit(2) + unit(2) + unit(3) + unit(3)
+        let index = try CardIndex(cards: cards, values: values, dim: dim)
+        let art = unit(0), full = unit(0)
+        let found = index.search(art: art, full: full)[0]
+        for candidate in found {
+            let direct = try #require(index.similarity(of: candidate.card, art: art, full: full))
+            #expect(abs(direct - candidate.similarity) < 0.001, "card \(candidate.card.id): direct \(direct) != search \(candidate.similarity)")
+        }
+    }
+
+    /// Several cards in one piece: the offset must find each card's own row, not another card's.
+    @Test func cardStartingMidPiece() throws {
+        let cards = [card("a"), card("b"), card("c"), card("d")]
+        // Four cards, one row each (art then full), all in one piece.
+        let values = unit(0) + unit(0) + unit(1) + unit(1) + unit(2) + unit(2) + unit(3) + unit(3)
+        let index = try CardIndex(cards: cards, values: values, dim: dim)
+        // Query that matches card c's row exactly.
+        let art = unit(2), full = unit(2)
+        let found = index.search(art: art, full: full)[0]
+        for candidate in found {
+            let direct = try #require(index.similarity(of: candidate.card, art: art, full: full))
+            #expect(abs(direct - candidate.similarity) < 0.001, "card \(candidate.card.id): direct \(direct) != search \(candidate.similarity)")
+        }
+        // Card c must be the best match, and its direct similarity must be 1.
+        #expect(found[0].card == cards[2])
+        #expect(abs(found[0].similarity - 1) < 0.001)
+    }
+}
+
 struct SharedArtwork {
     @Test func cardsWithAlikeArtworkWhateverTheRestLooksLike() throws {
         // a, b: the same artwork on different cards; c: the same card around another artwork.

@@ -240,7 +240,7 @@ public final class CardIndex: Sendable {
             let count = (last - first) * width
             var floats = [Float](repeating: 0, count: count)
             floats.withUnsafeMutableBufferPointer { buffer in
-                Prints.floats(p.data, at: p.offset + (first - p.row) * width * 4, count: count, into: buffer.baseAddress!)
+                Prints.floats(p.data, at: p.offset + (first - p.row) * dim * 4, count: count, into: buffer.baseAddress!)
             }
             for r in 0..<(last - first) {
                 var score: Float = 0
