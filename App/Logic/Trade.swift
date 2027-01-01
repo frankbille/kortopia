@@ -67,6 +67,8 @@ final class Trade {
     @ObservationIgnored private var undoTimer: Task<Void, Never>?
     /// The card that was scanned last and hasn't been away since.
     @ObservationIgnored private(set) var inView: String?
+    /// The card chosen by hand last and hasn't been away since: the scanner reporting it says nothing new.
+    @ObservationIgnored private(set) var chosenInView: String?
     @ObservationIgnored private var gone: Date?
     /// While the portfolio is being changed here: what it shows then isn't something to follow.
     @ObservationIgnored private var finishing = false
@@ -116,7 +118,7 @@ final class Trade {
         change { cards = [] }
         latestID = nil
         // The card that is held can begin the next trade.
-        (inView, gone) = (nil, nil)
+        (inView, chosenInView, gone) = (nil, nil, nil)
         turnOff()
     }
 
@@ -125,48 +127,42 @@ final class Trade {
         if !present {
             if gone == nil { gone = now() }
         } else if let since = gone {
-            if now().timeIntervalSince(since) >= Self.away { inView = nil }
+            if now().timeIntervalSince(since) >= Self.away { (inView, chosenInView) = (nil, nil) }
             gone = nil
         }
     }
 
-    /// Adds the card at the top of the side it is guessed to be on. False, and nothing changed, if it is the one that never was away.
+    /// Adds the card at the top of the side it is guessed to be on. False, and nothing changed, if it is the one that never
+    /// was away, scanned or chosen by hand.
     /// - Parameter version: chosen by the user.
     /// - Parameter stamp: of the saved scan.
     @discardableResult
     func scanned(_ card: Card, version: String? = nil, numberOnly: Bool = false, stamp: String? = nil) -> Bool {
-        guard card.id != inView else { return false }
-        load()
+        guard card.id != inView, card.id != chosenInView else { return false }
         inView = card.id
-        // Ours, while we own more of it than is on our side already.
-        let ours = portfolio.owned(card.id).values.reduce(0, +) > cards.count { $0.side == .ours && $0.card.id == card.id }
-        var new = TradeCard(card: SavedCard(card), side: ours ? .ours : .theirs, version: version ?? "", versionChosen: version != nil,
-                            numberOnly: numberOnly, stamp: stamp, place: top)
-        settle(&new)
-        forgetRemovals()
-        finished = nil
-        // What was shown as done is over.
-        if plan == nil { reviewing = false }
-        change { cards.append(new) }
-        changed = now()
-        latestID = new.id
-        scans += 1
-        portfolio.prices.load([card.id], with: cards.map(\.card.id))
-        return true
+        return add(card, version: version, numberOnly: numberOnly, stamp: stamp)
     }
 
     /// The last scanned card, if it is still there.
     var latest: TradeCard? { latestID.flatMap { row($0)?.card } }
 
     /// A card chosen by hand in the search. Every choice adds a card, and the guard of the scanned card (`inView`) is left
-    /// untouched: there is no camera behind a choice that could report the same card twice.
+    /// untouched. The choice sets a guard of its own (`chosenInView`): the camera can report the still-held card, and that
+    /// must not add it a second time. It ends when the card has been away, like the scanned card's.
     @discardableResult
     func chosen(_ card: Card, version: String? = nil) -> Bool {
+        chosenInView = card.id
+        return add(card, version: version, numberOnly: false, stamp: nil)
+    }
+
+    /// Adds the card at the top of the side it is guessed to be on, and tells what changed.
+    @discardableResult
+    private func add(_ card: Card, version: String?, numberOnly: Bool, stamp: String?) -> Bool {
         load()
         // Ours, while we own more of it than is on our side already.
         let ours = portfolio.owned(card.id).values.reduce(0, +) > cards.count { $0.side == .ours && $0.card.id == card.id }
         var new = TradeCard(card: SavedCard(card), side: ours ? .ours : .theirs, version: version ?? "", versionChosen: version != nil,
-                            numberOnly: false, stamp: nil, place: top)
+                            numberOnly: numberOnly, stamp: stamp, place: top)
         settle(&new)
         forgetRemovals()
         finished = nil

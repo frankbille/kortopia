@@ -135,6 +135,8 @@ final class ScanModel {
 
     @ObservationIgnored private var others = 0
     @ObservationIgnored private var absences = 0
+    /// The card chosen by hand has been away for goneUpdates frames: from then on undecided frames count as another card.
+    @ObservationIgnored private var chosenAway = false
     /// The user put the last result or the choices aside. The card may still be in view, and the recogniser doesn't report it again
     /// until it has been away: it is nothing to look at.
     @ObservationIgnored private var discarded = false
@@ -310,18 +312,17 @@ final class ScanModel {
             return
         }
         // A card chosen by hand is not taken away by frames the scanner is undecided about: they say nothing about it.
-        // It goes when the card has been away, or when another card is recognised in receive(_:).
+        // Once the card has been away, they count as another card again, exactly as for a scanned one.
         let byHand = phase == .found && current.map { scan($0.scan)?.byHand == true } == true
-        others = update.other && !byHand ? others + 1 : 0
+        others = update.other && !(byHand && !chosenAway) ? others + 1 : 0
         let seen = update.present && (update.other || !discarded)
         absences = seen ? 0 : absences + 1
+        // The card has been away: undecided frames count as another card from now on.
+        if byHand, absences >= Self.goneUpdates { chosenAway = true }
         let seeing = !update.samePicture.isEmpty ? Phase.knownPicture(update.foreign, update.samePicture.map(portfolio.named))
             : update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
-        if byHand {
-            // Only the card being away takes it away.
-            if absences >= Self.goneUpdates { phase = .idle }
-        // But not while another card is being held up: nobody must add the previous one by mistake.
-        } else if stays {
+        if stays {
+            // But not while another card is being held up: nobody must add the previous one by mistake.
             guard others >= Self.otherUpdates else { return }
             phase = seeing
         } else if seen {
@@ -349,6 +350,7 @@ final class ScanModel {
     private func show(_ scan: RecentScan, numberOnly: Bool) {
         others = 0
         absences = 0
+        chosenAway = false
         discarded = false
         if current?.scan != scan.id { current = Current(scan: scan.id, numberOnly: numberOnly) }
         list(scan)
@@ -460,6 +462,7 @@ final class ScanModel {
         change()
         others = 0
         absences = 0
+        chosenAway = false
         discarded = false
         // That the scanner doesn't work is said once, and stays.
         if case .failed = phase {} else { phase = .idle }
@@ -485,6 +488,7 @@ final class ScanModel {
     private func becomeReady() {
         others = 0
         absences = 0
+        chosenAway = false
         discarded = true
         phase = .idle
     }
