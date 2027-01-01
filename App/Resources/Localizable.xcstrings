@@ -2325,7 +2325,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prisen for en karakter er det, kort med samme karakter fra samme firma sælges for. Den fornyes med få dages mellemrum, så den kan være nogle dage gammel. Når der ikke er nogen, er det prisen for et kort, der ikke er gradet."
+            "value" : "Prisen for en karakter er, hvad kort med samme karakter fra samme firma sælges for. Den opdateres med få dages mellemrum, så den kan godt være nogle dage gammel. Hvis der ikke er nogen, vises prisen for et kort, der ikke er gradet."
           }
         }
       }
