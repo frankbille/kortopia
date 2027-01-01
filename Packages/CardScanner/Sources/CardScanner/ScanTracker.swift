@@ -72,10 +72,13 @@ public struct ScanTracker: Sendable {
         showsOther = false
         if r.foreign || r.outdone { return unknown(r, numberOnly, now) }
         if let card = r.confirmed ?? r.candidates.first?.card, r.script == nil || r.script == .chinese {
-            // Too little was read this time to say anything else than before: it is still the card that isn't there.
-            let same = samePicture.contains { $0.id == card.id }, ruledOut = foreignScripts.keys.contains { $0 != .chinese && !$0.fits(card.language) }
+            // Too little was read this time to say anything else than before: it is still the card that isn't there. Not when even the best match is
+            // too little alike to be a card in view: the empty table is always most like some card.
+            let inView = (r.candidates.first?.similarity ?? 0) >= Self.presentSimilarity
+            let same = inView && samePicture.contains { $0.id == card.id }, ruledOut = foreignScripts.keys.contains { $0 != .chinese && !$0.fits(card.language) }
             if r.confirmed == nil ? foreign != nil && same : ruledOut && r.script == .chinese {
                 attemptFrames += 1
+                present = true
                 absent = 0
                 return .none
             }
