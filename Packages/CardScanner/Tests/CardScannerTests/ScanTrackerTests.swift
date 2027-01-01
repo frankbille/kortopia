@@ -1127,3 +1127,137 @@ struct AfterTheFirstCard {
         #expect(run.events(frame(like, read: ["4/165"], script: .simplified, lookedUp: [(cards[3], 0.92)]), times: 60) == [])
     }
 }
+
+/// Rules from the reviews of pull request 77 that no test failed when turned off. Each test here fails
+/// while its rule is off, so the rule is guarded now.
+struct PreviouslyUnguardedRules {
+    /// The rivals are asked about at the twelfth frame though the number was read only once: the card has
+    /// been in view for chooseFrames frames.
+    @Test func rivalQuestionAtTheTwelfthFrameThoughTheNumberWasReadOnce() {
+        let v1 = Card(id: "zh-tw/v1", name: "宝可梦", number: "v1", setID: "s", setName: "Set", official: 165, printed: "7/165")
+        let v2 = Card(id: "zh-tw/v2", name: "宝可梦", number: "v2", setID: "s", setName: "Set", official: 165, printed: "8/165")
+        var run = Run()
+        // Eleven frames with the card in view, the number not read, nothing decided.
+        let waiting = frame([(v1, 0.66), (v2, 0.65)], sharing: [v1, v2], script: .chinese)
+        #expect(run.events(waiting, times: 11) == [])
+        // The twelfth frame reads the number once: not often enough to decide by itself, but the card has
+        // been in view long enough, so the versions are asked about.
+        let read = frame([(v1, 0.66), (v2, 0.65)], read: ["7/165"], sharing: [v1, v2], script: .chinese)
+        let events = run.feed(read)
+        #expect(events.map(\.1) == [.choose([v1, v2])])
+        // The question came after twelve frames of the attempt, not after the number was read twice.
+        #expect(run.tracker.lastAttempt.frames == 12)
+    }
+
+    /// A number read with four digits before the line makes any card with the same picture a rival, also one
+    /// in another set: no accept at once, the number must be read twice first.
+    @Test func aGemPackRivalInAnotherSetStillBlocksTheAtOnceAccept() {
+        let g = Card(id: "zh-cn/g", name: "宝可梦", number: "g", setID: "CBB4C", setName: "Set", official: 7, printed: "2607/7")
+        let r = Card(id: "zh-cn/r", name: "宝可梦", number: "r", setID: "CBB6C", setName: "Set", official: 7, printed: "2607/8")
+        var run = Run(setSizes: [7])
+        let f = frame([(g, 0.90), (r, 0.85)], read: ["2607/7", "2607"], sharing: [g, r], script: .simplified, gemPack: ["2607/7", "2607"])
+        let events = run.feed(f, times: 2)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.accept(g, how: .number)])
+    }
+
+    /// Rivals that are not Gem Pack rivals must be versions of one card, in the same set: the same picture,
+    /// name and easily mixed up numbers in another set is not a rival, and the read number accepts at once.
+    @Test func aVersionInAnotherSetIsNotARival() {
+        let v1 = Card(id: "zh-tw/v1", name: "宝可梦", number: "v1", setID: "s1", setName: "Set", official: 165, printed: "7/165")
+        let v2 = Card(id: "zh-tw/v2", name: "宝可梦", number: "v2", setID: "s2", setName: "Set", official: 165, printed: "8/165")
+        var run = Run()
+        let f = frame([(v1, 0.95), (v2, 0.90)], read: ["7/165"], sharing: [v1, v2], script: .chinese)
+        let events = run.feed(f, times: 2)
+        #expect(events.map(\.0) == [1])
+        #expect(events.map(\.1) == [.accept(v1, how: .number)])
+    }
+
+    /// When the number read twice is from a set that isn't there, the message about the set is shown instead
+    /// of a question, though the lookup found a card with that number.
+    @Test func aReadNumberFromASetThatIsNotThereGivesTheMessageNotAQuestion() {
+        let a = card("a", printed: "1/198"), b = card("b", printed: "2/198"), x = card("x", printed: "5/198")
+        let there = card("t", printed: "9/77")
+        var run = Run()  // set sizes 98, 24, 165, 198: 77 is not among them
+        let f = frame([(a, 0.9), (b, 0.6)], read: ["9/77"], sharing: [a, x], lookedUp: [(there, 0.85)])
+        #expect(run.events(f, times: 15) == [])
+        #expect(run.tracker.unknownNumber(setSizes: run.setSizes) == "9/77")
+    }
+
+    /// While a card that isn't there was seen, a number read twice that isn't the card's own gives no
+    /// question either: what was said about the card that isn't there stands.
+    @Test func noDeadEndQuestionWhileACardThatIsNotThereWasSeen() {
+        let known = card("k", printed: "24/98", language: "zh-tw")
+        let a = card("a", printed: "1/198"), b = card("b", printed: "2/198"), x = card("x", printed: "5/198")
+        let there = card("t", printed: "9/198")
+        var run = Run()
+        // A card that isn't there, written with something no card like it is: remembered, with its picture.
+        var foreign = FrameResult()
+        foreign.foreign = true
+        foreign.script = .japanese
+        foreign.printed = ["24/98"]
+        foreign.candidates = [Candidate(card: known, similarity: 0.9)]
+        foreign.samePicture = [Candidate(card: known, similarity: 0.9)]
+        #expect(run.events(foreign, times: 2) == [])
+        #expect(run.tracker.foreign == .japanese && run.tracker.samePicture == [known])
+        // Then a card whose number is read twice and is not its own: no question while that message stands.
+        let f = frame([(a, 0.65), (b, 0.64)], read: ["9/198"], sharing: [a, x], lookedUp: [(there, 0.60)])
+        #expect(run.events(f, times: 15) == [])
+    }
+
+    /// The twin is only computed when the text says Chinese without the kind or couldn't be read: when it
+    /// says traditional, a twin in the other kind does not hold the number back.
+    @Test func theTextSaysTheKindSoATwinDoesNotHoldTheNumberBack() {
+        let tw = card("x", printed: "7/165", language: "zh-tw"), cn = card("x", printed: "7/165", language: "zh-cn")
+        var run = Run()
+        let r = frame([(tw, 0.95)], read: ["7/165"], script: .traditional, twin: { card in card.id == tw.id ? (cn, 0.94) : nil })
+        #expect(r.confirmed == tw)
+        #expect(run.events(r, times: 30) == [.accept(tw, how: .number)])
+    }
+
+    /// The lost-first-digit filter applies to looked-up cards too: "14/130" read on a card printed "114/130"
+    /// is not the shorter number's card, though the lookup found it. A number that is no suffix is used.
+    @Test func aLookedUpNumberThatLostItsFirstDigitIsNotAmongTheReadCards() {
+        let long = card("l", printed: "114/130", language: "zh-cn"), short = card("s", printed: "14/130", language: "zh-cn")
+        let other = card("o", printed: "9/130", language: "zh-cn")
+        let r = frame([(long, 0.9)], read: ["14/130", "9/130"], lookedUp: [(short, 0.85), (other, 0.80)])
+        #expect(r.readCards.map(\.card) == [other])
+    }
+
+    /// The twin is compared with the read card's own likeness, not the top match's: the card whose number was
+    /// read is not among the picture matches, and its own similarity is what the twin is measured against.
+    @Test func theTwinIsComparedWithTheReadCardsOwnLikeness() {
+        let top = card("t", printed: "114/165", language: "zh-tw")
+        let read = card("r", printed: "7/165", language: "zh-tw")
+        let looked = card("c", printed: "14/165", language: "zh-tw")
+        let cn = card("n", printed: "7/165", language: "zh-cn")
+        // "14/165" read on a card printed "114/165" has lost its first digit, so the card the lookup found is
+        // confirmed by the number but is not the card whose number was read. That is the same-picture card,
+        // whose own likeness (0.76) the twin (0.70) is compared with, not the top match's (0.95).
+        let r = frame([(top, 0.95)], read: ["14/165", "7/165"], sharing: [top, read], script: .chinese,
+                      byNumber: [(looked, 0.80)],
+                      twin: { card in card.id == read.id ? (cn, 0.70) : nil },
+                      likeness: { card in card.id == read.id ? 0.76 : nil })
+        #expect(r.confirmed == nil)
+        #expect(r.severalLanguages)
+        #expect(r.sharing.contains(cn))
+    }
+
+    /// The same when only the language of the card that isn't there was named, without its picture: the
+    /// `foreign == nil` half of the dead-end guard on its own.
+    @Test func noDeadEndQuestionWhileOnlyTheForeignLanguageWasNamed() {
+        let known = card("k", printed: "24/98", language: "zh-tw")
+        let a = card("a", printed: "1/198"), b = card("b", printed: "2/198"), x = card("x", printed: "5/198")
+        let there = card("t", printed: "9/198")
+        var run = Run()
+        var foreign = FrameResult()
+        foreign.foreign = true
+        foreign.script = .japanese
+        foreign.printed = ["24/98"]
+        foreign.candidates = [Candidate(card: known, similarity: 0.9)]
+        #expect(run.events(foreign, times: 2) == [])
+        #expect(run.tracker.foreign == .japanese && run.tracker.samePicture.isEmpty)
+        let f = frame([(a, 0.65), (b, 0.64)], read: ["9/198"], sharing: [a, x], lookedUp: [(there, 0.60)])
+        #expect(run.events(f, times: 15) == [])
+    }
+}
