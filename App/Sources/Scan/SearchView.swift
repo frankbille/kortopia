@@ -62,6 +62,7 @@ struct SearchView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task { await search.reload() }
         .task(id: text) { await search.search(text) }
+        .task { await search.follow() }
         #if DEBUG
         .task { await debugChoices() }
         #endif
@@ -246,6 +247,7 @@ private struct SetRow: View {
     /// One text, so that it wraps as a sentence and not piece by piece.
     private var line: Text {
         var prefix = ""
+        if let english = set.englishName { prefix += "\(english) · " }
         if set.language != "en" { prefix += "\(LanguageName.name(set.language)) · \(set.code) · " }
         if let released { prefix += "\(released) · " }
         return Text("\(prefix)\(set.cards) cards")

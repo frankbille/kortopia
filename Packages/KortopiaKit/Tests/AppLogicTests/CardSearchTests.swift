@@ -98,4 +98,54 @@ struct CardSearchTests {
         await task.value
         #expect(search.cards == [] && search.searched == "" && !search.loading)
     }
+
+    @Test func theIndexIsBuiltOnceAndReused() async throws {
+        let search = CardSearch(catalog: try catalog(), language: "en")
+        await search.search("pine")
+        #expect(search.finderBuilds == 1)
+        #expect(search.cards.map(\.id) == ["en/sv01-001"])
+        // Opening the search again reads the lists anew, but the index is not built again while the catalog is unchanged.
+        await search.reload()
+        await search.search("pine")
+        #expect(search.finderBuilds == 1)
+        #expect(search.cards.map(\.id) == ["en/sv01-001"] && search.searched == "pine" && !search.loading)
+    }
+
+    @Test func aSetsEnglishNameFindsItsCards() async throws {
+        // A Japanese set with its English name, and cards of its own.
+        let catalog = Catalog.inMemory()
+        try catalog.store(CatalogSet(id: "ja/moss1", name: "コケの谷", releaseDate: "2025-01-24", official: 98, cards: [
+            saved("ja/moss1-012", "コイシ", "012/098", set: "コケの谷"),
+        ], series: "Moss", names: ["en": "Moss Hollow"]))
+        let search = CardSearch(catalog: catalog, language: "en")
+        // Typing the set's English name finds its cards. The lists are not filtered by the text.
+        await search.search("moss hollow")
+        #expect(search.cards.map(\.id) == ["ja/moss1-012"])
+    }
+
+    @Test func loadingShowsWhileTheIndexBuilds() async throws {
+        let catalog = try catalog()
+        let search = CardSearch(catalog: catalog, language: "en")
+        // A slow build of the index, as on a phone with tens of thousands of cards.
+        search.readAllCards = { [catalog] in
+            try? await Task.sleep(for: .milliseconds(300))
+            return await catalog.allCardsForSearch()
+        }
+        // The empty-text search at open starts the build in the background, without awaiting it.
+        let prebuild = Task { await search.search("") }
+        await prebuild.value
+        #expect(search.finderBuilds == 1)
+        // Typing while that build is under way shows the spinner, as before.
+        let typing = Task { await search.search("pine") }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(search.loading == true)
+        await typing.value
+        #expect(search.loading == false && search.cards.map(\.id) == ["en/sv01-001"])
+        // A warm index answers at once, without a spinner.
+        let warm = Task { await search.search("hera") }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(search.loading == false)
+        await warm.value
+        #expect(search.cards.map(\.id) == ["en/sv01-002"])
+    }
 }

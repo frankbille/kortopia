@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import os
 
 /// A set, with its cards by their place in the list.
 public struct CatalogSet: Hashable, Sendable {
@@ -71,6 +72,13 @@ public struct CardPictures: Hashable, Sendable {
 /// In a file of its own, so that saving 25,000 cards never makes a change to the portfolio wait. Reading never waits for writing.
 public final class Catalog: Sendable {
     let db: any DatabaseWriter
+
+    /// How often the cards or sets have changed. The search follows it, so that an open search notices new data.
+    public var changeCount: Int { changes.withLock { $0 } }
+    private let changes = OSAllocatedUnfairLock(initialState: 0)
+
+    /// Says that the cards or sets have changed. Called by the sync, and by tests that write to the database directly.
+    func noteChange() { changes.withLock { $0 += 1 } }
 
     /// Part of the file's name. Raise it when the tables change or more is to be kept of what the server sends: then all is fetched again.
     private static let version = 1
@@ -405,6 +413,7 @@ public final class Catalog: Sendable {
                                      picture, picture, Self.savedNames(cardNames[card.id] ?? [:])])
             }
         }
+        noteChange()
     }
 
     public func store(_ rates: ExchangeRates) throws {

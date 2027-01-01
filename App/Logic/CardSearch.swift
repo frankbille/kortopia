@@ -141,6 +141,8 @@ final class CardSearch {
         /// Language and set id, such as "en/sv01".
         let id: String
         let name: String
+        /// The set's name in English, when the set is not in English and has one that is not its own name.
+        let englishName: String?
         /// Such as "ja", and the set's code, such as "SV2a", as printed on the cards.
         let language: String, code: String
         let releaseDate: String?
@@ -151,7 +153,7 @@ final class CardSearch {
     private(set) var cards: [SavedCard] = []
     /// The text that `cards` belong to.
     private(set) var searched = ""
-    /// The cards are still being read.
+    /// The cards are still being read, or the index is still being built.
     private(set) var loading = false
     /// The series on the phone, A to Z. Empty until `reload()` has read them.
     private(set) var series: [SeriesEntry] = []
@@ -163,29 +165,62 @@ final class CardSearch {
     @ObservationIgnored private let catalog: Catalog
     @ObservationIgnored private let language: String
     @ObservationIgnored private var finder: Task<CardFinder, Never>?
+    /// The catalog's change counter as it was when the finder was made.
+    @ObservationIgnored private var finderStamp: Int?
+    /// The finder's task has delivered its index. It describes the task, not any answer.
+    @ObservationIgnored private var finderReady = false
+    /// How often the index of all cards has been built. For tests.
+    @ObservationIgnored private(set) var finderBuilds = 0
     @ObservationIgnored private var latest = 0
-    @ObservationIgnored private var loaded = false
     /// The text last asked for, also one still being searched: a choice made meanwhile searches it, not the last answer.
     @ObservationIgnored private var wanting = ""
     /// The sets as they were read, to derive the lists from.
     @ObservationIgnored private var infos: [CatalogSetInfo] = []
+    /// The catalog's change counter as it was before the lists were last read.
+    @ObservationIgnored private var listsStamp: Int?
     /// The cards of the chosen set, as they were read.
     @ObservationIgnored private var setCards: (id: String, cards: [SavedCard])?
+    /// How a set's cards are read. Tests wrap it to delay the read and say when it begins.
+    @ObservationIgnored var readSet: (String) async -> CatalogSet?
+    /// How the cards for the index are read. Tests wrap it to delay the build.
+    @ObservationIgnored var readAllCards: @Sendable () async -> [CatalogCard]
 
     /// - Parameter language: its cards come first.
     init(catalog: Catalog, language: String) {
         (self.catalog, self.language) = (catalog, language)
+        readSet = { [catalog] id in await Task.detached(priority: .userInitiated) { catalog.set(id) }.value }
+        readAllCards = { [catalog] in await catalog.allCardsForSearch() }
     }
 
     /// Reads the lists of series and sets, and searches again: a chosen set may have changed or gone. Keeps the choices.
+    /// The finder is left to `makeFinder()`: while the catalog has not changed, the one there is reused.
     func reload() async {
+        // Before the read: a change during it is caught by the next look, not missed.
+        let stamp = catalog.changeCount
         infos = await Task.detached(priority: .userInitiated) { [catalog] in catalog.setInfos() }.value
-        // The cards may be other ones now: the finder is made anew from what is there now.
-        finder = nil
-        loaded = false
+        listsStamp = stamp
         setCards = nil
         derive()
         await search(wanting)
+    }
+
+    /// Follows the catalog while the search is open: when it has changed since the lists were read, they are read anew,
+    /// the cards of a chosen set are dropped and the finder with them, so that the next search rebuilds it once. The cards
+    /// shown are not searched again: they must not jump while somebody reads them. The lists follow live; their sort is
+    /// deterministic.
+    func follow(every: Duration = .seconds(2)) async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: every)
+            guard !Task.isCancelled else { return }
+            let count = catalog.changeCount
+            if let listsStamp, count == listsStamp { continue }
+            listsStamp = count
+            infos = await Task.detached(priority: .userInitiated) { [catalog] in catalog.setInfos() }.value
+            setCards = nil
+            finder = nil
+            finderStamp = nil
+            derive()
+        }
     }
 
     /// Chooses a series, or none. The set choice goes with it, and only the series' sets are listed.
@@ -225,10 +260,14 @@ final class CardSearch {
             if order != .orderedSame { return order == .orderedAscending }
             if a.id != b.id { return a.id < b.id }
             return false
-        }.map {
-            let parts = $0.id.split(separator: "/", maxSplits: 1)
-            return SetEntry(id: $0.id, name: $0.name, language: String(parts.first ?? ""), code: String(parts.last ?? ""),
-                            releaseDate: $0.releaseDate, cards: $0.cards)
+        }.map { info in
+            let parts = info.id.split(separator: "/", maxSplits: 1)
+            let language = String(parts.first ?? "")
+            // The name in English, when the set is not in English and has one that is not its own name.
+            let english = info.names["en"]
+            let englishName = language != "en" && english != info.name ? english : nil
+            return SetEntry(id: info.id, name: info.name, englishName: englishName, language: language, code: String(parts.last ?? ""),
+                            releaseDate: info.releaseDate, cards: info.cards)
         }
     }
 
@@ -237,12 +276,17 @@ final class CardSearch {
         let turn = latest
         wanting = text
         // Also without a text, so that they are ready when somebody has typed one.
-        let finder = finder ?? Task.detached(priority: .userInitiated) { [catalog] in CardFinder(await catalog.allCardsForSearch()) }
-        self.finder = finder
+        let (finder, isNew) = makeFinder()
         let (series, set) = (chosenSeries, chosenSet)
         guard !text.allSatisfy(\.isWhitespace) else {
             // A chosen set shows all of its cards, in number order, without typing a name.
             if let set {
+                // From the cache: nothing to wait for, and nothing to show while waiting.
+                if let cached = setCards, cached.id == set.id {
+                    (cards, searched, loading) = (cached.cards, text, false)
+                    return
+                }
+                loading = true
                 let cards = await cards(of: set.id)
                 guard turn == latest else { return }
                 (self.cards, searched, loading) = (cards, text, false)
@@ -251,9 +295,10 @@ final class CardSearch {
             }
             return
         }
-        loading = !loaded
+        // While the index is being built, also one started in the background: a warm one answers at once.
+        loading = isNew || !finderReady
         let ready = await finder.value
-        loaded = true
+        finderReady = true
         let setID = set?.id
         let found = await Task.detached(priority: .userInitiated) { [language] in
             ready.find(text, first: language, limit: setID == nil ? 100 : .max, series: series, set: setID)
@@ -265,10 +310,21 @@ final class CardSearch {
         (cards, searched) = (found, text)
     }
 
+    /// The finder, made once and reused while the catalog has not changed since it was made. isNew: this call made it.
+    private func makeFinder() -> (task: Task<CardFinder, Never>, isNew: Bool) {
+        let stamp = catalog.changeCount
+        if let finder, finderStamp == stamp { return (finder, false) }
+        let task = Task.detached(priority: .userInitiated) { [readAllCards] in CardFinder(await readAllCards()) }
+        (finder, finderStamp) = (task, stamp)
+        finderReady = false
+        finderBuilds += 1
+        return (task, true)
+    }
+
     /// The cards of a set, in number order, read once and kept until the lists are read again.
     private func cards(of id: String) async -> [SavedCard] {
         if let setCards, setCards.id == id { return setCards.cards }
-        let set = await Task.detached(priority: .userInitiated) { [catalog] in catalog.set(id) }.value
+        let set = await readSet(id)
         let cards = CardSorting.byNumber(set?.cards ?? [], descending: false) { $0.number }
         setCards = (id, cards)
         return cards

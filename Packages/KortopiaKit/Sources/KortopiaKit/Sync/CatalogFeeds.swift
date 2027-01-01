@@ -118,7 +118,7 @@ private extension Catalog {
     func save(_ name: String, _ page: some FeedPage, rows: @escaping @Sendable (Database, _ round: Int) throws -> Void,
               whenAllCame: @escaping @Sendable (Database, _ round: Int) throws -> Void) async throws -> Bool {
         let (cursor, more) = (page.cursor, page.more)
-        return try await db.write { db in
+        let changed = try await db.write { db in
             let before = db.totalChangesCount
             try rows(db, FeedPosition.read(db, name).round)
             var changed = db.totalChangesCount > before
@@ -128,5 +128,8 @@ private extension Catalog {
             }
             return changed
         }
+        // The search follows the cards and sets, not the prices.
+        if changed && name.hasPrefix("cards") { noteChange() }
+        return changed
     }
 }

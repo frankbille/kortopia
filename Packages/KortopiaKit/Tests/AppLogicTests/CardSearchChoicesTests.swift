@@ -28,6 +28,18 @@ private func catalog() throws -> Catalog {
     return catalog
 }
 
+/// A signal a test closure can raise.
+private final class Flag { var value = false }
+
+/// Waits until the condition holds, and says so when it does not in time.
+private func until(_ condition: () -> Bool) async {
+    for _ in 0..<1000 {
+        if condition() { return }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    Issue.record("timed out waiting for the search")
+}
+
 struct CardSearchChoicesTests {
     @Test func findsTheSeriesAndTheOtherNames() async throws {
         let search = CardSearch(catalog: try catalog(), language: "en")
@@ -65,6 +77,8 @@ struct CardSearchChoicesTests {
         // All sets: newest first, the one without a date last.
         #expect(search.sets.map(\.id) == ["en/moss1", "ja/moss1", "en/svp"])
         #expect(search.sets[1].language == "ja" && search.sets[1].code == "moss1" && search.sets[1].name == "コケの谷")
+        // The English name is kept for a set not in English, and dropped for one in English.
+        #expect(search.sets[1].englishName == "Moss Hollow" && search.sets[0].englishName == nil && search.sets[2].englishName == nil)
         // With a series chosen, only its sets are listed, and the set choice goes with a new series.
         await search.choose(series: "Moss")
         #expect(search.sets.map(\.id) == ["en/moss1", "ja/moss1"] && search.chosenSeries == "Moss")
@@ -147,11 +161,12 @@ struct CardSearchChoicesTests {
         let moss = try #require(search.sets.first { $0.id == "en/moss1" })
         await search.choose(set: moss)
         #expect(search.cards.count == 2)
-        // The sync removes the set while it is chosen.
+        // The sync removes the set while it is chosen. Written directly, and noted as the sync's save does.
         try await catalog.db.write { db in
             try db.execute(sql: "DELETE FROM card WHERE setID = 'en/moss1'")
             try db.execute(sql: "DELETE FROM cardSet WHERE id = 'en/moss1'")
         }
+        catalog.noteChange()
         await search.reload()
         // The choice is kept, to be taken away, and gives no cards; nothing breaks.
         #expect(search.chosenSet?.id == "en/moss1" && search.cards == [])
@@ -200,6 +215,75 @@ struct CardSearchChoicesTests {
         #expect(search.sets.count == 16 && search.series.first?.sets == 16)
         await search.search("pebblit")
         #expect(search.cards.count == 16)
+    }
+
+    @Test func loadingShowsWhileASetIsRead() async throws {
+        let catalog = try catalog()
+        let search = CardSearch(catalog: catalog, language: "en")
+        // A slow read of a set's cards, with a signal when it begins.
+        let begun = Flag()
+        search.readSet = { [catalog] id in
+            begun.value = true
+            try? await Task.sleep(for: .milliseconds(200))
+            return await Task.detached(priority: .userInitiated) { catalog.set(id) }.value
+        }
+        await search.reload()
+        let moss = try #require(search.sets.first { $0.id == "en/moss1" })
+        let choosing = Task { await search.choose(set: moss) }
+        await until { begun.value }
+        // The read is under way: the list says so, instead of showing the empty-set message.
+        #expect(search.loading == true)
+        await choosing.value
+        #expect(search.loading == false)
+        #expect(search.cards.map(\.number) == ["012/098", "034/098"])
+        // From the cache there is nothing to wait for.
+        await search.search("")
+        #expect(search.loading == false && search.cards.count == 2)
+    }
+
+    @Test func anOpenSearchFollowsNewData() async throws {
+        let catalog = try catalog()
+        let search = CardSearch(catalog: catalog, language: "en")
+        await search.reload()
+        #expect(search.finderBuilds == 1)
+        let following = Task { await search.follow(every: .milliseconds(10)) }
+        defer { following.cancel() }
+        // New data comes while the search is open: a set in a new series.
+        try catalog.store(CatalogSet(id: "en/fern1", name: "Fern Gully", releaseDate: "2026-01-01", official: 1, cards: [
+            saved("fern1-001", "Sprig", "001/001", set: "Fern Gully"),
+        ], series: "Fern"))
+        // The lists follow live.
+        await until { search.series.contains { $0.name == "Fern" } }
+        #expect(search.sets.contains { $0.id == "en/fern1" })
+        // Following itself builds no index: only the next search does, and then once.
+        #expect(search.finderBuilds == 1)
+        following.cancel()
+        await search.search("sprig")
+        #expect(search.finderBuilds == 2)
+        #expect(search.cards.map(\.id) == ["en/fern1-001"])
+    }
+
+    @Test func aChangeDropsTheCardsOfAChosenSet() async throws {
+        let catalog = try catalog()
+        let search = CardSearch(catalog: catalog, language: "en")
+        await search.reload()
+        let moss = try #require(search.sets.first { $0.id == "en/moss1" })
+        await search.choose(set: moss)
+        #expect(search.cards.count == 2)
+        let following = Task { await search.follow(every: .milliseconds(10)) }
+        defer { following.cancel() }
+        // Another card comes into the chosen set while it is open.
+        try catalog.store(CatalogSet(id: "en/moss1", name: "Moss Hollow", releaseDate: "2025-03-14", official: 98, cards: [
+            saved("moss1-012", "Pebblit", "012/098", set: "Moss Hollow"), saved("moss1-034", "Fernox", "034/098", set: "Moss Hollow"),
+            saved("moss1-050", "Newmon", "050/098", set: "Moss Hollow"),
+        ], series: "Moss"))
+        // The lists follow, and with them the cached cards are dropped.
+        await until { search.sets.first { $0.id == "en/moss1" }?.cards == 3 }
+        // The cards shown do not jump while somebody reads them.
+        #expect(search.cards.count == 2)
+        // The next look at the set reads its cards anew.
+        await search.search("")
+        #expect(search.cards.map(\.number) == ["012/098", "034/098", "050/098"])
     }
 
     @Test func anOlderAnswerNeverComesLast() async throws {
