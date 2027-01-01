@@ -685,6 +685,37 @@ struct PictureKnownInAnotherLanguage {
         #expect(run.tracker.samePicture.isEmpty && !run.tracker.showsOther)
     }
 
+    /// The empty table: one of the cards shown is still the best match, but not as alike as a card in view has to be.
+    private var table: FrameResult { frame([(known, 0.40), (wrong, 0.30)]) }
+
+    @Test func aWeakMatchIsNotTheCardStillThere() {
+        var run = Run()
+        _ = run.events(seen(), times: 2)
+        _ = run.events(table, times: 4)
+        #expect(run.tracker.samePicture == [known] && !run.tracker.present)
+        _ = run.events(table)
+        #expect(run.tracker.foreign == nil && run.tracker.samePicture.isEmpty)
+    }
+
+    @Test func aBlurredFrameInBetweenDoesNotTakeTheMessageAway() {
+        var run = Run()
+        _ = run.events(seen(), times: 2)
+        for _ in 0..<3 {
+            _ = run.events(table, times: 4)
+            #expect(run.tracker.foreign == .simplified && run.tracker.samePicture == [known])
+            _ = run.events(seen(script: nil))
+        }
+        #expect(run.tracker.present && run.tracker.samePicture == [known])
+    }
+
+    @Test(arguments: [0, 1, 20]) func aNewCardRightAfterIsFoundAtOnce(emptyFrames: Int) {
+        var run = Run()
+        _ = run.events(seen(), times: 2)
+        if emptyFrames > 0 { _ = run.events(table, times: emptyFrames) }
+        #expect(run.feed(frame([(a, 0.80), (known, 0.40)], read: ["1/198"])).map(\.0) == [1])
+        #expect(run.tracker.foreign == nil && run.tracker.samePicture.isEmpty)
+    }
+
     /// Without the text only another number can say that it isn't the card with that picture, and no language is named.
     @Test func theTextCannotBeRead() {
         var run = Run()

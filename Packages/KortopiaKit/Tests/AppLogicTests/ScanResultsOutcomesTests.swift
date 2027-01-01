@@ -63,9 +63,9 @@ private let other = card("moss2-007", name: "Fernling")
         return scan as NSDictionary
     }
 
-    private func gaveUp(considered: [(String, Double)]?, numbers: [String]?) -> NSDictionary {
+    private func gaveUp(considered: [(String, Double)]?, numbers: [String]?, frames: Int = 15) -> NSDictionary {
         var scan: [String: Any] = ["revision": 1, "app": "1.0 (12)", "system": "26.5", "device": "iPhone18,1", "data": "vision2-crop1/2", "answer": "gave-up",
-                                   "frames": 15, "truth": "unknown"]
+                                   "frames": frames, "truth": "unknown"]
         if let considered { scan["considered"] = considered.map { ["card": $0.0, "similarity": $0.1] as [String: Any] } }
         if let numbers { scan["numbers"] = numbers }
         return scan as NSDictionary
@@ -83,14 +83,15 @@ private let other = card("moss2-007", name: "Fernling")
     }
 
     /// A blurred frame at the end, as when the card is taken away. It is saved and sent with the frame that says what the app said.
-    @Test func framesInWhichTooLittleWasReadDoNotTakeItsPlace() async throws {
+    /// One that is too little alike to be a card in view isn't counted either.
+    @Test(arguments: [(Float(0.65), 15), (0.3, 12)]) func framesInWhichTooLittleWasReadDoNotTakeItsPlace(similarity: Float, frames: Int) async throws {
         try await phone.join()
         try use([english, other], isWhole: true)
         var seen = result([], ["7/24"], same: [(japanese, 0.91), (english, 0.88)])
         seen.foreign = true
         await see(seen, times: 12)
-        #expect(await holdUp(result([(japanese, 0.3)], [], nil), frames: 3)?.samePicture == [japanese, english])
-        #expect(try await sent() == gaveUp(considered: [("ja/moss1-012", 0.91), ("en/moss1-034", 0.88)], numbers: ["7/24"]))
+        #expect(await holdUp(result([(japanese, similarity)], [], nil), frames: 3)?.samePicture == [japanese, english])
+        #expect(try await sent() == gaveUp(considered: [("ja/moss1-012", 0.91), ("en/moss1-034", 0.88)], numbers: ["7/24"], frames: frames))
     }
 
     @Test func soDoesOneWhoseTextCannotBeRead() async throws {
