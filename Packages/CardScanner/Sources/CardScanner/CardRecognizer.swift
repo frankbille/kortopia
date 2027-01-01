@@ -89,8 +89,10 @@ public final class CardRecognizer: Sendable {
         t = Self.now()
         // The best crop in each language: which one that is must not depend on what the others have.
         var found: [(list: [Candidate], crop: Int)] = []
+        var prints: [(art: [Float], full: [Float])] = []
         for (i, crop) in crops.enumerated() {
             let p = try fingerprints(crop)
+            prints.append(p)
             for (language, all) in index.search(art: p.art, full: p.full).enumerated() {
                 let list = all.filter { !without.contains($0.card.id) }
                 if i == 0 { found.append((list, 0)) } else if list.first?.similarity ?? -1 > found[language].list.first?.similarity ?? -1 { found[language] = (list, i) }
@@ -126,7 +128,12 @@ public final class CardRecognizer: Sendable {
             result.scriptMs = Self.now() - t
         }
         t = Self.now()
-        languages.settle(into: &result, sharing: sharing)
+        func twin(_ card: Card) -> (Card, Float)? {
+            guard let twinCard = index.chineseTwin(of: card),
+                  let sim = index.similarity(of: twinCard, art: prints[best.crop].art, full: prints[best.crop].full) else { return nil }
+            return (twinCard, sim)
+        }
+        languages.settle(into: &result, sharing: sharing, twin: twin)
         result.artMs += Self.now() - t
         // Nothing waits for this: the name is only read when the card isn't there.
         var nameMs = 0.0

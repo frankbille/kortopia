@@ -9,7 +9,8 @@ func card(_ id: String, printed: String? = nil, pictured: Bool = true, language:
 /// - Parameters:
 ///   - sharing: cards that all have the same artwork.
 ///   - names: what is written at the top of the card.
-private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil, names: [String] = []) -> FrameResult {
+///   - twin: for a card, any card in the other kind of Chinese with the same printed number, and its similarity to the frame.
+private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil, names: [String] = [], twin: (Card) -> (Card, Float)? = { _ in nil }) -> FrameResult {
     var inOrder: [String] = [], r = FrameResult()
     for (card, _) in found where !inOrder.contains(card.language) { inOrder.append(card.language) }
     func others(_ card: Card) -> [Card] { sharing.contains(card) ? sharing.filter { $0 != card } : [] }
@@ -17,7 +18,7 @@ private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card
     languages.printed = read
     languages.sharing = languages.top.map { others($0.card) } ?? []
     if languages.needsScript { languages.script = script }
-    languages.settle(into: &r, sharing: others)
+    languages.settle(into: &r, sharing: others, twin: twin)
     languages.findPicture(into: &r, setSizes: [98, 24, 165, 198], sharing: others) { names }
     return r
 }
@@ -388,15 +389,29 @@ struct SeveralLanguages {
         #expect(run.events(shown([(tw, 0.95), (cn, 0.94)], read: ["7/165"], script: .chinese), times: 30).first == .choose([tw, cn]))
     }
 
-    /// A card in the other kind of Chinese has the same artwork and number, but isn't among the matches: the number can't say which of the two it is.
+    /// A card in the other kind of Chinese has the same printed number, but isn't among the matches: the number can't say which of the two it is.
     @Test func aTwinInTheOtherKindOfChineseBlocksTheNumber() {
         var run = Run()
-        let r = frame([(tw, 0.95)], read: ["7/165"], sharing: [tw, cn], script: .chinese)
+        // The twin is not among the candidates; only the index lookup finds it.
+        let r = frame([(tw, 0.95)], read: ["7/165"], script: .chinese, twin: { card in
+            card.id == tw.id ? (cn, 0.94) : nil
+        })
         #expect(r.severalLanguages && r.confirmed == nil)
         #expect(r.candidates.map(\.card) == [tw] && r.sharing == [cn])
         let events = run.feed(r, times: 30)
         #expect(events.map(\.0) == [12])
         #expect(events.map(\.1) == [.choose([tw, cn])])
+    }
+
+    /// A twin whose own picture is clearly further from the frame than the top card's is ruled out: the number decides.
+    @Test func aTwinFarBehindIsRuledOut() {
+        var run = Run()
+        // The twin's similarity is more than numberBehind (0.20) behind the top card's.
+        let r = frame([(tw, 0.95)], read: ["7/165"], script: .chinese, twin: { card in
+            card.id == tw.id ? (cn, 0.70) : nil
+        })
+        #expect(!r.severalLanguages && r.confirmed == tw)
+        #expect(run.events(r) == [.accept(tw, how: .number)])
     }
 
     /// No card in the other kind with the same artwork and number: the number decides as before.
@@ -439,10 +454,13 @@ struct SeveralLanguages {
         #expect(run.events(shown([(tw, 0.95), (cn, 0.94)], read: ["7/165"], script: script)) == [.accept(expected, how: .number)])
     }
 
-    /// A twin whose own picture is a poorer match is still among the choices.
+    /// A twin whose own picture is a poorer match but within numberBehind is still among the choices.
     @Test func aTwinWithAPoorerPictureIsAmongTheChoices() {
         var run = Run()
-        let r = frame([(tw, 0.95), (cn, 0.55)], read: ["7/165"], sharing: [tw, cn], script: .chinese)
+        // The twin is not among the candidates; its similarity (0.80) is within numberBehind (0.20) of the top card's (0.95).
+        let r = frame([(tw, 0.95)], read: ["7/165"], script: .chinese, twin: { card in
+            card.id == tw.id ? (cn, 0.80) : nil
+        })
         #expect(r.severalLanguages && r.confirmed == nil)
         #expect(r.candidates.map(\.card) == [tw] && r.sharing == [cn])
         let events = run.feed(r, times: 30)

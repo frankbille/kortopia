@@ -213,35 +213,12 @@ struct Languages {
         return zip(["", "/"], parts).map { $0 + $1 }
     }
 
-    /// A card in the other kind of Chinese with the same picture and the same printed number. Nil when the card
-    /// isn't Chinese, prints no number, or has no such twin. The two kinds share pictures and numbers in some
-    /// sets, and then only the text tells them apart.
-    ///
-    /// Two sources: cards with the same artwork (`sharing`), and cards among the matches with the same number
-    /// and a name that reads the same in both kinds of Chinese. The second catches twins whose reference
-    /// pictures differ enough that the artwork comparison misses them.
-    func chineseTwin(of card: Card, sharing: (Card) -> [Card]) -> Card? {
-        let kind = CardScript(language: card.language)
-        guard kind == .traditional || kind == .simplified, card.printed != nil else { return nil }
-        func isTwin(_ other: Card) -> Bool {
-            let otherKind = CardScript(language: other.language)
-            return (otherKind == .traditional || otherKind == .simplified)
-                && otherKind != kind
-                && other.printed == card.printed
-        }
-        if let twin = sharing(card).first(where: isTwin) { return twin }
-        let name = CardName.word(card.name)
-        for candidate in lists.joined() {
-            let other = candidate.card
-            guard isTwin(other) else { continue }
-            if name != nil && CardName.word(other.name) == name { return other }
-            if name == nil && CardName.word(other.name) == nil { return other }
-        }
-        return nil
-    }
-
     /// Goes on with the one language that is left, or says that there are several.
-    mutating func settle(into result: inout FrameResult, sharing: (Card) -> [Card]) {
+    ///
+    /// - Parameter twin: for a card, any card in the other kind of Chinese with the same printed number, and its own similarity
+    ///   to the frame. Nil when there is none. The number can't say which of the two kinds it is when the twin's picture is not
+    ///   clearly further from the frame than the top card's.
+    mutating func settle(into result: inout FrameResult, sharing: (Card) -> [Card], twin: (Card) -> (Card, Float)? = { _ in nil }) {
         result.printed = printed
         result.script = script
         if let top = self.top {
@@ -276,10 +253,11 @@ struct Languages {
         // Several languages that are written alike: the number or the artwork may still tell them apart, as two cards in one language.
         // In English the number or the artwork is enough, as cards in other languages are read as what they are. For the others the text has to
         // say it. The two kinds of Chinese share pictures and numbers in some sets: when the text can't say which kind it is, a number is
-        // only enough when no card in the other kind has the same picture and number.
+        // only enough when no card in the other kind has the same printed number and a picture not clearly further from the frame.
         let language = top.card.language, numbered = confirmed.contains { possible.contains($0.card.language) }
-        let twin = script == .chinese ? chineseTwin(of: top.card, sharing: sharing) : nil
-        let certain = twin == nil && (possible.count == 1
+        let twinResult = script == .chinese ? twin(top.card) : nil
+        let twinBlocks = twinResult.map { $0.1 > top.similarity - Self.numberBehind } ?? false
+        let certain = !twinBlocks && (possible.count == 1
             ? CardScript(language: language) == .latin || (numbered ? script?.fits(language) == true : script == CardScript(language: language))
             : script != nil && script != .chinese)
         if certain {
@@ -292,8 +270,8 @@ struct Languages {
             let numbered = lists.compactMap { list in confirmed.first { $0.card.language == list[0].card.language } }
             if !numbered.isEmpty { (result.candidates, result.sharing) = (numbered.sorted { $0.similarity > $1.similarity }, []) }
             // A twin in the other kind of Chinese must be among the choices, also when its picture is a poorer match.
-            if let twin, !result.candidates.contains(where: { $0.card.id == twin.id }) && !result.sharing.contains(where: { $0.id == twin.id }) {
-                result.sharing.append(twin)
+            if let (twinCard, _) = twinResult, !result.candidates.contains(where: { $0.card.id == twinCard.id }) && !result.sharing.contains(where: { $0.id == twinCard.id }) {
+                result.sharing.append(twinCard)
             }
         }
         if let card = result.confirmed, card.id != top.card.id { result.sharing = own(card) }

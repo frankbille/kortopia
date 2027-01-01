@@ -195,6 +195,29 @@ public final class CardIndex: Sendable {
         return result
     }
 
+    /// Any card in the other kind of Chinese with the same printed number. Nil when the card isn't Chinese or prints no number.
+    /// This doesn't depend on what the picture comparison found: the twin may not be among the candidates at all.
+    package func chineseTwin(of card: Card) -> Card? {
+        let kind = CardScript(language: card.language)
+        guard kind == .traditional || kind == .simplified, let printed = card.printed else { return nil }
+        let otherKind: CardScript = kind == .traditional ? .simplified : .traditional
+        return cards.first { other in
+            CardScript(language: other.language) == otherKind && other.printed == printed
+        }
+    }
+
+    /// The similarity of one card to the given fingerprints, as `search` computes it: the mean of artwork and whole-card cosine
+    /// similarity, the best over the card's reference images. Nil when the card has no picture.
+    package func similarity(of card: Card, art: [Float], full: [Float]) -> Float? {
+        guard let index = place(card.id) else { return nil }
+        let query = art + full
+        var best: Float = -1
+        for (r, score) in scores(query).enumerated() where rowCard[r] == Int32(index) {
+            best = max(best, score / 2)
+        }
+        return best >= 0 ? best : nil
+    }
+
     /// A name without punctuation and case, to compare.
     private static func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
 
