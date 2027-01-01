@@ -114,6 +114,12 @@ enum MasterText {
         return String(localized: "Missing: \(names.joined(separator: ", "))")
     }
 
+    /// For VoiceOver, in place of the sign on the picture. Nil: the card isn't in the card list, so it has no number of versions.
+    static func spoken(_ progress: MasterSet.Progress) -> String? {
+        if progress.total == 0 { return nil }
+        return progress.complete ? String(localized: "All versions") : String(localized: "\(progress.owned) of \(progress.total) versions")
+    }
+
     /// "Not counted: Moonlight Stamp": why a card that we have isn't ticked.
     static func uncounted(_ progress: MasterSet.Progress, of card: SavedCard) -> String? {
         if progress.uncounted.isEmpty { return nil }

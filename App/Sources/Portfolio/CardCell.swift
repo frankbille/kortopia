@@ -10,6 +10,10 @@ struct CardCell: View {
     let value: String
     /// Copies, shown on the picture when there are several.
     var quantity = 0
+    /// "2 of 4" on the picture: how many versions we have, where all of them count.
+    var part: String? = nil
+    /// Why the card isn't complete, where all versions count: what is missing, and what we have that doesn't count.
+    var notes: [String] = []
     /// A checkmark on the picture, where cards that we don't have are shown too.
     var checked = false
     /// A card that we don't have.
@@ -52,7 +56,7 @@ struct CardCell: View {
             CardImageView(card)
                 .opacity(dimmed ? 0.4 : 1)
                 .overlay(alignment: .topTrailing) {
-                    if checked || quantity > 1 { badge }
+                    if checked || quantity > 1 || part != nil { badge }
                 }
                 .overlay(alignment: .bottomLeading) {
                     if let graded { GradeTag(name: graded, font: .caption, lines: 2).minimumScaleFactor(0.7).padding(8) }
@@ -62,6 +66,9 @@ struct CardCell: View {
             detailLine
             if let versions {
                 Text(verbatim: versions).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+            }
+            ForEach(notes, id: \.self) { note in
+                Text(verbatim: note).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             }
             if asUngraded {
                 // Beside the price where there is room: the price never gives way to it.
@@ -127,8 +134,9 @@ struct CardCell: View {
     }
 
     private var badge: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: part == nil ? 4 : 10) {
             if checked { Image(systemName: "checkmark") }
+            if let part { Text(verbatim: part) }
             if quantity > 1 { Text(verbatim: "×\(quantity)") }
         }
         .font(.subheadline.bold()).monospacedDigit()

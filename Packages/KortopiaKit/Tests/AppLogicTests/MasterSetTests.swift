@@ -138,6 +138,15 @@ struct WhatWeHave {
         #expect(try have(set) == 1)
     }
 
+    @Test func normalAndHoloFillTheSamePlace() throws {
+        let owned = portfolio(), set = try model(owned, [["holo", "reverse", "normal"]])
+        #expect(set.progress(of: "en/moss1-001")?.missing == ["holo", "reverse"])
+        own(owned, 1, "normal")
+        #expect(set.progress(of: "en/moss1-001") == .init(owned: 1, total: 2, missing: ["reverse"], uncounted: []))
+        own(owned, 1, "holo")
+        #expect(try have(set) == 1)
+    }
+
     @Test func aVersionThatIsntInTheListOrDoesntCountIsShownButNotCounted() throws {
         let owned = portfolio(), set = try model(owned, [ball])
         own(owned, 1, "normal-set-logo", "holo")
@@ -190,6 +199,11 @@ struct WhatIsSaidAboutACard {
     @Test func whyACardThatWeHaveIsntTicked() {
         #expect(MasterText.uncounted(progress(), of: card) == nil)
         #expect(MasterText.uncounted(progress(uncounted: ["normal-set-logo"]), of: card) == "Not counted: Set Logo")
+    }
+
+    @Test func whatVoiceOverSaysOfTheSign() {
+        #expect(MasterText.spoken(progress()) == "All versions" && MasterText.spoken(progress(missing: ["reverse"])) == "1 of 2 versions")
+        #expect(MasterText.spoken(.init(owned: 0, total: 0, missing: [], uncounted: ["normal"])) == nil)
     }
 
     @Test func theChoiceIsSavedByItsName() { #expect(SetModel.Count.allCases.map(\.rawValue) == ["cards", "master"]) }

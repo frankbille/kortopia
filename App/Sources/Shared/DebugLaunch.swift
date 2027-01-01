@@ -12,7 +12,7 @@ import Foundation
 /// comparison, and `-card <id,id>` scans those cards.
 /// `-avatar YES` gives the sample user a picture, drawn in code; without it they have their letter.
 /// `set` opens a set of the portfolio, `-set <id after the language>` (without it sv03.5); `set-card` also the preview of a card
-/// that is missing from it, `-card <id>` (without it sv03.5-151); `set-unknown` the set as if the card list didn't have it.
+/// of it, `-card <id>` (without it sv03.5-151, which is missing); `set-unknown` the set as if the card list didn't have it.
 /// `currency` is the settings with the list of currencies. `-rates none` is as before any exchange rates have come, and `-currency <code>`
 /// (such as USD) is the currency that has been chosen: the app reads it as it reads the saved choice.
 /// `-history <days>` is how many days the server has values for, 500 without it: 1 is only today, 0 none.

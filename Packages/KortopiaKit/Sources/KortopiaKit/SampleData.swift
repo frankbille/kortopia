@@ -181,7 +181,7 @@ public enum SampleData {
                 let name = (0..<Int.random(in: 2...4, using: &dice)).map { _ in syllables.randomElement(using: &dice)! }.joined().capitalized
                 let digits = one.id.split(separator: "-").last!.count, text = String(format: "%0\(digits)d", number)
                 return cards[number] ?? SavedCard(id: "\(id)-\(text)", name: name, number: official > 0 ? "\(text)/\(sizes[1])" : text, setID: one.setID,
-                                                  setName: one.setName, versions: number > official ? ["holo"] : ["normal", "reverse"])
+                                                  setName: one.setName, versions: number > official ? ["holo"] : ["normal", "reverse"] + (id == "en/moss1" && number % 2 == 0 ? ["reverse-pokeball", "reverse-masterball"] : []))
             }, series: series[id] ?? nil, names: setNames[id] ?? [:])
         }
     }
@@ -295,7 +295,7 @@ public enum SampleData {
         ]
     }
 
-    /// Cards that don't exist: a slab beside copies that aren't graded, one that is alone, one copy, five in three versions and several conditions, 40, a version that is neither in the card list nor has a
+    /// Cards that don't exist: a slab beside copies that aren't graded, one that is alone, one copy, five in three versions and several conditions, 40, one that is only there with a stamp, a version that is neither in the card list nor has a
     /// price, a calculated price, and the same id in another language.
     static var invented: [Sample] {
         func moss(_ number: String, _ name: String, _ version: String, _ quantity: Int, _ prices: [VersionPrice], versions: [String]? = nil,
@@ -308,12 +308,13 @@ public enum SampleData {
         let lantern = [price("holo", 18.9, 9)]
         let glade = [price("holo", 64.2, 30), price("reverse", 8.4, 3)]
         return [
-            moss("012", "Pebblit", "normal", 1, [price("normal", 2.4, 0.8), price("reverse", 6.15, 2.5)]),
+            moss("012", "Pebblit", "normal", 1, [price("normal", 2.4, 0.8), price("reverse", 6.15, 2.5)], versions: ["normal", "reverse", "reverse-pokeball", "reverse-masterball"]),
             moss("034", "Fernox", "normal", 3, fernox, conditions: ["near-mint", "near-mint", "played"]),
             moss("034", "Fernox", "reverse", 1, fernox, conditions: ["excellent"]),
             moss("034", "Fernox", "reverse-cosmos", 1, fernox),
             moss("051", "Tidepup", "normal", 36, tidepup, conditions: Array(repeating: "near-mint", count: 6)),
             moss("051", "Tidepup", "reverse", 4, tidepup, conditions: Array(repeating: "near-mint", count: 4)),
+            moss("063", "Brackenfly", "normal-snowflake", 1, [price("normal", 0.6, 0.2), price("normal-snowflake", 3.1, 1.2)], versions: ["normal", "reverse", "normal-snowflake"]),
             moss("077", "Lanternip", "holo", 1, lantern),
             moss("077", "Lanternip", "holo-moonlight-stamp", 1, lantern, versions: ["holo"]),
             moss("090", "Cindermaw", "holo", 1, [price("holo", 48.5, 22)], conditions: ["excellent"]),
