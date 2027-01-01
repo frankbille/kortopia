@@ -196,8 +196,11 @@ private struct Chip: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            // The prefix never breaks inside a word; a long name wraps at its spaces instead of squeezing the prefix.
             Text(prefix).foregroundStyle(.secondary)
+                .fixedSize(horizontal: true, vertical: true)
             Text(verbatim: name)
+                .fixedSize(horizontal: false, vertical: true)
             Image(systemName: "xmark.circle.fill").foregroundStyle(.tint)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -220,6 +223,7 @@ private struct SeriesList: View {
                     }
                 } label: {
                     LabeledContent(series.name, value: "\(series.sets)")
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .tag(series.name)
