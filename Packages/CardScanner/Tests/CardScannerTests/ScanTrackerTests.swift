@@ -403,6 +403,22 @@ struct SeveralLanguages {
         #expect(events.map(\.1) == [.choose([tw, cn])])
     }
 
+    /// A reprint nearly as alike is on top, but the number read is the other card's. The twin is asked for the card
+    /// whose number was read, not the top match: the reprint's number has no twin, the read card's does.
+    @Test func aReprintOnTopDoesNotHideTheTwinsNumber() {
+        // A reprint of tw's picture with another number, nearly as alike.
+        let reprint = card("rp", printed: "8/165", language: "zh-tw")
+        var run = Run()
+        // The reprint is on top; tw is close behind. The number read is tw's, not the reprint's.
+        // The twin of tw (cn) blocks the number; the reprint has no twin.
+        let r = frame([(reprint, 0.96), (tw, 0.95)], read: ["7/165"], script: .chinese, twin: { card in
+            card.id == tw.id ? (cn, 0.94) : nil
+        })
+        #expect(r.severalLanguages && r.confirmed == nil)
+        let events = run.feed(r, times: 30)
+        #expect(events.map(\.1) == [.choose([tw, cn])])
+    }
+
     /// A twin whose own picture is clearly further from the frame than the top card's is ruled out: the number decides.
     @Test func aTwinFarBehindIsRuledOut() {
         var run = Run()

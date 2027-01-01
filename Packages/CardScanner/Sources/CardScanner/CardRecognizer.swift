@@ -129,9 +129,13 @@ public final class CardRecognizer: Sendable {
         }
         t = Self.now()
         func twin(_ card: Card) -> (Card, Float)? {
-            guard let twinCard = index.chineseTwin(of: card),
-                  let sim = index.similarity(of: twinCard, art: prints[best.crop].art, full: prints[best.crop].full) else { return nil }
-            return (twinCard, sim)
+            // All cards in the other kind of Chinese with the same printed number; the most alike one to the frame decides.
+            var mostAlike: (Card, Float)? = nil
+            for twinCard in index.chineseTwins(of: card) {
+                guard let sim = index.similarity(of: twinCard, art: prints[best.crop].art, full: prints[best.crop].full) else { continue }
+                if mostAlike == nil || sim > mostAlike!.1 { mostAlike = (twinCard, sim) }
+            }
+            return mostAlike
         }
         languages.settle(into: &result, sharing: sharing, twin: twin)
         result.artMs += Self.now() - t

@@ -254,17 +254,20 @@ struct Languages {
         // In English the number or the artwork is enough, as cards in other languages are read as what they are. For the others the text has to
         // say it. The two kinds of Chinese share pictures and numbers in some sets: when the text can't say which kind it is, a number is
         // only enough when no card in the other kind has the same printed number and a picture not clearly further from the frame.
+        // The twin is asked for the card that would be confirmed, not the top match: a reprint nearly as alike can be on top, and its
+        // number has no twin, while the card whose number was read does.
         let language = top.card.language, numbered = confirmed.contains { possible.contains($0.card.language) }
-        let twinResult = script == .chinese ? twin(top.card) : nil
+        let numbers = readable(for: top.card)
+        func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
+        let wouldConfirm = lists.flatMap(Self.near).sorted { $0.similarity > $1.similarity }
+            .first { $0.similarity > best.similarity - Self.numberBehind && read($0.card) }?.card ?? result.sharing.first(where: read)
+        let twinResult = script == .chinese && wouldConfirm != nil ? twin(wouldConfirm!) : nil
         let twinBlocks = twinResult.map { $0.1 > top.similarity - Self.numberBehind } ?? false
         let certain = !twinBlocks && (possible.count == 1
             ? CardScript(language: language) == .latin || (numbered ? script?.fits(language) == true : script == CardScript(language: language))
             : script != nil && script != .chinese)
         if certain {
-            let numbers = readable(for: top.card)
-            func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
-            result.confirmed = lists.flatMap(Self.near).sorted { $0.similarity > $1.similarity }
-                .first { $0.similarity > best.similarity - Self.numberBehind && read($0.card) }?.card ?? result.sharing.first(where: read)
+            result.confirmed = wouldConfirm
         } else {
             result.severalLanguages = true
             let numbered = lists.compactMap { list in confirmed.first { $0.card.language == list[0].card.language } }
