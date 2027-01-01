@@ -231,9 +231,12 @@ struct ScanView: View {
             // The area that reacts to a tap stays clear of the list, even where the space is narrow.
             tapX = min(circleX, edge - 24)
         }
+        // The icon follows the circle's size, keeping the air around it that the 36 point circle has.
+        let iconScale = visual / 36
         return Button { scanner.model.searching = true } label: {
             Image(systemName: "magnifyingglass")
                 .font(.title3)
+                .scaleEffect(iconScale)
                 .foregroundStyle(.white)
                 .frame(width: visual, height: visual)
                 .glassEffect(.regular.interactive(), in: .circle)
@@ -242,6 +245,8 @@ struct ScanView: View {
         .buttonStyle(.plain)
         .frame(width: 44, height: 44)
         .contentShape(.rect)
+        // Larger icons don't fit in the round buttons, as on the top row.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel(Text("Search for a card"))
         .position(x: tapX, y: frameMaxY - visual / 2)
     }
