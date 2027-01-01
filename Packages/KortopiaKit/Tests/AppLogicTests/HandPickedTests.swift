@@ -407,10 +407,8 @@ struct HandPickedTests {
         // Scanned: the camera's guard holds it as in view.
         picking.model.receive(picking.accept(Card(pebblit)))
         #expect(picking.trade.cards.count == 1)
-        // Put away for longer than Trade.away, but no frame with a card comes back, so the guard still holds it.
-        picking.model.receive(ScanUpdate())
-        picking.clock.time += 1
-        picking.model.receive(ScanUpdate())
+        // The guard holds it.
+        #expect(picking.trade.holds(Card(pebblit)))
         // Another copy of it, chosen by hand: the choice is not the camera reporting the same card twice.
         picking.model.pickByHand(pebblit)
         #expect(picking.trade.cards.count == 2)

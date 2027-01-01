@@ -138,6 +138,7 @@ final class Scanner {
         // Signed out is like being away for good, whatever happens on the screen meanwhile.
         let app = ended ? .background : app
         let use = ScannerUse(visible: visible, cover: reading ? .covered : cover, app: app)
+        if use.scans, !pipeline.active { model.trade.scansAgain() }
         pipeline.active = use.scans
         defer { look() }
         if !use.keepsTorch, torch { toggleTorch() }

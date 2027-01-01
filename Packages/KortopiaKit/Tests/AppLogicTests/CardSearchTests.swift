@@ -226,4 +226,76 @@ struct CardSearchTests {
         // Searching again finds the new card.
         #expect(await searchUntil(search, "sprig", where: { $0.map(\.id) == ["en/fern1-001"] }))
     }
+
+    /// A catalog, and a search that has found nothing in it for "sprig", a card that then comes.
+    private func searchedInVain() async throws -> (search: CardSearch, arrive: () throws -> Void) {
+        let catalog = try catalog()
+        let search = CardSearch(catalog: catalog, language: "en")
+        await search.reload()
+        await search.search("sprig")
+        #expect(search.cards == [] && search.searched == "sprig")
+        return (search, {
+            try catalog.store(CatalogSet(id: "en/fern1", name: "Fern Gully", releaseDate: nil, official: 2, cards: [
+                saved("fern1-001", "Sprig", "001/002", set: "Fern Gully"), saved("fern1-002", "Pineco", "002/002", set: "Fern Gully"),
+            ]))
+        })
+    }
+
+    @Test func aSearchWithoutResultsFollowsNewData() async throws {
+        let (search, arrive) = try await searchedInVain()
+        search.rebuildInterval = .zero
+        let following = Task { await search.follow(every: .milliseconds(10)) }
+        defer { following.cancel() }
+        try arrive()
+        // The text is not touched.
+        await waitUntil { !search.cards.isEmpty }
+        #expect(search.cards.map(\.id) == ["en/fern1-001"] && search.searched == "sprig" && !search.loading)
+    }
+
+    @Test func aSearchWithResultsStaysAsItIs() async throws {
+        let (search, arrive) = try await searchedInVain()
+        search.rebuildInterval = .zero
+        await search.search("pineco")
+        let following = Task { await search.follow(every: .milliseconds(10)) }
+        defer { following.cancel() }
+        try arrive()
+        await waitUntil { search.finderBuilds >= 2 }
+        try await Task.sleep(for: .milliseconds(100))
+        // Nothing moves while somebody reads it.
+        #expect(search.cards.map(\.id) == ["en/sv01-001"])
+    }
+
+    @Test func openingAgainDropsAnOutdatedIndex() async throws {
+        let (search, arrive) = try await searchedInVain()
+        // No other build would replace it.
+        search.rebuildInterval = .seconds(3600)
+        try arrive()
+        await search.reload()
+        #expect(search.cards.map(\.id) == ["en/fern1-001"] && search.finderBuilds == 2)
+    }
+
+    @Test func openingAgainDropsAnOutdatedIndexBeingBuilt() async throws {
+        let catalog = try catalog()
+        let search = CardSearch(catalog: catalog, language: "en")
+        search.rebuildInterval = .seconds(3600)
+        // The first build has read the cards and isn't done.
+        let (read, gate) = (Flag(), Gate())
+        search.readAllCards = { [catalog] in
+            let cards = await catalog.allCardsForSearch()
+            read.raise()
+            await gate.wait()
+            return cards
+        }
+        await search.search("")
+        await waitUntil { read.value }
+        search.readAllCards = { [catalog] in await catalog.allCardsForSearch() }
+        try catalog.store(CatalogSet(id: "en/fern1", name: "Fern Gully", releaseDate: nil, official: 1, cards: [
+            saved("fern1-001", "Sprig", "001/001", set: "Fern Gully"),
+        ]))
+        await search.reload()
+        // It is done now, and comes too late to be used.
+        gate.open()
+        await search.search("sprig")
+        #expect(search.cards.map(\.id) == ["en/fern1-001"] && search.finderBuilds == 2)
+    }
 }
