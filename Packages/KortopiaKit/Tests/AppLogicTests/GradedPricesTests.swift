@@ -254,6 +254,30 @@ struct GradedValueOverTime {
         #expect(rig.values == [2800, 3000, 4000] && rig.amounts == [200, 1000])
     }
 
+    /// A third of a cent in the total is seen in a currency with more of them to a euro.
+    @Test func theLastPointIsTheTotalToTheLastDecimal() throws {
+        let rig = try Rig(newest: dollar(1.17, on: "2020-06-15")), graph = rig.graph
+        #expect(rig.portfolio.totals.value * 100 != Double(graph.points.last!.value))
+        #expect(graph.euro(at: graph.points.last!) == rig.portfolio.totals.value && graph.euro(at: graph.points[0]) == 28)
+    }
+
+    @Test func whoThePricesInTheGraphAreFromIsKnownAlsoWhenTheyAreGone() throws {
+        func sources(_ days: [PortfolioDay], price: GradedPrice?) throws -> Set<String> {
+            let rig = try Rig(days)
+            try rig.portfolio.database?.db.write { try $0.execute(sql: "DELETE FROM gradedPrice") }
+            if let price { try rig.portfolio.database?.store([price]) }
+            let now = portfolio(try #require(rig.portfolio.database), catalog: rig.portfolio.catalog)
+            now.rates = rig.portfolio.rates
+            now.prices.load([pineco.id])
+            return rig.history.graph(of: now, now.totals, period: .all).sources
+        }
+        #expect(try sources([day(13, 1800), day(14, 2000, 200)], price: nil).isEmpty)
+        #expect(try sources([day(13, 1800), day(14, 2000, 200)], price: slab()) == ["slabsales"])
+        #expect(try sources(served, price: nil) == ["slabsales"])
+        // What only went that day was worth nothing any more.
+        #expect(try sources([day(13, 1800), day(14, 2000, 200, graded(0, 0))], price: nil).isEmpty)
+    }
+
     /// The server counted the slab as an ungraded card then, and the phone has its price already.
     @Test func untilTheDaysHaveComeAgainTheJumpIsCards() throws {
         let rig = try Rig([day(13, 1800), day(14, 2000, 200)])

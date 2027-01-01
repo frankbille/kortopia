@@ -13,7 +13,7 @@ private nonisolated func day(_ days: Int, _ value: Int, _ fromPrices: Int? = nil
 
 private func graph(_ days: [PortfolioDay], now: Int, priceDay: Day? = nil, today: Day = today, period: ValuePeriod = .all,
                    newCards: (Day) -> Int = { _ in 0 }) -> ValueGraph {
-    ValueGraph(days, now: now, priceDay: priceDay, today: today, period: period, newCards: newCards)
+    ValueGraph(days, now: Double(now), priceDay: priceDay, today: today, period: period, newCards: newCards)
 }
 
 /// The whole change.

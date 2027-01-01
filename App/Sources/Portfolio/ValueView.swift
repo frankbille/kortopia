@@ -43,7 +43,7 @@ private struct ValueContent: View {
             HStack(alignment: .top, spacing: 32) {
                 VStack(alignment: .leading, spacing: 12) {
                     value(shown)
-                    PriceCredits(sources: totals.sources).padding(.top, -8)
+                    PriceCredits(sources: graph.sources).padding(.top, -8)
                     if !first { ValueChange(change: change, stacked: true) }
                     Spacer(minLength: 0)
                     choice
@@ -56,7 +56,7 @@ private struct ValueContent: View {
             VStack(alignment: .leading, spacing: 8) {
                 value(shown)
                 // As the line under it.
-                PriceCredits(sources: totals.sources).dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.top, -4)
+                PriceCredits(sources: graph.sources).dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.top, -4)
                 if !first { ValueChange(change: change, stacked: false) }
                 chart(scale: false).frame(height: first ? 48 : typeSize.isAccessibilitySize ? 76 : 104)
                 choice
@@ -70,7 +70,7 @@ private struct ValueContent: View {
             ValueSummary(totals: totals, font: .largeTitle.bold(), counted: Text("\(totals.cards) cards")).hidden()
                 .overlay(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: priceText.euro(Double(shown.value) / 100)).font(.largeTitle.bold()).monospacedDigit()
+                        Text(verbatim: priceText.euro(graph.euro(at: shown))).font(.largeTitle.bold()).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.5)
                         Text(verbatim: PriceText.day(shown.day.date)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -198,7 +198,7 @@ private struct ValueChart: View, Equatable {
     var body: some View {
         let (marks, range) = drawing
         let first = marks[0].id, last = marks.last!.id, alone = marks.count == 1
-        let end = priceText.euro(Double(graph.points.last!.value) / 100)
+        let end = priceText.euro(graph.euro(at: graph.points.last!))
         Chart {
             if alone {
                 // The first day: where the line will go on from.

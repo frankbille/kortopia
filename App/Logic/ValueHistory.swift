@@ -76,9 +76,16 @@ final class ValueHistory {
     func graph(of portfolio: Portfolio, _ totals: Portfolio.Totals, period: ValuePeriod) -> ValueGraph {
         // Until the first prices have all come, the value now is too low for a graph to end with.
         let known = portfolio.prices.complete ? days : [], rates = rates.with(portfolio.rates())
-        return ValueGraph(known.isEmpty ? [] : inEuro(rates), now: Int((totals.value * 100).rounded()), priceDay: portfolio.prices.day, today: today, period: period,
+        let days = known.isEmpty ? [] : inEuro(rates)
+        var graph = ValueGraph(days, now: totals.value * 100, priceDay: portfolio.prices.day, today: today, period: period,
                           byRates: { shown in known.first { $0.day == shown.day }?.movedByRates(rates, until: max(self.today, shown.day)) ?? 0 }) {
             portfolio.worth(addedAfter: $0)
         }
+        // A day that couldn't be made euro isn't drawn.
+        let drawn = Set(graph.points.map(\.day))
+        graph.sources = known.reduce(into: totals.sources) { found, day in
+            for part in day.graded where part.value != 0 && drawn.contains(day.day) { found.insert(part.source) }
+        }
+        return graph
     }
 }

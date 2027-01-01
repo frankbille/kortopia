@@ -253,7 +253,7 @@ The server has prices for some cards in a certain grade, and gives the phone tho
 
 - It follows from the source that the server names with the price. **The app knows `pokeinvest`**, so `kortopia-sync` has to deliver under exactly that name. A price from a source that the app doesn't know is shown without any credit: add the source in
   `PriceCredit` before the server gets prices from it.
-- It is there only when such a price counts in something on the screen: under the value of the portfolio and of a set, under the copies on the card's page, in a trade, and on the card opened from one.
+- It is there only when such a price counts in something on the screen: under the value of the portfolio (also when only days in its graph count with one) and of a set, under the copies on the card's page, in a trade, and on the card opened from one.
 - The words are theirs, so they aren't translated. VoiceOver reads them as English. No logo.
 
 **The slab on the card's page** (`SlabLabel`, `SlabDesign`, `SlabView`, `CopyChoice`, `ChipText`). The large picture shows one copy: the slab when its line is graded,
