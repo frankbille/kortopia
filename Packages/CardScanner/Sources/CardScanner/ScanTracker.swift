@@ -17,9 +17,13 @@ public struct ScanTracker: Sendable {
 
     // Tuned on synthetic frames in the prototype.
     static let minSimilarity: Float = 0.70, minMargin: Float = 0.05
-    /// When cards with nearly the same picture have numbers that are easily mixed up, the number decides only when it was
-    /// read this many frames and no other version's number was read in any of them.
+    /// When cards with nearly the same picture have numbers that are easily mixed up, they are asked about once the
+    /// number was read this many frames (or the card has been in view for `chooseFrames` frames).
     static let versionFrames = 2
+    /// For the number to decide between rivals, the read card must also be this far ahead of every rival in the
+    /// picture. Measured on two rounds of 200 and 150 Gem Pack scans with the full data: 0 wrong; without it,
+    /// single-digit misreads on the 300 px folder pictures decide wrongly.
+    static let versionMargin: Float = 0.02
     static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2, scriptFrames = 2, otherNumberFrames = 3
     static let presentSimilarity: Float = 0.60
     static let abandonedFrames = 8
@@ -124,17 +128,10 @@ public struct ScanTracker: Sendable {
 
         if let card = r.confirmed {
             if card.id == accepted?.id { restart(); settled.formUnion(alike); return .none }
-            let name = CardName.word(card.name)
+            var card = card
             let samePicture = ties + r.sharing
             // A reprint has the same artwork and the same number as the original: only its stamp or the user can tell.
             let reprints = samePicture.filter { $0.id != card.id && $0.printed == card.printed }
-            // Versions of one card are in the same set, in the same language, with the same name, and numbers that are
-            // easily mixed up. Only the number tells them apart, so a misread digit must never decide between them.
-            let versions = samePicture.filter { other in
-                guard other.id != card.id, other.setID == card.setID, other.language == card.language,
-                      let a = card.printed, let b = other.printed, Self.easilyMixedUp(a, b) else { return false }
-                return name != nil && CardName.word(other.name) == name
-            }
             if !reprints.isEmpty {
                 var twins = unique([card] + reprints)
                 // A stamp seen often enough rules out the cards without one. Not seeing it rules out nothing.
@@ -146,10 +143,9 @@ public struct ScanTracker: Sendable {
                     }
                     twins.removeAll { !$0.stamped }
                 }
-                let card = twins.count == 1 ? twins[0] : card
                 if twins.count > 1 {
-                    // The versions are among the choices too: a misread number may have hidden the reprint behind them.
-                    let choices = unique(twins + versions)
+                    // The rivals are among the choices too: a misread number may have hidden the reprint behind them.
+                    let choices = unique(twins + rivals(of: card, in: samePicture, sharing: r.sharing, read: r.printed, gemPack: r.gemPackPrinted))
                     if choices.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
                     accepted = nil
                     settled = Set(alike + choices.map(\.id))
@@ -157,24 +153,35 @@ public struct ScanTracker: Sendable {
                     restart()
                     return .choose(choices)
                 }
-                return accept(card, .number, alike, now)
+                card = twins[0]  // the stamp decided
             }
-            if !versions.isEmpty {
+            // Rivals: cards with the same picture whose number is easily mixed up with a number read on the card.
+            // Only the number tells them apart, and a misread digit must never decide between them, so they are
+            // asked about, soon, with the read card first, and only once for the card in view. When the number was
+            // read with four digits before the line (Gem Packs), any card with the same picture counts as a rival;
+            // otherwise only versions of one card, in the same set, language and name.
+            let rivals = rivals(of: card, in: samePicture, sharing: r.sharing, read: r.printed, gemPack: r.gemPackPrinted)
+            if !rivals.isEmpty {
                 func seen(_ printed: String?) -> Int {
                     guard let printed else { return 0 }
                     return numbersSeen[printed, default: 0] + (r.printed.contains(printed) ? 1 : 0)
                 }
                 let mine = seen(card.printed)
-                // Another version's number read in any frame, or among the reader's other suggestions for the line: ask.
-                let othersRead = versions.contains { seen($0.printed) > 0 }
-                let choices = unique([card] + versions)
+                let choices = unique([card] + rivals)
                 // Only once for the card in view, also after the user picked another version.
                 if choices.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
-                if mine >= Self.versionFrames && !othersRead { return accept(card, .number, alike, now) }
+                // The number decides only when the picture agrees too: the read card this far ahead of every rival.
+                // A rival outside the candidates is behind the read card; the read card outside them is never accepted.
+                let confirmedSim = r.candidates.first { $0.card.id == card.id }?.similarity ?? 0
+                let bestRival = rivals.compactMap { rival in r.candidates.first { $0.card.id == rival.id }?.similarity }.max() ?? 0
+                let othersRead = rivals.contains { seen($0.printed) > 0 }
+                if confirmedSim - bestRival >= Self.versionMargin && mine >= Self.versionFrames && !othersRead {
+                    return accept(card, .number, alike, now)
+                }
                 attemptStart = attemptStart ?? now
                 attemptFrames += 1
                 for n in r.printed { numbersSeen[n, default: 0] += 1 }
-                if othersRead && mine >= 2 || attemptFrames >= Self.chooseFrames {
+                if mine >= Self.versionFrames || attemptFrames >= Self.chooseFrames {
                     settled = Set(alike + choices.map(\.id))
                     endAttempt(now)
                     restart()
@@ -308,6 +315,22 @@ public struct ScanTracker: Sendable {
             if differences > 1 { return false }
         }
         return differences == 1
+    }
+
+    /// The cards with the same picture as the card in view whose number could be taken for a number read on it.
+    /// When the number was read with four digits before the line (Gem Packs), any card with the same picture counts;
+    /// otherwise only versions of one card, in the same set, in the same language, with the same name, among the
+    /// cards with the same artwork.
+    private func rivals(of card: Card, in samePicture: [Card], sharing: [Card], read: [String], gemPack: [String]) -> [Card] {
+        let broad = card.printed.map(gemPack.contains) == true
+        let name = CardName.word(card.name)
+        return samePicture.filter { other in
+            guard other.id != card.id, let a = card.printed, let b = other.printed, a != b else { return false }
+            let mixed = read.contains(b) || read.contains { Self.easilyMixedUp($0, b) } || Self.easilyMixedUp(a, b)
+            if broad { return mixed }
+            return sharing.contains(other) && mixed && other.setID == card.setID && other.language == card.language
+                && name != nil && CardName.word(other.name) == name && Self.easilyMixedUp(a, b)
+        }
     }
 
     /// The user picked one of the offered cards.

@@ -95,6 +95,8 @@ struct Languages {
     var lists: [[Candidate]]
     /// Numbers read in the bottom corners.
     var printed: [String] = []
+    /// The numbers read with four digits before the line, as Gem Packs print them.
+    var gemPackPrinted: [String] = []
     /// Cards found by their printed number in the index, with their own similarity to the frame. Only for numbers with
     /// four digits before the line (Gem Packs), which name one card per set, whatever rank the picture search gave them.
     var byNumber: [Candidate] = []
@@ -234,6 +236,7 @@ struct Languages {
     mutating func settle(into result: inout FrameResult, sharing: (Card) -> [Card], twin: (Card) -> (Card, Float)? = { _ in nil },
                          likeness: (Card) -> Float? = { _ in nil }) {
         result.printed = printed
+        result.gemPackPrinted = gemPackPrinted
         result.script = script
         if let top = self.top {
             result.otherLanguages = lists.flatMap { list in list.prefix { $0.similarity > top.similarity - ScanTracker.minMargin }.map(\.card) } + self.sharing
@@ -289,7 +292,13 @@ struct Languages {
         } else {
             result.severalLanguages = true
             let numbered = lists.compactMap { list in confirmed.first { $0.card.language == list[0].card.language } }
-            if !numbered.isEmpty { (result.candidates, result.sharing) = (numbered.sorted { $0.similarity > $1.similarity }, []) }
+            if !numbered.isEmpty {
+                // The cards whose number was read come first; the picture matches stay among the choices,
+                // because a misread number may have named another card than the one in view.
+                let ids = Set(numbered.map(\.card.id))
+                result.sharing = result.candidates.filter { !ids.contains($0.card.id) }.map(\.card) + result.sharing
+                result.candidates = numbered.sorted { $0.similarity > $1.similarity }
+            }
             // A twin in the other kind of Chinese must be among the choices, also when its picture is a poorer match.
             if let (twinCard, _) = twinResult, !result.candidates.contains(where: { $0.card.id == twinCard.id }) && !result.sharing.contains(where: { $0.id == twinCard.id }) {
                 result.sharing.append(twinCard)

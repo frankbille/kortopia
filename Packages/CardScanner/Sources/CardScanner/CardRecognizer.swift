@@ -8,6 +8,8 @@ public struct FrameResult: Sendable {
     public var candidates: [Candidate]
     /// Numbers read in the bottom corners.
     public var printed: [String]
+    /// The numbers read with four digits before the line, as Gem Packs print them.
+    public var gemPackPrinted: [String] = []
     /// The card whose printed number was read and whose artwork also looks right.
     public var confirmed: Card?
     /// Cards with the same artwork as the confirmed card, or else the best match.
@@ -118,6 +120,7 @@ public final class CardRecognizer: Sendable {
                 gemPackRead += more.gemPack.filter { !gemPackRead.contains($0) }
             }
         }
+        languages.gemPackPrinted = gemPackRead
         result.numberMs = Self.now() - t
 
         t = Self.now()
