@@ -46,6 +46,7 @@ struct IndexFiles {
         #expect(index.cards[0].displayNumber == "#001")
         #expect(index.numberOnly == ["SVP 2": index.cards[2]])
         #expect(index.setSizes == [198])
+        #expect(index.barePrinted == ["SVP 2"])
         #expect(index.dim == dim)
         #expect(zip(index.values, oldValues + newValues).allSatisfy { abs($0 - $1) < 0.001 })
     }
@@ -241,6 +242,30 @@ struct AmbiguousNumbers {
                      card("c", printed: "SH2", pictured: false), card("d", printed: "SH2"), card("e", printed: "SH3", pictured: false)]
         let index = try CardIndex(cards: cards, values: unit(0) + unit(0), dim: dim)
         #expect(index.numberOnly == ["SH3": cards[4]])
+    }
+}
+
+struct CardsByPrintedNumber {
+    private let tw = card("x", printed: "7/165", language: "zh-tw"), cn = card("x", printed: "7/165", language: "zh-cn")
+    private let other = card("y", printed: "8/165", language: "zh-cn"), en = card("x", printed: "7/165")
+
+    private func index() throws -> CardIndex {
+        try CardIndex(cards: [tw, cn, other, en], values: [tw, cn, other, en].flatMap { _ in unit(0) + unit(0) }, dim: dim)
+    }
+
+    @Test func allCardsWithTheNumber() throws {
+        let index = try index()
+        #expect(Set(index.cardsPrinted("7/165").map(\.id)) == Set([tw.id, cn.id, en.id]))
+        #expect(index.cardsPrinted("9/165").isEmpty)
+    }
+
+    /// The twin is in the other kind of Chinese with the same printed number, and only there.
+    @Test func theTwinIsInTheOtherKindOfChinese() throws {
+        let index = try index()
+        #expect(index.chineseTwins(of: tw) == [cn])
+        #expect(index.chineseTwins(of: cn) == [tw])
+        #expect(index.chineseTwins(of: en).isEmpty)  // not Chinese
+        #expect(index.chineseTwins(of: other).isEmpty)  // no card in the other kind with that number
     }
 }
 

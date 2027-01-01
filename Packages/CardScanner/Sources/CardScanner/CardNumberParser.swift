@@ -9,19 +9,29 @@ enum CardNumberParser {
         var box: CGRect
     }
 
+    /// What was read: every number, and the ones with four digits before the line, as Gem Packs print them ("2607/07").
+    struct Read {
+        var all: [String] = []
+        /// Both forms of each such number: "2607/7" and the bare "2607".
+        var gemPack: [String] = []
+    }
+
     // Each starts with what may not come before, so that the end of a longer word or number isn't taken for a number.
-    // The after-guard also refuses a letter: "001/30th-P" is a promo number, not "1/30".
-    nonisolated(unsafe) private static let plain = #/(?:^|[^A-Za-z0-9.\/])(\d{1,3})([ab])?\s*[\/|]\s*(\d{1,3})(?![A-Za-z0-9])/#
+    // The after-guard refuses a digit and "th": "001/30th-P" is a promo number, not "1/30", but "012/198RR" is "12/198".
+    nonisolated(unsafe) private static let plain = #/(?:^|[^A-Za-z0-9.\/])(\d{1,3})([ab])?\s*[\/|]\s*(\d{1,3})(?!\d|[Tt][Hh])/#
     /// Gem Pack sets print four digits before the line and two after, as "2607/07".
-    nonisolated(unsafe) private static let gemPack = #/(?:^|[^A-Za-z0-9.\/])(\d{4})[\/|](\d{2})(?![A-Za-z0-9])/#
-    nonisolated(unsafe) private static let lettered = #/(?:^|[^A-Za-z0-9])(TG|GG|SV|RC|H)(\d{1,3})\s*[\/|]\s*(TG|GG|SV|RC|H)(\d{1,3})(?![A-Za-z0-9])/#
+    nonisolated(unsafe) private static let gemPack = #/(?:^|[^A-Za-z0-9.\/])(\d{4})[\/|](\d{2})(?!\d)/#
+    nonisolated(unsafe) private static let lettered = #/(?:^|[^A-Za-z0-9])(TG|GG|SV|RC|H)(\d{1,3})\s*[\/|]\s*(TG|GG|SV|RC|H)(\d{1,3})(?!\d)/#
     nonisolated(unsafe) private static let asianPromo = #/(?:^|[^A-Za-z0-9])(\d{3})\s*[\/|]\s*(SV|SM|M|S|30th)-?P(?![A-Za-z0-9])/#
     nonisolated(unsafe) private static let letters = #/(?:^|[^A-Za-z0-9])(SL|SH|AR|RT)(\d{1,2})(?![A-Za-z0-9]|\s*[\/|])/#
     nonisolated(unsafe) private static let promo = #/(?:^|[^A-Za-z0-9])(SWSH|HGSS|SM|XY|BW|DP)\s?(\d{2,3})([ab])?(?![A-Za-z0-9]|\s*[\/|])/#
 
-    static func numbers(in texts: [Line]) -> [String] {
-        var found: [String] = []
-        func add(_ s: String) { if !found.contains(s) { found.append(s) } }
+    static func numbers(in texts: [Line]) -> Read {
+        var found = Read()
+        func add(_ s: String, gemPack: Bool = false) {
+            if !found.all.contains(s) { found.all.append(s) }
+            if gemPack && !found.gemPack.contains(s) { found.gemPack.append(s) }
+        }
         for (i, o) in texts.enumerated() {
             for t in o.strings where t.utf8.contains(where: { (48...57).contains($0) }) {
                 // Each form is only looked for where it can be: the matching is slow, and runs on every frame.
@@ -32,8 +42,8 @@ enum CardNumberParser {
                     for m in t.matches(of: gemPack) {
                         // Both the full number and the bare four digits can be what the card is filed under.
                         if let n = Int(m.1), let total = Int(m.2) {
-                            add("\(n)/\(total)")
-                            add("\(n)")
+                            add("\(n)/\(total)", gemPack: true)
+                            add("\(n)", gemPack: true)
                         }
                     }
                     for m in t.matches(of: asianPromo) {

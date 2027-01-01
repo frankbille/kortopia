@@ -110,10 +110,12 @@ public final class CardRecognizer: Sendable {
         var corners = [CardGeometry.numberLeft, CardGeometry.numberRight]
         if top.card.numberOnRight { corners.reverse() }
         let near = Set(found.filter { $0.list.first?.similarity ?? -1 > top.similarity - 2 * ScanTracker.minMargin }.map(\.crop))
+        var gemPackRead: [String] = []
         for crop in [best.crop] + near.subtracting([best.crop]) {
             for corner in corners where languages.confirmed.isEmpty {
                 let more = try readNumbers(crops[crop], in: corner)
-                languages.printed += more.filter { !languages.printed.contains($0) }
+                languages.printed += more.all.filter { !languages.printed.contains($0) }
+                gemPackRead += more.gemPack.filter { !gemPackRead.contains($0) }
             }
         }
         result.numberMs = Self.now() - t
@@ -128,16 +130,26 @@ public final class CardRecognizer: Sendable {
             result.scriptMs = Self.now() - t
         }
         t = Self.now()
+        // A number with four digits before the line names one card per set, whatever rank the picture search gave it:
+        // look those cards up and compare them with the frame itself.
+        for number in gemPackRead {
+            for card in index.cardsPrinted(number) where !without.contains(card.id) {
+                if let similarity = index.similarity(of: card, art: prints[best.crop].art, full: prints[best.crop].full) {
+                    languages.byNumber.append(Candidate(card: card, similarity: similarity))
+                }
+            }
+        }
         func twin(_ card: Card) -> (Card, Float)? {
             // All cards in the other kind of Chinese with the same printed number; the most alike one to the frame decides.
             var mostAlike: (Card, Float)? = nil
-            for twinCard in index.chineseTwins(of: card) {
+            for twinCard in index.chineseTwins(of: card) where !without.contains(twinCard.id) {
                 guard let sim = index.similarity(of: twinCard, art: prints[best.crop].art, full: prints[best.crop].full) else { continue }
                 if mostAlike == nil || sim > mostAlike!.1 { mostAlike = (twinCard, sim) }
             }
             return mostAlike
         }
-        languages.settle(into: &result, sharing: sharing, twin: twin)
+        func likeness(_ card: Card) -> Float? { index.similarity(of: card, art: prints[best.crop].art, full: prints[best.crop].full) }
+        languages.settle(into: &result, sharing: sharing, twin: twin, likeness: likeness)
         result.artMs += Self.now() - t
         // Nothing waits for this: the name is only read when the card isn't there.
         var nameMs = 0.0
@@ -177,7 +189,7 @@ public final class CardRecognizer: Sendable {
         return (v[0], v[1])
     }
 
-    private func readNumbers(_ card: CGImage, in corner: CGRect) throws -> [String] {
+    private func readNumbers(_ card: CGImage, in corner: CGRect) throws -> CardNumberParser.Read {
         let r = VNRecognizeTextRequest()
         r.recognitionLevel = .accurate
         r.usesLanguageCorrection = false

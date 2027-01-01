@@ -9,16 +9,20 @@ func card(_ id: String, printed: String? = nil, pictured: Bool = true, language:
 /// - Parameters:
 ///   - sharing: cards that all have the same artwork.
 ///   - names: what is written at the top of the card.
+///   - byNumber: cards found by their printed number, with their own similarity to the frame.
 ///   - twin: for a card, any card in the other kind of Chinese with the same printed number, and its similarity to the frame.
-private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil, names: [String] = [], twin: (Card) -> (Card, Float)? = { _ in nil }) -> FrameResult {
+///   - likeness: a card's own similarity to the frame, for one that isn't among the matches.
+private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil, names: [String] = [],
+                   byNumber: [(Card, Float)] = [], twin: (Card) -> (Card, Float)? = { _ in nil }, likeness: (Card) -> Float? = { _ in nil }) -> FrameResult {
     var inOrder: [String] = [], r = FrameResult()
     for (card, _) in found where !inOrder.contains(card.language) { inOrder.append(card.language) }
     func others(_ card: Card) -> [Card] { sharing.contains(card) ? sharing.filter { $0 != card } : [] }
     var languages = Languages(inOrder.map { name in found.filter { $0.0.language == name }.map { Candidate(card: $0.0, similarity: $0.1) } })
     languages.printed = read
+    languages.byNumber = byNumber.map { Candidate(card: $0.0, similarity: $0.1) }
     languages.sharing = languages.top.map { others($0.card) } ?? []
     if languages.needsScript { languages.script = script }
-    languages.settle(into: &r, sharing: others, twin: twin)
+    languages.settle(into: &r, sharing: others, twin: twin, likeness: likeness)
     languages.findPicture(into: &r, setSizes: [98, 24, 165, 198], sharing: others) { names }
     return r
 }
@@ -64,6 +68,17 @@ struct AcceptByNumber {
     @Test func cardMustBeWithin20OfTheBest() {
         #expect(frame([(a, 0.81), (b, 0.60)], read: ["2/198"]).confirmed == nil)
         #expect(frame([(a, 0.79), (b, 0.60)], read: ["2/198"]).confirmed == b)
+    }
+
+    /// A card found by its printed number counts though the picture search had other cards on top, as Gem Pack numbers do.
+    @Test func aCardFoundByItsNumberCountsThoughNotAmongTheMatches() {
+        let gem = card("g", printed: "2607/7", language: "zh-cn"), other = card("o", printed: "1/198", language: "ja")
+        let cn = card("c", printed: "3/198", language: "zh-cn")
+        // The number lookup found the card at 0.72, within numberBehind of the best match; the text says simplified Chinese.
+        let r = frame([(other, 0.77), (cn, 0.60)], read: ["2607/7", "2607"], script: .simplified, byNumber: [(gem, 0.72)])
+        #expect(r.confirmed == gem)
+        // Too far behind the best match, even the number doesn't confirm it.
+        #expect(frame([(other, 0.77), (cn, 0.60)], read: ["2607/7", "2607"], script: .simplified, byNumber: [(gem, 0.50)]).confirmed == nil)
     }
 }
 
@@ -227,6 +242,23 @@ struct UnknownNumber {
         #expect(run.events(r) == [])
         #expect(run.tracker.unknownNumber(setSizes: [198]) == "12/77")
         #expect(run.tracker.unknownNumber(setSizes: [77, 198]) == nil)
+    }
+
+    /// A bare number has no line, so it says nothing about a set size.
+    @Test func aBareNumberSaysNothingAboutASet() {
+        var run = Run()
+        _ = run.events(frame([(a, 0.65), (b, 0.64)], read: ["101"]), times: 2)
+        #expect(run.tracker.unknownNumber(setSizes: [198]) == nil)
+    }
+
+    /// Gem Packs 1 to 3 file their cards under a bare number and print no set size, so the digits after the line vary
+    /// from card to card and say nothing about a set either.
+    @Test func theDigitsAfterTheLineOnABareNumberedCardSayNothing() {
+        var run = Run()
+        _ = run.events(frame([(a, 0.65), (b, 0.64)], read: ["103/9", "103"]), times: 2)
+        #expect(run.tracker.unknownNumber(setSizes: [198], barePrinted: ["103"]) == nil)
+        // Without knowing the bare number, the same reading looks like a set that isn't there.
+        #expect(run.tracker.unknownNumber(setSizes: [198]) == "103/9")
     }
 }
 
@@ -462,6 +494,59 @@ struct SeveralLanguages {
         #expect(run.events(both) == [.choose([version1, version2])])
     }
 
+    /// The number decides between versions whose pictures are nearly tied: the picture is no sign, the number read in
+    /// several frames is, when no other version's number was read.
+    @Test func theNumberDecidesBetweenVersionsWhosePicturesAreTied() {
+        let version1 = Card(id: "zh-cn/v1", name: "宝可梦", number: "v1", setID: "s", setName: "Set", official: 0, printed: "101")
+        let version2 = Card(id: "zh-cn/v2", name: "宝可梦", number: "v2", setID: "s", setName: "Set", official: 0, printed: "102")
+        var run = Run()
+        // 0.95 against 0.948: no picture margin, but the number read twice and no rival number.
+        let r = frame([(version1, 0.95), (version2, 0.948)], read: ["101/9", "101"], sharing: [version1, version2], script: .simplified)
+        #expect(run.events(r) == [])
+        #expect(run.events(r) == [.accept(version1, how: .number)])
+    }
+
+    /// The versions are asked about only once for the card in view, also after the user picked another version.
+    @Test func theVersionsAreAskedOnlyOnce() {
+        let version1 = Card(id: "zh-cn/v1", name: "宝可梦", number: "v1", setID: "s", setName: "Set", official: 0, printed: "101")
+        let version2 = Card(id: "zh-cn/v2", name: "宝可梦", number: "v2", setID: "s", setName: "Set", official: 0, printed: "102")
+        var run = Run()
+        // Both numbers read in every frame: ask, and never again while the card stays.
+        let both = frame([(version1, 0.95), (version2, 0.948)], read: ["101/9", "101", "102/9", "102"], sharing: [version1, version2], script: .simplified)
+        let events = run.feed(both, times: 40)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.choose([version1, version2])])
+        // After the user picked the other version, still nothing, and the pick isn't overridden.
+        run.tracker.picked(version2)
+        #expect(run.events(both, times: 40) == [])
+    }
+
+    /// A reprint with the same number in another set is among the choices when there are versions in its own set.
+    @Test func aReprintIsAmongTheChoicesWithVersions() {
+        let version1 = Card(id: "zh-cn/v1", name: "宝可梦", number: "v1", setID: "s", setName: "Set", official: 0, printed: "101")
+        let version2 = Card(id: "zh-cn/v2", name: "宝可梦", number: "v2", setID: "s", setName: "Set", official: 0, printed: "102")
+        let reprint = Card(id: "zh-cn/r", name: "宝可梦", number: "r", setID: "other", setName: "Other", official: 0, printed: "101")
+        var run = Run()
+        let r = frame([(version1, 0.95), (version2, 0.94), (reprint, 0.93)], read: ["101/9", "101"], sharing: [version1, version2, reprint], script: .simplified)
+        #expect(run.events(r, times: 40) == [.choose([version1, reprint, version2])])
+    }
+
+    /// Six versions with nearly the same picture, the right one fifth in likeness, its number read in every frame.
+    /// The lookup by number finds it, though it isn't among the three best matches, and the app says it.
+    @Test func aCardFoundByItsNumberIsSaidThoughFifthInLikeness() {
+        let versions = (1...6).map { Card(id: "zh-cn/v\($0)", name: "宝可梦", number: "v\($0)", setID: "s", setName: "Set", official: 0, printed: "10\($0)") }
+        let right = versions[4]  // printed "105"
+        let likeness = versions.enumerated().map { ($0.element, 0.95 - 0.01 * Float($0.offset)) }
+        var run = Run()
+        let found = frame(likeness, read: ["105/9", "105"], sharing: versions, script: .chinese, byNumber: [(right, 0.91)])
+        #expect(run.events(found) == [])
+        #expect(run.events(found) == [.accept(right, how: .number)])
+        // Without the lookup by number nothing is ever said, though the number is read in every frame.
+        run = Run()
+        let blind = frame(likeness, read: ["105/9", "105"], sharing: versions, script: .chinese)
+        #expect(run.events(blind, times: 40) == [])
+    }
+
     /// The text says which kind of Chinese it is, so a twin doesn't hold the number back.
     @Test(arguments: [CardScript.traditional, .simplified])
     func theTextStillDecidesBetweenTheKinds(script: CardScript) {
@@ -470,17 +555,52 @@ struct SeveralLanguages {
         #expect(run.events(shown([(tw, 0.95), (cn, 0.94)], read: ["7/165"], script: script)) == [.accept(expected, how: .number)])
     }
 
-    /// A twin whose own picture is a poorer match but within numberBehind is still among the choices.
-    @Test func aTwinWithAPoorerPictureIsAmongTheChoices() {
+    /// A twin nearly as alike as the card whose number was read is among the choices, also when its picture is a poorer match.
+    @Test func aTwinNearTheReadCardIsAmongTheChoices() {
         var run = Run()
-        // The twin is not among the candidates; its similarity (0.80) is within numberBehind (0.20) of the top card's (0.95).
+        // The twin is not among the candidates; its similarity (0.88) is within twinMargin (0.10) of the read card's (0.95).
         let r = frame([(tw, 0.95)], read: ["7/165"], script: .chinese, twin: { card in
-            card.id == tw.id ? (cn, 0.80) : nil
+            card.id == tw.id ? (cn, 0.88) : nil
         })
         #expect(r.severalLanguages && r.confirmed == nil)
         #expect(r.candidates.map(\.card) == [tw] && r.sharing == [cn])
         let events = run.feed(r, times: 30)
         #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([tw, cn])])
+    }
+
+    /// An unrelated card with the same number, clearly further from the frame than the read card, doesn't hold the number back.
+    @Test func anUnrelatedCardWithTheSameNumberDoesNotBlock() {
+        var run = Run()
+        // 0.60 against the read card's 0.78: further behind than twinMargin, so it is no twin.
+        let r = frame([(tw, 0.78)], read: ["7/165"], script: .chinese, twin: { card in
+            card.id == tw.id ? (cn, 0.60) : nil
+        })
+        #expect(!r.severalLanguages && r.confirmed == tw)
+        #expect(run.events(r) == [.accept(tw, how: .number)])
+    }
+
+    /// The twin is compared with the read card's own likeness, not the top match's: top 0.95, read card 0.76, twin 0.74 asks.
+    @Test func aTwinNearTheReadCardBlocksEvenWhenAnotherCardIsOnTop() {
+        let reprint = card("rp", printed: "8/165", language: "zh-tw")
+        var run = Run()
+        let r = frame([(reprint, 0.95), (tw, 0.76)], read: ["7/165"], script: .chinese, twin: { card in
+            card.id == tw.id ? (cn, 0.74) : nil
+        })
+        #expect(r.severalLanguages && r.confirmed == nil)
+        let events = run.feed(r, times: 30)
+        #expect(events.map(\.1) == [.choose([tw, cn])])
+    }
+
+    /// When the text couldn't be read at all, a twin with the same number is still among the choices.
+    @Test func aTwinIsAmongTheChoicesWhenTheTextCouldNotBeRead() {
+        var run = Run()
+        let r = frame([(tw, 0.95)], read: ["7/165"], script: nil, twin: { card in
+            card.id == tw.id ? (cn, 0.94) : nil
+        })
+        #expect(r.severalLanguages && r.confirmed == nil)
+        #expect(r.sharing.contains(cn))
+        let events = run.feed(r, times: 30)
         #expect(events.map(\.1) == [.choose([tw, cn])])
     }
 

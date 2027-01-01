@@ -95,6 +95,9 @@ struct Languages {
     var lists: [[Candidate]]
     /// Numbers read in the bottom corners.
     var printed: [String] = []
+    /// Cards found by their printed number in the index, with their own similarity to the frame. Only for numbers with
+    /// four digits before the line (Gem Packs), which name one card per set, whatever rank the picture search gave them.
+    var byNumber: [Candidate] = []
     /// Cards with the same artwork as the best match, in any language.
     var sharing: [Card] = []
     var script: CardScript?
@@ -107,6 +110,9 @@ struct Languages {
     /// How much less alike than the best match in any language a card may be when its number was read. More, and it is a card that isn't in the
     /// data, whose number another one has too.
     static let numberBehind: Float = 0.20
+    /// How much less alike than the card whose number was read a card in the other kind of Chinese with the same number may be
+    /// and still be asked about. Further behind, it is an unrelated card that happens to share the number.
+    static let twinMargin: Float = 0.10
     /// The same when there is no number to go by. A language that is further behind doesn't have the card.
     static let artworkBehind: Float = 0.10
     /// When the best match has the very picture that is in view, and not only one like it: this alike, or a little less and this far ahead of all
@@ -119,13 +125,19 @@ struct Languages {
     var top: Candidate? { lists.compactMap(\.first).max { $0.similarity < $1.similarity } }
 
     /// The card in each language whose number was read, if its artwork is not too far behind the best match. Japanese and Chinese sets are often
-    /// of the same size, so that a number fits a card in many of them: there it has to be among the best three.
+    /// of the same size, so that a number fits a card in many of them: there it has to be among the best three. A card found by its printed
+    /// number (Gem Packs) is taken whatever rank the picture search gave it.
     var confirmed: [Candidate] {
         guard let top else { return [] }
-        return lists.compactMap { list in
+        var found = lists.compactMap { list in
             let numbers = readable(for: list[0].card)
             return Self.near(list).first { $0.similarity > top.similarity - Self.numberBehind && $0.card.printed.map(numbers.contains) == true }
         }
+        for candidate in byNumber where candidate.similarity > top.similarity - Self.numberBehind
+            && !found.contains(where: { $0.card.id == candidate.card.id }) {
+            found.append(candidate)
+        }
+        return found
     }
 
     private static func near(_ list: [Candidate]) -> ArraySlice<Candidate> {
@@ -217,8 +229,10 @@ struct Languages {
     ///
     /// - Parameter twin: for a card, any card in the other kind of Chinese with the same printed number, and its own similarity
     ///   to the frame. Nil when there is none. The number can't say which of the two kinds it is when the twin's picture is not
-    ///   clearly further from the frame than the top card's.
-    mutating func settle(into result: inout FrameResult, sharing: (Card) -> [Card], twin: (Card) -> (Card, Float)? = { _ in nil }) {
+    ///   clearly further from the frame than the card whose number was read.
+    /// - Parameter likeness: a card's own similarity to the frame, for one that isn't among the matches.
+    mutating func settle(into result: inout FrameResult, sharing: (Card) -> [Card], twin: (Card) -> (Card, Float)? = { _ in nil },
+                         likeness: (Card) -> Float? = { _ in nil }) {
         result.printed = printed
         result.script = script
         if let top = self.top {
@@ -255,14 +269,18 @@ struct Languages {
         // say it. The two kinds of Chinese share pictures and numbers in some sets: when the text can't say which kind it is, a number is
         // only enough when no card in the other kind has the same printed number and a picture not clearly further from the frame.
         // The twin is asked for the card that would be confirmed, not the top match: a reprint nearly as alike can be on top, and its
-        // number has no twin, while the card whose number was read does.
+        // number has no twin, while the card whose number was read does. It is compared with that card's own likeness, not the top match's:
+        // an unrelated card with the same number is further behind than a real twin.
         let language = top.card.language, numbered = confirmed.contains { possible.contains($0.card.language) }
         let numbers = readable(for: top.card)
         func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
-        let wouldConfirm = lists.flatMap(Self.near).sorted { $0.similarity > $1.similarity }
-            .first { $0.similarity > best.similarity - Self.numberBehind && read($0.card) }?.card ?? result.sharing.first(where: read)
-        let twinResult = script == .chinese && wouldConfirm != nil ? twin(wouldConfirm!) : nil
-        let twinBlocks = twinResult.map { $0.1 > top.similarity - Self.numberBehind } ?? false
+        // The card whose number was read: among the near matches and the cards found by their number, in a language that is still possible.
+        let found = (lists.flatMap(Self.near) + byNumber.filter { possible.contains($0.card.language) }).sorted { $0.similarity > $1.similarity }
+        let wouldConfirm = found.first { $0.similarity > best.similarity - Self.numberBehind && read($0.card) }?.card ?? result.sharing.first(where: read)
+        let readSimilarity = wouldConfirm.map { card in found.first { $0.card.id == card.id }?.similarity ?? likeness(card) ?? top.similarity } ?? top.similarity
+        // The text says Chinese without the kind, or couldn't be read at all: a twin must be among the choices.
+        let twinResult = (script == .chinese || script == nil) && wouldConfirm != nil ? twin(wouldConfirm!) : nil
+        let twinBlocks = twinResult.map { $0.1 > readSimilarity - Self.twinMargin } ?? false
         let certain = !twinBlocks && (possible.count == 1
             ? CardScript(language: language) == .latin || (numbered ? script?.fits(language) == true : script == CardScript(language: language))
             : script != nil && script != .chinese)

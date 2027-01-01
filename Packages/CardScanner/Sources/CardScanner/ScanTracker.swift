@@ -17,9 +17,9 @@ public struct ScanTracker: Sendable {
 
     // Tuned on synthetic frames in the prototype.
     static let minSimilarity: Float = 0.70, minMargin: Float = 0.05
-    /// When cards with nearly the same picture have numbers that are easily mixed up, the one with
-    /// the read number must also be this far ahead of its versions in the picture, or they are shown.
-    static let versionMargin: Float = 0.02
+    /// When cards with nearly the same picture have numbers that are easily mixed up, the number decides only when it was
+    /// read this many frames and no other version's number was read in any of them.
+    static let versionFrames = 2
     static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2, scriptFrames = 2, otherNumberFrames = 3
     static let presentSimilarity: Float = 0.60
     static let abandonedFrames = 8
@@ -62,9 +62,14 @@ public struct ScanTracker: Sendable {
     public init() {}
 
     /// A number read twice whose set size no indexed set has: the card is from a set that isn't there.
-    public func unknownNumber(setSizes: Set<Int>) -> String? {
+    /// A number without a line says nothing about a set size, and neither do the digits after the line on a card filed
+    /// under a bare number: Gem Packs 1 to 3 print no set size, so those digits vary from card to card.
+    public func unknownNumber(setSizes: Set<Int>, barePrinted: Set<String> = []) -> String? {
         numbersSeen.first { n in
-            n.value >= 2 && (n.key.split(separator: "/").last.flatMap { Int($0) }).map { !setSizes.contains($0) } == true
+            guard n.value >= 2 else { return false }
+            let parts = n.key.split(separator: "/", maxSplits: 1)
+            guard parts.count == 2, !barePrinted.contains(String(parts[0])) else { return false }
+            return (Int(parts[1]).map { !setSizes.contains($0) }) == true
         }?.key
     }
 
@@ -119,77 +124,63 @@ public struct ScanTracker: Sendable {
 
         if let card = r.confirmed {
             if card.id == accepted?.id { restart(); settled.formUnion(alike); return .none }
-            // Cards with nearly the same picture whose numbers are easily mixed up: a misread digit
-            // must never decide between them. Versions of one card are in the same set, in the same
-            // language, with the same name. The number only decides with a second sign: read the
-            // same way in several frames, and no other version's number read. Without one, the
-            // versions are shown, with the one whose number was read first.
             let name = CardName.word(card.name)
-            let siblings = r.sharing.filter { other in
-                guard other.id != card.id,
-                      other.setID == card.setID,
-                      other.language == card.language,
-                      let a = card.printed, let b = other.printed,
-                      Self.easilyMixedUp(a, b) else { return false }
+            let samePicture = ties + r.sharing
+            // A reprint has the same artwork and the same number as the original: only its stamp or the user can tell.
+            let reprints = samePicture.filter { $0.id != card.id && $0.printed == card.printed }
+            // Versions of one card are in the same set, in the same language, with the same name, and numbers that are
+            // easily mixed up. Only the number tells them apart, so a misread digit must never decide between them.
+            let versions = samePicture.filter { other in
+                guard other.id != card.id, other.setID == card.setID, other.language == card.language,
+                      let a = card.printed, let b = other.printed, Self.easilyMixedUp(a, b) else { return false }
                 return name != nil && CardName.word(other.name) == name
             }
-            if !siblings.isEmpty {
+            if !reprints.isEmpty {
+                var twins = unique([card] + reprints)
+                // A stamp seen often enough rules out the cards without one. Not seeing it rules out nothing.
+                if r.stamped, twins.contains(where: \.stamped), !twins.allSatisfy(\.stamped), !twins.allSatisfy({ settled.contains($0.id) }) {
+                    if !stampSeen {
+                        attemptStart = attemptStart ?? now
+                        attemptFrames += 1
+                        return .none
+                    }
+                    twins.removeAll { !$0.stamped }
+                }
+                let card = twins.count == 1 ? twins[0] : card
+                if twins.count > 1 {
+                    // The versions are among the choices too: a misread number may have hidden the reprint behind them.
+                    let choices = unique(twins + versions)
+                    if choices.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
+                    accepted = nil
+                    settled = Set(alike + choices.map(\.id))
+                    endAttempt(now)
+                    restart()
+                    return .choose(choices)
+                }
+                return accept(card, .number, alike, now)
+            }
+            if !versions.isEmpty {
                 func seen(_ printed: String?) -> Int {
                     guard let printed else { return 0 }
                     return numbersSeen[printed, default: 0] + (r.printed.contains(printed) ? 1 : 0)
                 }
-                // Second sign, picture: the card with the read number is also the best match among
-                // its versions, by a margin. Second sign, number: read the same way in several
-                // frames, and no other version's number read.
-                let confirmedSim = r.candidates.first { $0.card.id == card.id }?.similarity ?? 0
-                let bestSibling = siblings.compactMap { sibling in
-                    r.candidates.first { $0.card.id == sibling.id }?.similarity
-                }.max() ?? 0
-                let pictureAgrees = confirmedSim - bestSibling >= Self.versionMargin
                 let mine = seen(card.printed)
-                let othersRead = siblings.contains { seen($0.printed) > 0 }
-                if !pictureAgrees || mine < 2 || othersRead {
-                    attemptStart = attemptStart ?? now
-                    attemptFrames += 1
-                    for n in r.printed { numbersSeen[n, default: 0] += 1 }
-                    if pictureAgrees && mine >= 2 && othersRead {
-                        // This and another version's number were both read: ask.
-                        let choices = unique([card] + siblings)
-                        settled = Set(alike + choices.map(\.id))
-                        endAttempt(now)
-                        restart()
-                        return .choose(choices)
-                    }
-                    if !pictureAgrees && attemptFrames >= Self.chooseFrames {
-                        // The picture can't tell the versions apart: show them, the read one first.
-                        let choices = unique([card] + siblings)
-                        settled = Set(alike + choices.map(\.id))
-                        endAttempt(now)
-                        restart()
-                        return .choose(choices)
-                    }
-                    return .none
+                // Another version's number read in any frame, or among the reader's other suggestions for the line: ask.
+                let othersRead = versions.contains { seen($0.printed) > 0 }
+                let choices = unique([card] + versions)
+                // Only once for the card in view, also after the user picked another version.
+                if choices.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
+                if mine >= Self.versionFrames && !othersRead { return accept(card, .number, alike, now) }
+                attemptStart = attemptStart ?? now
+                attemptFrames += 1
+                for n in r.printed { numbersSeen[n, default: 0] += 1 }
+                if othersRead && mine >= 2 || attemptFrames >= Self.chooseFrames {
+                    settled = Set(alike + choices.map(\.id))
+                    endAttempt(now)
+                    restart()
+                    return .choose(choices)
                 }
-            }
-            // A reprint has the same artwork and the same number as the original: only its stamp or the user can tell.
-            var twins = unique([card] + (ties + r.sharing).filter { $0.printed == card.printed })
-            // A stamp seen often enough rules out the cards without one. Not seeing it rules out nothing.
-            if r.stamped, twins.contains(where: \.stamped), !twins.allSatisfy(\.stamped), !twins.allSatisfy({ settled.contains($0.id) }) {
-                if !stampSeen {
-                    attemptStart = attemptStart ?? now
-                    attemptFrames += 1
-                    return .none
-                }
-                twins.removeAll { !$0.stamped }
-            }
-            let card = twins.count == 1 ? twins[0] : card
-            if twins.count > 1 {
-                if twins.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
-                accepted = nil
-                settled = Set(alike + [card.id])
-                endAttempt(now)
-                restart()
-                return .choose(twins)
+                return .none
             }
             return accept(card, .number, alike, now)
         }
