@@ -63,7 +63,7 @@ final class SetModel: Hashable {
     var master: MasterSet? { list.master(id) }
 
     /// How many of the master set's versions we have.
-    func owned(of master: MasterSet) -> Int { master.owned(entries) }
+    func owned(of master: MasterSet) -> Int { master.owned(portfolio.entries(of:)) }
 
     /// How far we are with one card, as it is now.
     func progress(of cardID: String) -> MasterSet.Progress? {

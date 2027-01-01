@@ -75,11 +75,14 @@ struct MasterSet {
         total = places.values.reduce(0) { $0 + $1.count }
     }
 
-    /// How many of the set's versions these copies are.
-    func owned(_ entries: [PortfolioEntry]) -> Int {
-        Dictionary(grouping: entries, by: \.card.id).reduce(0) { sum, card in
-            let owned = Set(card.value.map(\.version))
-            return sum + (places[card.key] ?? []).count { $0.isFilled(by: owned) }
+    /// How many of the set's versions we have.
+    /// - Parameter entries: ours of a card. They are asked for card by card, as looking through a large portfolio takes longer than all the rest.
+    func owned(_ entries: (_ cardID: String) -> [PortfolioEntry]) -> Int {
+        places.reduce(0) { sum, card in
+            let ours = entries(card.key)
+            if ours.isEmpty { return sum }
+            let owned = Set(ours.map(\.version))
+            return sum + card.value.count { $0.isFilled(by: owned) }
         }
     }
 
