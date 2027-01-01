@@ -195,12 +195,12 @@ private struct Chip: View {
     let name: String
 
     var body: some View {
-        HStack(spacing: 6) {
-            // The prefix never breaks inside a word; a long name wraps at its spaces instead of squeezing the prefix.
+        // Beside each other while they fit, each in its own width, and on a row of its own when they don't: at the
+        // largest text nothing is squeezed until it breaks inside a word. The prefix never breaks at all.
+        FlowLayout(spacing: 6) {
             Text(prefix).foregroundStyle(.secondary)
                 .fixedSize(horizontal: true, vertical: true)
             Text(verbatim: name)
-                .fixedSize(horizontal: false, vertical: true)
             Image(systemName: "xmark.circle.fill").foregroundStyle(.tint)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
