@@ -47,6 +47,7 @@ struct RightCardView: View {
             }
         }
         .task(id: text) { await search.search(text) }
+        .task { await search.follow() }
         .saveFailedAlert(model.portfolio)
     }
 

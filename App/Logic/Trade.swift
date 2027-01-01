@@ -67,8 +67,10 @@ final class Trade {
     @ObservationIgnored private var undoTimer: Task<Void, Never>?
     /// The card that was scanned last and hasn't been away since.
     @ObservationIgnored private(set) var inView: String?
-    /// The card chosen by hand last and hasn't been away since: the scanner reporting it says nothing new.
-    @ObservationIgnored private(set) var chosenInView: String?
+    /// The cards chosen by hand that haven't been away since: any of them may be the one that is held, and the scanner reporting it says
+    /// nothing new.
+    @ObservationIgnored private var chosenInView: Set<String> = []
+    /// Since when no card has been in view, as far as the scanner has looked.
     @ObservationIgnored private var gone: Date?
     /// While the portfolio is being changed here: what it shows then isn't something to follow.
     @ObservationIgnored private var finishing = false
@@ -118,19 +120,23 @@ final class Trade {
         change { cards = [] }
         latestID = nil
         // The card that is held can begin the next trade.
-        (inView, chosenInView, gone) = (nil, nil, nil)
+        (inView, chosenInView, gone) = (nil, [], nil)
         turnOff()
     }
 
-    /// Called for every update of the scanner, to tell if the last card has been away.
+    /// Called for every update of the scanner, to tell if the cards in the hand have been away.
     func look(present: Bool) {
-        if !present {
-            if gone == nil { gone = now() }
-        } else if let since = gone {
-            if now().timeIntervalSince(since) >= Self.away { (inView, chosenInView) = (nil, nil) }
-            gone = nil
-        }
+        let time = now()
+        if let gone, time.timeIntervalSince(gone) >= Self.away { (inView, chosenInView) = (nil, []) }
+        gone = present ? nil : gone ?? time
     }
+
+    /// Nothing was scanned for a while: the search, another screen or the app in the background. Nobody saw whether the card was away, so
+    /// that time doesn't count.
+    func scansAgain() { gone = nil }
+
+    /// It is the card that was scanned last, or one that was chosen by hand, and hasn't been away since.
+    func holds(_ card: Card) -> Bool { card.id == inView || chosenInView.contains(card.id) }
 
     /// Adds the card at the top of the side it is guessed to be on. False, and nothing changed, if it is the one that never
     /// was away, scanned or chosen by hand.
@@ -138,8 +144,9 @@ final class Trade {
     /// - Parameter stamp: of the saved scan.
     @discardableResult
     func scanned(_ card: Card, version: String? = nil, numberOnly: Bool = false, stamp: String? = nil) -> Bool {
-        guard card.id != inView, card.id != chosenInView else { return false }
-        inView = card.id
+        guard !holds(card) else { return false }
+        // Another card has taken the place of those before it.
+        (inView, chosenInView) = (card.id, [])
         return add(card, version: version, numberOnly: numberOnly, stamp: stamp)
     }
 
@@ -148,10 +155,11 @@ final class Trade {
 
     /// A card chosen by hand in the search. Every choice adds a card, and the guard of the scanned card (`inView`) is left
     /// untouched. The choice sets a guard of its own (`chosenInView`): the camera can report the still-held card, and that
-    /// must not add it a second time. It ends when the card has been away, like the scanned card's.
+    /// must not add it a second time. It ends like the scanned card's: when the card has been away, or another one is scanned.
     @discardableResult
     func chosen(_ card: Card, version: String? = nil) -> Bool {
-        chosenInView = card.id
+        chosenInView.insert(card.id)
+        scansAgain()
         return add(card, version: version, numberOnly: false, stamp: nil)
     }
 

@@ -135,8 +135,9 @@ final class ScanModel {
 
     @ObservationIgnored private var others = 0
     @ObservationIgnored private var absences = 0
-    /// The card chosen by hand has been away for goneUpdates frames: from then on undecided frames count as another card.
-    @ObservationIgnored private var chosenAway = false
+    /// The cards chosen by hand outside a trade that haven't been away for goneUpdates frames since: any of them may be the one that is held.
+    /// While there are any, a result is the last of them, and neither undecided frames nor a question about one of them replaces it.
+    @ObservationIgnored private var chosenInView: Set<String> = []
     /// The user put the last result or the choices aside. The card may still be in view, and the recogniser doesn't report it again
     /// until it has been away: it is nothing to look at.
     @ObservationIgnored private var discarded = false
@@ -271,7 +272,7 @@ final class ScanModel {
             }
         case .choose(let cards):
             // One of them never was away: it is that one still.
-            if trade.isOn, let same = cards.first(where: { $0.id == trade.inView }) {
+            if let same = cards.first(where: { trade.isOn ? trade.holds($0) : phase == .found && chosenInView.contains($0.id) }) {
                 answered(same)
                 return true
             }
@@ -313,12 +314,11 @@ final class ScanModel {
         }
         // A card chosen by hand is not taken away by frames the scanner is undecided about: they say nothing about it.
         // Once the card has been away, they count as another card again, exactly as for a scanned one.
-        let byHand = phase == .found && current.map { scan($0.scan)?.byHand == true } == true
-        others = update.other && !(byHand && !chosenAway) ? others + 1 : 0
+        others = update.other && (phase != .found || chosenInView.isEmpty) ? others + 1 : 0
         let seen = update.present && (update.other || !discarded)
         absences = seen ? 0 : absences + 1
         // The card has been away: undecided frames count as another card from now on.
-        if byHand, absences >= Self.goneUpdates { chosenAway = true }
+        if absences >= Self.goneUpdates { chosenInView = [] }
         let seeing = !update.samePicture.isEmpty ? Phase.knownPicture(update.foreign, update.samePicture.map(portfolio.named))
             : update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
         if stays {
@@ -350,7 +350,8 @@ final class ScanModel {
     private func show(_ scan: RecentScan, numberOnly: Bool) {
         others = 0
         absences = 0
-        chosenAway = false
+        // A scanned card has taken the place of those chosen before it. Another choice hasn't.
+        if scan.byHand { chosenInView.insert(scan.card.id) } else { chosenInView = [] }
         discarded = false
         if current?.scan != scan.id { current = Current(scan: scan.id, numberOnly: numberOnly) }
         list(scan)
@@ -462,7 +463,6 @@ final class ScanModel {
         change()
         others = 0
         absences = 0
-        chosenAway = false
         discarded = false
         // That the scanner doesn't work is said once, and stays.
         if case .failed = phase {} else { phase = .idle }
@@ -488,7 +488,6 @@ final class ScanModel {
     private func becomeReady() {
         others = 0
         absences = 0
-        chosenAway = false
         discarded = true
         phase = .idle
     }
