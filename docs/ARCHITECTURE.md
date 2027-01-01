@@ -463,6 +463,7 @@ how fingerprints are made, has to reach it too.
 |---|---|---|
 | `scanner` | The cards, fingerprints and pictures for checking the scanner | `scripts/scanner_data.py` makes them again |
 | `scan-photos` | Real camera frames with the right answers | **Gone.** Never delete or change them: they can't be made again, and are the best test there is |
+| `card-photos` | Photos of 16 real cards with the right answers in `answers.json`, for trying the scanner on real cards | **Gone.** Never delete or change them: they can't be made again |
 | `images` | Pictures of English cards from when the repo made the card data. `scripts/smoke.sh` and `-pictures` show them for the sample cards | The sample cards show name and number |
 | `grading-logos` | The grading companies' logos, named by the company's code in lowercase, built into the app when they are there | The company's name is written as text on the label |
 
@@ -494,13 +495,19 @@ loaded, and **0 wrong** is what counts in each:
 
 | Check | Scans | Right | Asked | Undecided | Wrong |
 |---|---|---|---|---|---|
-| `scan 45 --each --language=en` | 856 | 770 | 81, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
-| `scan 300 --language=ja` | 300 | 289 | 11 | 0 | 0 |
-| `scan 300 --language=zh-tw` | 300 | 266 | 26 | 8 | 0 |
-| `scan 300 --language=zh-cn`, all there are | 48 | 27 | 18 | 3 | 0 |
+| `scan 45 --each --language=en` | 856 | 770 | 79, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
+| `scan 300 --language=ja` | 300 | 288 | 10 | 2 | 0 |
+| `scan 300 --language=zh-tw` | 300 | 264 | 25 | 11 | 0 |
+| `scan 500 --language=zh-cn` | 500 | 364 | 95 | 41 | 0 |
+| `scan 500 SI` (two rounds) | 422 | 329 | 75, 1 without the right card | 17 | 0 |
+| `scan 500 SH` (two rounds) | 59 | 30 | 27 | 2 | 0 |
+| `scan 500 CS4DaC` (two rounds) | 441 | 317 | 76 | 48 | 0 |
+| `scan 500 CS2DaC` (two rounds) | 59 | 28 | 28 | 3 | 0 |
+| `scan 200 CBB` and `scan 150 CBB` (Gem Packs) | 200 + 150 | 75 + 60 | 109 + 79 | 16 + 11 | 0 |
 
 Many simplified Chinese ones are asked about because the set is mostly trainers and energies with little text on them, so the language can't be read. The right card is then the
-only choice. There are no saved scans of Asian cards yet, only photos of 16 cards that aren't here, which were tried once. `scan 400 --unknown`: 2 to 3%
+only choice. The two kinds of Chinese share pictures and numbers in some sets (SI with CS4DaC, SH with CS2DaC): when the text can't say which kind it is, the app asks instead of
+guessing. Gem Pack numbers (four digits before the line, as "2607/07") and the promo numbers "001/30th-P" and "001/SM-P" are read now. `scan 400 --unknown`: 2 to 3%
 accepted as another card, nearly all on a number shared with a card that looks faintly alike. Simulated scans are easier than real ones and
 only good for catching regressions, and there are no real photos of cards from before 2023.
 
