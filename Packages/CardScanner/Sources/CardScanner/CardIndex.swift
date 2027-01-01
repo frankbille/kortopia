@@ -35,8 +35,6 @@ public final class CardIndex: Sendable {
     public let numberOnly: [String: Card]
     /// Every printed set size, to tell "other set" from "misread".
     public let setSizes: Set<Int>
-    /// Printed numbers without a line, as Gem Packs 1 to 3 file their cards: the digits after a line on such a card are no set size.
-    public let barePrinted: Set<String>
     /// Length of one fingerprint.
     package let dim: Int
     /// The card of each row, or -1.
@@ -85,18 +83,14 @@ public final class CardIndex: Sendable {
         let cards = languages.count == 1 ? languages[0].cards : Array(languages.map(\.cards).joined())
         self.cards = cards
 
-        var codes: [String: Card] = [:], sizes: Set<Int> = [], bare: Set<String> = []
+        var codes: [String: Card] = [:], sizes: Set<Int> = []
         for card in cards {
             guard let printed = card.printed else { continue }
             if let slash = printed.utf8.firstIndex(of: 47) {
                 if let size = Int(printed[printed.utf8.index(after: slash)...]) { sizes.insert(size) }
-            } else {
-                bare.insert(printed)
-                if !card.pictured, CardScript(language: card.language) == .latin { codes[printed] = card }
-            }
+            } else if !card.pictured, CardScript(language: card.language) == .latin { codes[printed] = card }
         }
         setSizes = sizes
-        barePrinted = bare
         if !codes.isEmpty {
             var times: [String: Int] = [:]
             for card in cards { if let printed = card.printed, codes[printed] != nil { times[printed, default: 0] += 1 } }

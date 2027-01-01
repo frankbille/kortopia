@@ -118,14 +118,14 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
         }
         // Something covered the scanner meanwhile: the frame counts for nothing, so the card can still be reported afterwards.
         guard self.active else { return }
-        decide(result, frame: frame, numberOnly: index.numberOnly, setSizes: index.setSizes, barePrinted: index.barePrinted)
+        decide(result, frame: frame, numberOnly: index.numberOnly, setSizes: index.setSizes)
     }
 
     /// What a recognised frame adds to those before it. Call on `queue`.
-    func decide(_ result: FrameResult, frame: CIImage, numberOnly: [String: Card], setSizes: Set<Int>, barePrinted: Set<String> = []) {
+    func decide(_ result: FrameResult, frame: CIImage, numberOnly: [String: Card], setSizes: Set<Int>) {
         let before = tracker
-        let event = tracker.feed(result, numberOnly: numberOnly, setSizes: setSizes, barePrinted: barePrinted, now: CardRecognizer.now())
-        let unknown = tracker.unknownNumber(setSizes: setSizes, barePrinted: barePrinted)
+        let event = tracker.feed(result, numberOnly: numberOnly, setSizes: setSizes, now: CardRecognizer.now())
+        let unknown = tracker.unknownNumber(setSizes: setSizes)
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign,
                                 samePicture: tracker.samePicture)
         update.other = tracker.present && (tracker.undecided || tracker.showsOther || tracker.numbersSeen.values.contains { $0 >= 2 })

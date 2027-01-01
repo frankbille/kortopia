@@ -46,7 +46,6 @@ struct IndexFiles {
         #expect(index.cards[0].displayNumber == "#001")
         #expect(index.numberOnly == ["SVP 2": index.cards[2]])
         #expect(index.setSizes == [198])
-        #expect(index.barePrinted == ["SVP 2"])
         #expect(index.dim == dim)
         #expect(zip(index.values, oldValues + newValues).allSatisfy { abs($0 - $1) < 0.001 })
     }

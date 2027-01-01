@@ -33,6 +33,12 @@ public struct ScanTracker: Sendable {
     private var attemptFrames = 0
     /// How often each number has been read on the card in view.
     public private(set) var numbersSeen: [String: Int] = [:]
+    /// The numbers read with four digits before the line, as Gem Packs print them. Their digits after the line say
+    /// nothing about a set size, so no message about a set that isn't there is shown for them.
+    private var gemPackSeen: Set<String> = []
+    /// The cards whose printed number was read, as the latest frames that read one found them. Remembered so that a
+    /// number read early and then lost still ends in a question, with the read card first.
+    private var readCardsSeen: [Candidate] = []
     /// A card is in view.
     public private(set) var present = false
     /// Nothing decided yet about the card in view.
@@ -59,30 +65,33 @@ public struct ScanTracker: Sendable {
     /// Frames of the card in view that showed the stamp, and the cards it could be in the latest of them.
     private var stamps = 0
     private var stampedIDs: Set<String> = []
+    // The card accepted or picked by the user. Nil after a question.
     private var accepted: Card?
+    /// The card in view, and the card whose number was read, that the latest question was about. A question does
+    /// not come back while the same card is in view with the same number read.
+    private var asked: (inView: String, confirmed: String?)?
     private var settled: Set<String> = []
     private var absent = 0
 
     public init() {}
 
     /// A number read twice whose set size no indexed set has: the card is from a set that isn't there.
-    /// A number without a line says nothing about a set size, and neither do the digits after the line on a card filed
-    /// under a bare number: Gem Packs 1 to 3 print no set size, so those digits vary from card to card.
-    public func unknownNumber(setSizes: Set<Int>, barePrinted: Set<String> = []) -> String? {
+    /// A number without a line says nothing about a set size, and neither do the digits after the line on a number
+    /// read with four digits before it: Gem Packs print no set size there, so those digits vary from card to card.
+    public func unknownNumber(setSizes: Set<Int>) -> String? {
         numbersSeen.first { n in
             guard n.value >= 2 else { return false }
             let parts = n.key.split(separator: "/", maxSplits: 1)
-            guard parts.count == 2, !barePrinted.contains(String(parts[0])) else { return false }
+            guard parts.count == 2, !gemPackSeen.contains(n.key) else { return false }
             return (Int(parts[1]).map { !setSizes.contains($0) }) == true
         }?.key
     }
 
     /// - Parameters:
     ///   - numberOnly: `CardIndex.numberOnly`.
-    ///   - setSizes: `CardIndex.setSizes`, and `barePrinted`: `CardIndex.barePrinted`, to know when a message about
-    ///     a number from a set that isn't there is shown instead.
+    ///   - setSizes: `CardIndex.setSizes`, to know when a message about a number from a set that isn't there is shown instead.
     ///   - now: milliseconds, e.g. `CardRecognizer.now()`.
-    public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], setSizes: Set<Int>, barePrinted: Set<String>, now: Double) -> Event {
+    public mutating func feed(_ r: FrameResult, numberOnly: [String: Card], setSizes: Set<Int>, now: Double) -> Event {
         showsOther = false
         if r.foreign || r.outdone { return unknown(r, numberOnly, now) }
         if let card = r.confirmed ?? r.candidates.first?.card, r.script == nil || r.script == .chinese {
@@ -110,7 +119,7 @@ public struct ScanTracker: Sendable {
                     event = .abandoned
                     endAttempt(now)
                 }
-                restart(); accepted = nil; settled = []
+                restart(); accepted = nil; asked = nil; settled = []
             }
             return event
         }
@@ -127,9 +136,23 @@ public struct ScanTracker: Sendable {
             stampedIDs = ids
         }
         let stampSeen = r.stamped && stamps >= Self.stampFrames
+        let strong = top.similarity >= Self.minSimilarity
+
+        // A different card in view: drop what was read on the previous one, and count this one's frames from zero.
+        // The picture may fluctuate between cards with the same artwork, so only a clear change of the best match says
+        // that the card changed; the counts are kept while it may still be the same card, so that a number read in
+        // one frame is not forgotten by the next.
+        if strong && top.card.id != streakCard && !ties.contains(where: { $0.id == streakCard }) {
+            streak = 0; tieStreak = 0; numbersSeen = [:]; scripts = [:]; otherNumbers = [:]; samePicture = []
+            attemptStart = nil; attemptFrames = 0; readCardsSeen = []; gemPackSeen = []
+        }
+        if strong { streakCard = top.card.id }
+        // What was read on this card is remembered, so that a number read early and then lost still asks about it.
+        if !r.readCards.isEmpty { readCardsSeen = unique(r.readCards + readCardsSeen) }
+        for n in r.gemPackPrinted { gemPackSeen.insert(n) }
 
         if let card = r.confirmed {
-            if card.id == accepted?.id { restart(); settled.formUnion(alike); return .none }
+            if card.id == accepted?.id { settled.formUnion(alike); return .none }
             var card = card
             let samePicture = ties + r.sharing
             // A reprint has the same artwork and the same number as the original: only its stamp or the user can tell.
@@ -147,22 +170,25 @@ public struct ScanTracker: Sendable {
                 }
                 if twins.count > 1 {
                     // The rivals are among the choices too: a misread number may have hidden the reprint behind them.
+                    // The number is the same for all of them, so once they were offered or one was accepted or
+                    // picked, the frames that still read it say nothing new.
                     let choices = unique(twins + rivals(of: card, in: samePicture, sharing: r.sharing, read: r.printed, gemPack: r.gemPackPrinted))
-                    if choices.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
-                    accepted = nil
-                    settled = Set(alike + choices.map(\.id))
-                    endAttempt(now)
-                    restart()
-                    return .choose(choices)
+                    if choices.allSatisfy({ settled.contains($0.id) }) { return .none }
+                    return ask(choices, alike, top.card, r.confirmed, ties, now)
                 }
                 card = twins[0]  // the stamp decided
             }
-            // Rivals: cards with the same picture whose number is easily mixed up with a number read on the card.
+            // Rivals: cards with the same picture whose number could be taken for a number read on the card.
             // Only the number tells them apart, and a misread digit must never decide between them, so they are
             // asked about, soon, with the read card first, and only once for the card in view. When the number was
-            // read with four digits before the line (Gem Packs), any card with the same picture counts as a rival;
-            // otherwise only versions of one card, in the same set, language and name.
-            let rivals = rivals(of: card, in: samePicture, sharing: r.sharing, read: r.printed, gemPack: r.gemPackPrinted)
+            // read with four digits before the line (Gem Packs), any card with the same picture counts as a rival,
+            // and the best match too whenever its number differs: a number misread in two digits must not accept
+            // another pack's card at once, and the question must not leave out the best match.
+            var rivals = rivals(of: card, in: samePicture, sharing: r.sharing, read: r.printed, gemPack: r.gemPackPrinted)
+            if card.printed.map(r.gemPackPrinted.contains) == true, top.card.id != card.id,
+               top.card.printed.map({ $0 != card.printed }) == true, !rivals.contains(where: { $0.id == top.card.id }) {
+                rivals.insert(top.card, at: 0)
+            }
             if !rivals.isEmpty {
                 func seen(_ printed: String?) -> Int {
                     guard let printed else { return 0 }
@@ -170,8 +196,6 @@ public struct ScanTracker: Sendable {
                 }
                 let mine = seen(card.printed)
                 let choices = unique([card] + rivals)
-                // Only once for the card in view, also after the user picked another version.
-                if choices.allSatisfy({ settled.contains($0.id) }) { restart(); return .none }
                 // The number decides only when the picture agrees too: the read card this far ahead of every rival.
                 // A rival outside the candidates is behind the read card; the read card outside them is never accepted.
                 let confirmedSim = r.candidates.first { $0.card.id == card.id }?.similarity ?? 0
@@ -180,14 +204,14 @@ public struct ScanTracker: Sendable {
                 if confirmedSim - bestRival >= Self.versionMargin && mine >= Self.versionFrames && !othersRead {
                     return accept(card, .number, alike, now)
                 }
+                // Not decided yet: count what was read, so that another version held up right after can meet the
+                // rule above. The question comes when the rule says so, and `ask` keeps it from coming back for a
+                // card that was already asked about or accepted.
                 attemptStart = attemptStart ?? now
                 attemptFrames += 1
                 for n in r.printed { numbersSeen[n, default: 0] += 1 }
                 if mine >= Self.versionFrames || attemptFrames >= Self.chooseFrames {
-                    settled = Set(alike + choices.map(\.id))
-                    endAttempt(now)
-                    restart()
-                    return .choose(choices)
+                    return ask(choices, alike, top.card, r.confirmed, ties, now)
                 }
                 return .none
             }
@@ -196,17 +220,12 @@ public struct ScanTracker: Sendable {
         // The same card in another language, held up right after: the text says so, although the artwork and perhaps the number are the same.
         let otherLanguage = accepted.flatMap { a in r.script.map { !$0.fits(a.language) } } ?? false
         if !otherLanguage, settled.contains(top.card.id) || (accepted?.printed).map(r.printed.contains) == true {
-            restart()  // still the card we already reported
-            return .none
+            return .none  // still the card we already reported; what was read is kept, so that counts add up
         }
 
         if attemptStart == nil { attemptStart = now }
         attemptFrames += 1
-        let strong = top.similarity >= Self.minSimilarity
         showsOther = strong && (otherLanguage || settled.isDisjoint(with: ties.map(\.id)))
-        if strong && top.card.id != streakCard && !ties.contains(where: { $0.id == streakCard }) {
-            streak = 0; tieStreak = 0; numbersSeen = [:]; scripts = [:]; otherNumbers = [:]; samePicture = []  // a different card: drop what was read on the previous one
-        }
         if let script = r.script { scripts[script, default: 0] += 1 }
         for n in r.printed { numbersSeen[n, default: 0] += 1 }
         if let number = r.otherNumber {
@@ -227,7 +246,6 @@ public struct ScanTracker: Sendable {
         streak = clear ? (top.card.id == streakCard ? streak + 1 : 1) : 0
         let numbered = r.severalLanguages && top.card.printed.map(r.printed.contains) == true
         tieStreak = (strong || numbered) && !(clear && onlyOne) ? tieStreak + 1 : 0
-        if strong { streakCard = top.card.id }
         // The same number was read twice and it is not this card's: don't trust the artwork alone.
         // A promo code counts at once: promos often reuse the artwork of a normal card.
         let code = top.card.printed?.split(separator: " ").first
@@ -239,18 +257,14 @@ public struct ScanTracker: Sendable {
         if contradicted && !numbered {
             // Don't accept on the artwork alone, but never stay silent either, when the card is one we have: after
             // a few frames, ask, with the card whose number was read first, then the cards the picture points to.
+            // The read cards are the ones the frames remembered, also when the number was read early and then lost.
             // When no card in the data has the read number there is no question with only wrong cards: what main
             // says then stands (the message about a set that isn't here, when the number shows it, else nothing).
-            let read = unique(r.readCards.map(\.card) + (r.candidates.map(\.card) + r.sharing).filter { card in
-                card.printed.map(r.printed.contains) == true
-            })
+            let read = unique(readCardsSeen.map(\.card))
             guard !read.isEmpty, attemptFrames >= Self.chooseFrames, foreign == nil, samePicture.isEmpty,
-                  unknownNumber(setSizes: setSizes, barePrinted: barePrinted) == nil else { return .none }
+                  unknownNumber(setSizes: setSizes) == nil else { return .none }
             let choices = unique(read + ties + r.sharing)
-            settled = Set(alike + choices.map(\.id))
-            endAttempt(now)
-            restart()
-            return .choose(Array(choices.prefix(Self.choices)))
+            return ask(Array(choices.prefix(Self.choices)), alike, top.card, nil, ties, now)
         }
         if streak >= Self.artFrames && onlyOne { return accept(top.card, .artwork, alike, now) }
         var offered = unique((numbered ? r.candidates.map(\.card) : ties) + r.sharing)
@@ -263,10 +277,7 @@ public struct ScanTracker: Sendable {
             if stamped.count > 1 { offered = stamped }
         }
         if tieStreak >= Self.chooseFrames {
-            settled = Set(alike)
-            endAttempt(now)
-            restart()
-            return .choose(Array(offered.prefix(Self.choices)))
+            return ask(Array(offered.prefix(Self.choices)), alike, top.card, nil, ties, now)
         }
         return .none
     }
@@ -290,6 +301,8 @@ public struct ScanTracker: Sendable {
         (streak, tieStreak) = (0, 0)
         foreignFrames += 1
         for n in r.printed { numbersSeen[n, default: 0] += 1 }
+        for n in r.gemPackPrinted { gemPackSeen.insert(n) }
+        if !r.readCards.isEmpty { readCardsSeen = unique(r.readCards + readCardsSeen) }
         if let script = r.script { foreignScripts[script, default: 0] += 1 }
         let read = Self.surest(foreignScripts, Self.scriptFrames)
         if read == .latin {
@@ -305,7 +318,7 @@ public struct ScanTracker: Sendable {
             show(r.samePicture)
         }
         // What was reported before isn't in the hand any more.
-        if foreign != nil { (accepted, settled) = (nil, []) }
+        if foreign != nil { (accepted, asked, settled) = (nil, nil, []) }
         return .none
     }
 
@@ -361,12 +374,36 @@ public struct ScanTracker: Sendable {
         return cards.filter { seen.insert($0.id).inserted }
     }
 
+    private func unique(_ candidates: [Candidate]) -> [Candidate] {
+        var seen: Set<String> = []
+        return candidates.filter { seen.insert($0.card.id).inserted }
+    }
+
     private mutating func accept(_ card: Card, _ how: Match, _ alike: [String], _ now: Double) -> Event {
         accepted = card
+        asked = nil
         settled = Set(alike + [card.id])
         endAttempt(now)
         restart()
         return .accept(card, how: how)
+    }
+
+    /// Asks which card it is. One function for every question, so that the state is set and cleared the same way
+    /// everywhere: the card in view is remembered as asked about, the accepted card is cleared, and the cards offered
+    /// count as reported. While the card in view is still the one that was asked about or accepted, the question does
+    /// not come back: one misread frame neither accepts another card nor asks again. Unless the number read names
+    /// another card that the picture also considers: another version held up right after must be asked about, not
+    /// stayed silent about. The number must have been read often enough for the callers to ask at all.
+    private mutating func ask(_ choices: [Card], _ alike: [String], _ inView: Card, _ confirmed: Card?, _ ties: [Card], _ now: Double) -> Event {
+        let numberSaysOther = confirmed.map { $0.id != inView.id && ties.contains($0) } ?? false
+        if !numberSaysOther && (inView.id == asked?.inView || inView.id == accepted?.id) { return .none }
+        if inView.id == asked?.inView && confirmed?.id == asked?.confirmed { return .none }
+        asked = (inView.id, confirmed?.id)
+        accepted = nil
+        settled = Set(alike + choices.map(\.id))
+        endAttempt(now)
+        restart()
+        return .choose(Array(choices.prefix(Self.choices)))
     }
 
     /// Duration and frame count of the attempt that led to the latest accept or question, or was given up.
@@ -376,6 +413,7 @@ public struct ScanTracker: Sendable {
 
     private mutating func restart() {
         attemptStart = nil; attemptFrames = 0; streak = 0; tieStreak = 0; streakCard = nil; numbersSeen = [:]; scripts = [:]; stamps = 0; stampedIDs = []
+        readCardsSeen = []; gemPackSeen = []
         forgetUnknown()
     }
 }

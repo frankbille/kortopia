@@ -144,9 +144,7 @@ public final class CardRecognizer: Sendable {
         for number in languages.printed {
             for card in index.cardsPrinted(number) where !without.contains(card.id) {
                 guard let similarity = index.similarity(of: card, art: prints[best.crop].art, full: prints[best.crop].full) else { continue }
-                let candidate = Candidate(card: card, similarity: similarity)
-                languages.lookedUp.append(candidate)
-                if gemPackRead.contains(number) { languages.byNumber.append(candidate) }
+                languages.numberMatches.append(NumberMatch(candidate: Candidate(card: card, similarity: similarity), confirms: gemPackRead.contains(number)))
             }
         }
         func twin(_ card: Card) -> (Card, Float)? {

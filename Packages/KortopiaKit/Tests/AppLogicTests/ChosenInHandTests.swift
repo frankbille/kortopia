@@ -72,6 +72,12 @@ private final class Hand {
         await see(FrameResult(candidates: [card, other].map { Candidate(card: Card($0), similarity: 0.9) }), 15)
     }
 
+    /// The same, with the other one first among the matches.
+    @discardableResult
+    func holdUnreadOtherFirst(_ card: SavedCard, like other: SavedCard) async -> [ScanTracker.Event] {
+        await see(FrameResult(candidates: [Candidate(card: Card(other), similarity: 0.9), Candidate(card: Card(card), similarity: 0.89)]), 15)
+    }
+
     /// The card is held up, and nothing can be said about it.
     func holdUndecided(_ card: SavedCard, frames: Int = 3) async {
         await see(FrameResult(candidates: [Candidate(card: Card(card), similarity: 0.65)]), frames)
@@ -134,6 +140,17 @@ struct ChosenInHandTests {
         #expect(hand.result?.card.id == pebblit.id)
         await hand.holdUnread(pebblit, like: reprint)
         #expect(hand.model.offer == .choices)
+    }
+
+    /// A question that leaves the chosen card out does not replace it while the scanner still sees it.
+    @Test func aQuestionThatLeavesOutTheChosenCardDoesNotReplaceIt() async throws {
+        let hand = try Hand(trading: false)
+        hand.search(pebblit)
+        let update = ScanUpdate(event: .choose([Card(reprint), Card(fernox)]), present: true,
+                                alike: [Card(reprint), Card(pebblit), Card(fernox)])
+        #expect(hand.model.receive(update))
+        #expect(hand.model.offer != .choices)
+        #expect(hand.result?.card.id == pebblit.id && hand.result?.byHand == true)
     }
 
     @Test func aQuestionWithoutTheChosenCardIsAsked() async throws {
@@ -260,6 +277,28 @@ struct ChosenInTradeTests {
         hand.search(fernox)
         hand.expectNoQuestion(await hand.holdUnread(pebblit, like: reprint))
         #expect(hand.added == [pebblit.id, fernox.id])
+    }
+
+    /// Another version held up right after the scanned one is asked about, not answered away with the held card.
+    @Test func aVersionHeldUpRightAfterIsAskedAbout() async throws {
+        let hand = try Hand(trading: true)
+        await hand.hold(pebblit)
+        #expect(hand.added == [pebblit.id])
+        let events = await hand.holdUnreadOtherFirst(pebblit, like: reprint)
+        #expect(events.contains { if case .choose = $0 { true } else { false } })
+        #expect(hand.model.offer == .choices)
+        #expect(hand.added == [pebblit.id])
+    }
+
+    /// A question about the card that is held is answered by itself: it is that one still.
+    @Test func aQuestionAboutTheHeldCardIsAnsweredByItself() async throws {
+        let hand = try Hand(trading: true)
+        await hand.hold(pebblit)
+        await hand.nothing(for: 0.5)  // gone long enough for the scanner to report again, not for another copy
+        let events = await hand.holdUnread(pebblit, like: reprint)
+        #expect(events.contains { if case .choose = $0 { true } else { false } })
+        #expect(hand.model.offer != .choices)
+        #expect(hand.added == [pebblit.id])
     }
 
     @Test func aSecondCopyScannedLaterIsAdded() async throws {
