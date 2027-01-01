@@ -34,14 +34,17 @@ struct SearchRow: View {
 /// The same rules and rows as the search after "Wrong card". A chosen card becomes the result on the panel.
 struct SearchView: View {
     let model: ScanModel
-    @State private var search: CardSearch
-    @State private var text = ""
+    /// The search and the typed text belong to the presenter, so that they survive the sheet becoming a full
+    /// screen cover and back when the width crosses 700 points.
+    let search: CardSearch
+    @Binding var text: String
     /// The width the view has: the lists sit beside each other where there is room, also in landscape on an iPad.
     @State private var width = 0.0
 
-    init(model: ScanModel) {
+    init(model: ScanModel, search: CardSearch, text: Binding<String>) {
         self.model = model
-        _search = State(initialValue: CardSearch(catalog: model.portfolio.catalog, language: "en"))
+        self.search = search
+        _text = text
     }
 
     private var compact: Bool { width < 700 }

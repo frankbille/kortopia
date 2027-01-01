@@ -426,20 +426,37 @@ private extension View {
 
 /// Presents the search by hand: a sheet on a phone, the whole screen where there is room for the lists beside each other.
 /// A presenter of its own, so that how it presents is only for this sheet and not for the others on the scan screen.
+/// The search and its text live here and not in the presented view: crossing 700 points swaps the sheet for a full
+/// screen cover, and a new view would start with an empty field and nothing chosen.
 private struct SearchPresenter: View {
     let model: ScanModel
     let searching: Binding<Bool>
     @State private var wide = false
+    @State private var search: CardSearch
+    @State private var text = ""
+
+    init(model: ScanModel, searching: Binding<Bool>) {
+        self.model = model
+        self.searching = searching
+        _search = State(initialValue: CardSearch(catalog: model.portfolio.catalog, language: "en"))
+    }
 
     var body: some View {
         Color.clear
             .allowsHitTesting(false)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 >= 700 }
             .sheet(isPresented: Binding(get: { searching.wrappedValue && !wide }, set: { searching.wrappedValue = $0 })) {
-                SearchView(model: model)
+                SearchView(model: model, search: search, text: $text)
             }
             .fullScreenCover(isPresented: Binding(get: { searching.wrappedValue && wide }, set: { searching.wrappedValue = $0 })) {
-                SearchView(model: model)
+                SearchView(model: model, search: search, text: $text)
+            }
+            // A closed search starts blank the next time it is opened.
+            .onChange(of: searching.wrappedValue) { _, open in
+                if !open {
+                    text = ""
+                    search = CardSearch(catalog: model.portfolio.catalog, language: "en")
+                }
             }
     }
 }
