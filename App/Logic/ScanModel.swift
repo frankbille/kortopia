@@ -33,7 +33,7 @@ struct ScanResult: Equatable {
     var addedCount: Int { added[version] ?? 0 }
 }
 
-/// One card scanned in this session.
+/// One card scanned or chosen by hand in this session.
 struct RecentScan: Identifiable, Equatable {
     let id = UUID()
     let card: Card
@@ -46,7 +46,8 @@ struct RecentScan: Identifiable, Equatable {
     var alike: [Card] = []
     /// The card the scanner said, when the user searched for this one instead.
     var insteadOf: String?
-    /// Chosen by hand in the search, not scanned: no saved scan is behind it, nothing is logged, and it isn't in the scanned cards.
+    /// Chosen by hand in the search, not scanned: no saved scan is behind it, and nothing is logged or sent.
+    /// It is listed like a scanned card, marked by this.
     var byHand = false
 
     /// What a copy added from here says is right. Nothing, when the search has said it already, or no scan is behind it.
@@ -115,7 +116,7 @@ final class ScanModel {
 
     private var phase = Phase.idle
     private var current: Current?
-    /// All cards scanned and not said to be wrong, newest first.
+    /// All cards scanned or chosen by hand and not said to be wrong, newest first.
     private var scans: [RecentScan] = []
     /// What was removed from the list, the latest last, so that it can be undone.
     private var removals: [Set<UUID>] = []
@@ -336,8 +337,9 @@ final class ScanModel {
     private func scan(for card: Card) -> RecentScan {
         // The same card again right after keeps what was chosen and added. Not one chosen by hand: a scanner report makes a real scan.
         if let current, let scan = scan(current.scan), scan.card.id == card.id, !scan.byHand { return scan }
-        // Also a discarded one, as long as nothing was added from it. One chosen by hand is never listed, so it isn't found here.
-        if var scan = scans.first(where: \.listed), scan.card.id == card.id, portfolio.added(from: scan.id).isEmpty {
+        // Also a discarded one, as long as nothing was added from it. Not one chosen by hand either: a scanner report is always
+        // a real scan of its own, and never reuses or converts the choice's entry.
+        if var scan = scans.first(where: { $0.listed && !$0.byHand }), scan.card.id == card.id, portfolio.added(from: scan.id).isEmpty {
             scan.version = card.versions.first ?? ""
             return scan
         }
@@ -355,14 +357,8 @@ final class ScanModel {
     }
 
     /// Keeps a listed scan in its place. A new or removed one goes to the top, and then removing can no longer be undone.
-    /// A card chosen by hand is kept, but never listed: it isn't a scanned card.
+    /// A card chosen by hand is listed like a scanned one, marked `byHand`: no scan is behind it.
     private func list(_ scan: RecentScan) {
-        if scan.byHand {
-            var scan = scan
-            scan.listed = false
-            if let index = scans.firstIndex(where: { $0.id == scan.id }) { scans[index] = scan } else { scans.insert(scan, at: 0) }
-            return
-        }
         if let index = scans.firstIndex(where: { $0.id == scan.id }), scans[index].listed {
             scans[index] = scan
         } else {
@@ -530,8 +526,8 @@ final class ScanModel {
     func skipRejected() { rejected = nil }
 
     /// A card chosen by hand in the search. It becomes the result, as if it had been scanned, but no scan is behind it: nothing is
-    /// logged or sent, it isn't in the scanned cards, and "Wrong card" isn't offered. In trade mode it goes to the side a scan would
-    /// be guessed to, with no saved scan behind it either.
+    /// logged or sent, it is listed among the scanned cards marked as chosen by hand, and "Wrong card" isn't offered. In trade mode
+    /// it goes to the side a scan would be guessed to, with no saved scan behind it either.
     func pickByHand(_ saved: SavedCard) {
         guard rejected == nil else { return }
         searching = false
@@ -628,7 +624,7 @@ final class ScanModel {
         return added == 0 ? .owned(total) : .total(total)
     }
 
-    /// Listed scans with something added.
+    /// Listed scans with something added, also one chosen by hand: the list is only hygiene, nothing is sent.
     var addedScans: Int { addedIDs.count }
 
     private var addedIDs: Set<UUID> {

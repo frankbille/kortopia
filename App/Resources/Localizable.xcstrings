@@ -1044,6 +1044,16 @@
         }
       }
     },
+    "Found by hand" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fundet ved søgning"
+          }
+        }
+      }
+    },
     "From %@ on %@ to %@ today" : {
       "localizations" : {
         "da" : {

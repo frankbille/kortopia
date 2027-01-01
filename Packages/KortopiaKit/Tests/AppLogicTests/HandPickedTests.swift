@@ -83,11 +83,11 @@ struct HandPickedTests {
         let result = try #require(picking.result)
         #expect(result.byHand && result.card.id == pebblit.id && result.version == "normal" && !result.numberOnly)
         #expect(picking.model.foundCount == 1)
-        // It isn't in the scanned cards.
-        #expect(picking.model.recent.isEmpty)
+        // It is in the scanned cards, marked as chosen by hand.
+        #expect(picking.model.recent.count == 1 && picking.model.recent[0].byHand && picking.model.recent[0].card.id == pebblit.id)
         // "Wrong card" makes no sense for a card the user chose: it does nothing.
         picking.model.reject()
-        #expect(picking.result != nil && picking.model.rejected == nil)
+        #expect(picking.result != nil && picking.model.rejected == nil && picking.model.recent.count == 1)
     }
 
     @Test func addingAndUndoingWorkAsForAScan() throws {
@@ -122,7 +122,9 @@ struct HandPickedTests {
         picking.model.receive(ScanUpdate(event: .accept(Card(pebblit), how: .number), present: true, stamp: "99"))
         let result = try #require(picking.result)
         #expect(result.byHand && result.card.id == pebblit.id)
-        #expect(picking.model.recent.isEmpty && picking.lines.isEmpty)
+        // Still only the choice in the scanned cards, with no scan behind it, and nothing logged.
+        #expect(picking.model.recent.count == 1 && picking.model.recent[0].byHand && picking.model.recent[0].stamp == nil
+            && picking.lines.isEmpty)
     }
 
     @Test func anUndecidedCardDoesNotReplaceIt() throws {
@@ -191,11 +193,15 @@ struct HandPickedTests {
         picking.model.pickByHand(pebblit)
         picking.model.discard()
         #expect(picking.result == nil)
-        // The camera sees the same card now: a real scan of its own, with its frame, in the scanned cards.
+        // The camera sees the same card now: a real scan of its own, with its frame, next to the choice, not instead of it.
         picking.model.receive(ScanUpdate(event: .accept(Card(pebblit), how: .number), present: true, stamp: "99"))
         let result = try #require(picking.result)
         #expect(!result.byHand && result.card.id == pebblit.id)
-        #expect(picking.model.recent.count == 1 && picking.model.recent[0].stamp == "99")
+        // Both are in the scanned cards, the real scan newest first: it did not reuse or convert the choice's entry.
+        #expect(picking.model.recent.count == 2)
+        let real = try #require(picking.model.recent.first), chosen = try #require(picking.model.recent.last)
+        #expect(real.id != chosen.id && !real.byHand && real.stamp == "99" && real.card.id == pebblit.id)
+        #expect(chosen.byHand && chosen.stamp == nil && chosen.card.id == pebblit.id)
     }
 
     @Test func discardingItGoesBackToScanning() throws {
@@ -206,9 +212,68 @@ struct HandPickedTests {
         picking.model.discard()
         #expect(picking.model.state == .idle)
         #expect(picking.result == nil)
-        #expect(picking.model.recent.isEmpty)
+        // The choice stays in the scanned cards, marked as chosen by hand.
+        #expect(picking.model.recent.count == 1 && picking.model.recent[0].byHand)
         #expect(picking.owned.owned(pebblit.id) == ["normal": 1])
         #expect(picking.lines.isEmpty)
+    }
+
+    @Test func aListedChoiceCanBeAddedToAndUndoneFrom() throws {
+        let picking = try Picking()
+        picking.model.pickByHand(pebblit)
+        let id = try #require(picking.model.recent.first).id
+        // From the list, like from a scanned card.
+        #expect(picking.model.add(to: id, version: "normal"))
+        #expect(picking.model.add(to: id, version: "reverse"))
+        #expect(picking.owned.owned(pebblit.id) == ["normal": 1, "reverse": 1])
+        // It counts among the listed cards with something added, like a scanned one.
+        #expect(picking.model.addedScans == 1)
+        // No scan behind any of it: no stamp on the additions, and nothing logged.
+        #expect(picking.owned.additions.count == 2 && picking.owned.additions.allSatisfy { $0.stamp == nil })
+        #expect(picking.lines.isEmpty)
+        #expect(picking.model.undo(from: id, version: "normal"))
+        #expect(picking.owned.owned(pebblit.id) == ["reverse": 1])
+        #expect(picking.lines.isEmpty)
+        // The row stays in the list, in its place.
+        #expect(picking.model.recent.count == 1 && picking.model.recent[0].id == id && picking.model.recent[0].byHand)
+    }
+
+    @Test func rejectingAListedChoiceDoesNothing() throws {
+        let picking = try Picking()
+        picking.model.pickByHand(pebblit)
+        picking.model.add()
+        let id = try #require(picking.model.recent.first).id
+        // "Wrong card" makes no sense for a card the user chose: nothing is taken back, and the row stays.
+        picking.model.reject()
+        #expect(picking.model.rejected == nil)
+        #expect(picking.result?.card.id == pebblit.id && picking.result?.byHand == true)
+        #expect(picking.owned.owned(pebblit.id) == ["normal": 1])
+        #expect(picking.model.recent.count == 1 && picking.model.recent[0].id == id && picking.model.recent[0].byHand)
+        #expect(picking.lines.isEmpty)
+    }
+
+    @Test func removingAListedChoiceCanBeUndone() throws {
+        let picking = try Picking()
+        picking.model.pickByHand(pebblit)
+        let id = try #require(picking.model.recent.first).id
+        // Out of the list like a scanned card, and back again. The panel still shows it meanwhile.
+        picking.model.remove([id])
+        #expect(picking.model.recent.isEmpty && picking.model.lastRemoval == 1)
+        #expect(picking.result?.card.id == pebblit.id)
+        picking.model.undoRemoval()
+        #expect(picking.model.recent.count == 1 && picking.model.recent[0].id == id && picking.model.recent[0].byHand)
+        #expect(picking.model.lastRemoval == nil)
+    }
+
+    @Test func choosingTheSameCardTwiceListsBoth() throws {
+        let picking = try Picking()
+        // One entry per choice: no reuse between choices.
+        picking.model.pickByHand(pebblit)
+        picking.model.pickByHand(pebblit)
+        #expect(picking.model.recent.count == 2)
+        let newest = try #require(picking.model.recent.first), oldest = try #require(picking.model.recent.last)
+        #expect(newest.id != oldest.id && newest.byHand && oldest.byHand)
+        #expect(newest.card.id == pebblit.id && oldest.card.id == pebblit.id)
     }
 
     @Test func theChoicesAreLeft() throws {
