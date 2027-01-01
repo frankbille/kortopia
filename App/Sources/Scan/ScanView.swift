@@ -23,9 +23,11 @@ struct ScanView: View {
         }
         .background(CoverWatcher { if scanner.cover != $0 { scanner.cover = $0 } })
         .sheet(isPresented: $showRecent) { RecentView(model: scanner.model) }
+        .overlay { SearchPresenter(model: scanner.model, searching: searching) }
         .onChange(of: returns) {
             showRecent = false
             askCancel = false
+            scanner.model.searching = false
             scanner.model.closePreview()
             scanner.model.closeCloserLook()
             scanner.model.skipRejected()
@@ -63,6 +65,11 @@ struct ScanView: View {
     }
 
     private var trade: Trade { scanner.model.trade }
+
+    /// The search by hand, open while the model says so: a sheet like the others, and closed with them.
+    private var searching: Binding<Bool> {
+        Binding(get: { scanner.model.searching }, set: { scanner.model.searching = $0 })
+    }
 
     private struct Opened: Identifiable { let id: UUID }
 
@@ -142,7 +149,13 @@ struct ScanView: View {
                     .frame(width: camera.width, height: camera.height)
                     .clipShape(.rect(cornerRadius: board == nil ? 0 : 24))
                     .position(x: camera.midX, y: camera.midY)
-                    buttons
+                    // In trade mode the top row has no room for the search: it stands beside the card frame
+                    // instead, at its lower end. The frame depends only on the screen, so the place is the
+                    // same with and without a card on the panel. Outside the camera view, which is clipped on an iPad.
+                    if trade.isOn, let layout {
+                        tradeSearchButton(guide: guide, layout: layout)
+                    }
+                    buttons(searchInRow: !trade.isOn)
                         // Larger icons don't fit in the round buttons.
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -192,6 +205,62 @@ struct ScanView: View {
         return nil
     }
 
+    /// The search by hand in trade mode: beside the card frame, at its lower end with the bottom edge level
+    /// with the frame's. On a phone a 36 point circle with a 44 by 44 area that reacts to a tap, centered in
+    /// the strip beside the frame, so that it touches no frame on any phone. On an iPad held upright the size
+    /// of the other buttons there. On an iPad in landscape centered between the frame and the edge of the list
+    /// on the trailing side, as large as touches nothing, and with a tap area that never covers the list.
+    private func tradeSearchButton(guide: CGRect, layout: TradeLayout) -> some View {
+        let camera = layout.camera
+        // The guide is relative to the camera view.
+        let frameMaxX = camera.origin.x + guide.maxX, frameMaxY = camera.origin.y + guide.maxY
+        let visual: CGFloat, circleX: CGFloat, tapX: CGFloat
+        switch layout.kind {
+        case .phone:
+            visual = 36
+            circleX = searchFloatX(guide: guide, in: camera.size, visual: visual)
+            tapX = circleX
+        case .stacked:
+            visual = 44
+            circleX = camera.origin.x + searchFloatX(guide: guide, in: camera.size, visual: visual)
+            tapX = circleX
+        case .columns:
+            let edge = layout.theirs.minX, space = edge - frameMaxX
+            visual = min(36, max(24, space - 8))
+            circleX = frameMaxX + space / 2
+            // The area that reacts to a tap stays clear of the list, even where the space is narrow.
+            tapX = min(circleX, edge - 24)
+        }
+        // The icon follows the circle's size, keeping the air around it that the 36 point circle has.
+        let iconScale = visual / 36
+        return Button { scanner.model.searching = true } label: {
+            Image(systemName: "magnifyingglass")
+                .font(.title3)
+                .scaleEffect(iconScale)
+                .foregroundStyle(.white)
+                .frame(width: visual, height: visual)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .offset(x: circleX - tapX)
+        }
+        .buttonStyle(.plain)
+        .frame(width: 44, height: 44)
+        .contentShape(.rect)
+        // Larger icons don't fit in the round buttons, as on the top row.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel(Text("Search for a card"))
+        .position(x: tapX, y: frameMaxY - visual / 2)
+    }
+
+    /// Centered in the strip beside the frame, trailing side first; on the biggest phones, where neither
+    /// strip is as wide as the circle plus its margins, centered in the wider strip and kept on the screen.
+    private func searchFloatX(guide: CGRect, in view: CGSize, visual: CGFloat) -> CGFloat {
+        let trailing = view.width - guide.maxX, leading = guide.minX
+        if trailing >= visual + 16 { return guide.maxX + trailing / 2 }
+        if leading >= visual + 16 { return leading / 2 }
+        let center = trailing >= leading - 1 ? guide.maxX + trailing / 2 : leading / 2
+        return min(max(center, visual / 2 + 2), view.width - visual / 2 - 2)
+    }
+
     /// That the next card is being looked at, as the panel says when not trading.
     private func looking(_ guide: CGRect) -> some View {
         Label("Looking…", systemImage: "sparkle.magnifyingglass")
@@ -203,12 +272,12 @@ struct ScanView: View {
             .position(x: guide.midX, y: guide.maxY - 28)
     }
 
-    private var buttons: some View {
+    private func buttons(searchInRow: Bool) -> some View {
         HStack(alignment: .top) {
             // The done button gets what is left.
             tradeButton.layoutPriority(1)
             Spacer(minLength: 8)
-            controls
+            controls(searchInRow: searchInRow)
         }
         // Clear of the buttons of a window on an iPad, within what is left of the width.
         .containerCornerOffset(.leading, sizeToFit: true)
@@ -252,9 +321,19 @@ struct ScanView: View {
         return trade.cards.isEmpty ? off : off + ", " + String(localized: "\(trade.cards.count) cards")
     }
 
-    private var controls: some View {
+    /// The search by hand. In the top row, except in trade mode, where it stands beside the card frame.
+    private var searchButton: some View {
+        Button { scanner.model.searching = true } label: {
+            Image(systemName: "magnifyingglass").frame(width: 30, height: 34)
+        }
+        .accessibilityLabel(Text("Search for a card"))
+    }
+
+    private func controls(searchInRow: Bool) -> some View {
         GlassEffectContainer {
             HStack(spacing: 12) {
+                // First, so that nothing that is there moves: the row grows into the space beside it.
+                if searchInRow { searchButton }
                 if trade.isOn { doneButton.kept(!trade.cards.isEmpty, reduceMotion: reduceMotion) }
                 Button { scanner.toggleTorch() } label: {
                     Image(systemName: scanner.torch ? "flashlight.on.fill" : "flashlight.off.fill").frame(width: 30, height: 34)
@@ -347,5 +426,42 @@ private extension View {
             if visible { transition(.opacity) }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
+    }
+}
+
+/// Presents the search by hand: a sheet on a phone, the whole screen where there is room for the lists beside each other.
+/// A presenter of its own, so that how it presents is only for this sheet and not for the others on the scan screen.
+/// The search and its text live here and not in the presented view: crossing 700 points swaps the sheet for a full
+/// screen cover, and a new view would start with an empty field and nothing chosen.
+private struct SearchPresenter: View {
+    let model: ScanModel
+    let searching: Binding<Bool>
+    @State private var wide = false
+    @State private var search: CardSearch
+    @State private var text = ""
+
+    init(model: ScanModel, searching: Binding<Bool>) {
+        self.model = model
+        self.searching = searching
+        _search = State(initialValue: CardSearch(catalog: model.portfolio.catalog, language: "en"))
+    }
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 >= 700 }
+            .sheet(isPresented: Binding(get: { searching.wrappedValue && !wide }, set: { searching.wrappedValue = $0 })) {
+                SearchView(model: model, search: search, text: $text)
+            }
+            .fullScreenCover(isPresented: Binding(get: { searching.wrappedValue && wide }, set: { searching.wrappedValue = $0 })) {
+                SearchView(model: model, search: search, text: $text)
+            }
+            // A closed search starts blank the next time it is opened.
+            .onChange(of: searching.wrappedValue) { _, open in
+                if !open {
+                    text = ""
+                    search = CardSearch(catalog: model.portfolio.catalog, language: "en")
+                }
+            }
     }
 }

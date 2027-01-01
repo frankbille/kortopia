@@ -8,11 +8,15 @@ private func query(_ languages: [String], limit: String) -> [URLQueryItem] {
 /// Sets and cards.
 struct CardFeed: Feed {
     struct Page: FeedPage {
-        struct CardSet: Decodable, Sendable { var id: String, name: String, releaseDate: String?, official: Int? }
+        struct CardSet: Decodable, Sendable {
+            var id: String, name: String, releaseDate: String?, official: Int?
+            var series: String? = nil, names: [String: String]? = nil
+        }
         struct Images: Decodable, Sendable { var small: String?, large: String? }
         struct Card: Decodable, Sendable {
             var id: String, set: String, name: String, number: String, versions: [String], images: Images
             var printed: String?, illustrator: String?, reprinted: Bool?, stamped: Bool?
+            var names: [String: String]? = nil
         }
 
         var cursor: String, more: Bool
@@ -35,15 +39,18 @@ struct CardFeed: Feed {
         let versions = try page.cards.map { String(decoding: try JSONEncoder().encode($0.versions), as: UTF8.self) }
         return try await catalog.save(position, page) { db, round in
             for set in page.sets {
-                try db.cachedStatement(sql: "INSERT OR REPLACE INTO cardSet (id, name, releaseDate, official, round) VALUES (?, ?, ?, ?, ?)")
-                    .execute(arguments: [set.id, set.name, set.releaseDate, set.official ?? 0, round])
+                try db.cachedStatement(sql: """
+                    INSERT OR REPLACE INTO cardSet (id, name, releaseDate, official, series, names, round) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """).execute(arguments: [set.id, set.name, set.releaseDate, set.official ?? 0, set.series,
+                                              Catalog.savedNames(set.names ?? [:]), round])
             }
             for (card, versions) in zip(page.cards, versions) {
                 try db.cachedStatement(sql: """
-                    INSERT OR REPLACE INTO card (id, setID, name, number, versions, small, large, round, printed, illustrator, reprinted, stamped)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT OR REPLACE INTO card (id, setID, name, number, versions, small, large, round, printed, illustrator, reprinted, stamped, names)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """).execute(arguments: [card.id, card.set, card.name, card.number, versions, card.images.small, card.images.large, round,
-                                             card.printed, card.illustrator, card.reprinted ?? false, card.stamped ?? false])
+                                             card.printed, card.illustrator, card.reprinted ?? false, card.stamped ?? false,
+                                             Catalog.savedNames(card.names ?? [:])])
             }
             for id in page.removedSets { try db.execute(sql: "DELETE FROM cardSet WHERE id = ?", arguments: [id]) }
             for id in page.removedCards { try db.execute(sql: "DELETE FROM card WHERE id = ?", arguments: [id]) }
@@ -111,7 +118,7 @@ private extension Catalog {
     func save(_ name: String, _ page: some FeedPage, rows: @escaping @Sendable (Database, _ round: Int) throws -> Void,
               whenAllCame: @escaping @Sendable (Database, _ round: Int) throws -> Void) async throws -> Bool {
         let (cursor, more) = (page.cursor, page.more)
-        return try await db.write { db in
+        let changed = try await db.write { db in
             let before = db.totalChangesCount
             try rows(db, FeedPosition.read(db, name).round)
             var changed = db.totalChangesCount > before
@@ -121,5 +128,8 @@ private extension Catalog {
             }
             return changed
         }
+        // The search follows the cards and sets, not the prices.
+        if changed && name.hasPrefix("cards") { noteChange() }
+        return changed
     }
 }

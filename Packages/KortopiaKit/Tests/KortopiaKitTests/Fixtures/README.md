@@ -26,3 +26,9 @@ it. It began as a copy of `v5.sqlite` that the app upgraded: then a card with an
 
 Each new migration adds a new fixture (`v5.sqlite`, ...) with its own test. The old ones are never regenerated,
 edited or removed: they stand for databases that are on someone's phone.
+
+`catalog-before-series.sqlite` is a catalog as today's app leaves it, before the migration that adds the series of a set
+and the other names of sets and cards. `opensACatalogFromBeforeSeriesAndNames` opens a copy of it as `catalog-1.sqlite`
+with the current code, to show that an updated app keeps all of it and starts the cards feed over. Made in December 2026
+with `Catalog` and the feeds themselves: 290 invented cards in 9 sets in all four languages, their prices and the exchange
+rates, every feed complete. `PRAGMA wal_checkpoint(TRUNCATE)` put everything in the one file, as the app leaves it.

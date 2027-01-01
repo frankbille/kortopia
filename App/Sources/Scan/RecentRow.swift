@@ -41,11 +41,20 @@ struct RecentRow: View {
     /// One element for VoiceOver, with the price of every version.
     private func texts(owned: String?, lines: [ScanModel.Line]) -> some View {
         let added = lines.map(\.added).reduce(0, +)
+        // A card chosen by hand says so beside its name, and for VoiceOver: no scan is behind it.
+        let found = scan.byHand ? [String(localized: "Found by hand")] : []
         let spoken = CardLabel.list(scan.card.spokenName, [scan.card.setLabel, scan.card.displayNumber, owned].compactMap { $0 }
-            + lines.map { price($0.version) })
+            + lines.map { price($0.version) } + found)
         return VStack(alignment: .leading, spacing: 2) {
             Group {
-                Text.name(of: scan.card).font(.headline)
+                HStack(spacing: 4) {
+                    Text.name(of: scan.card).font(.headline)
+                    if scan.byHand {
+                        Image(systemName: "magnifyingglass")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Text(verbatim: "\(scan.card.setLabel) · \(scan.card.displayNumber)").font(.caption).foregroundStyle(.secondary)
             }
             // Room for the X.

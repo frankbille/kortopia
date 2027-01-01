@@ -26,12 +26,14 @@ struct ScanResult: Equatable {
     /// Copies added from this scan, per version, so that they can be undone.
     let added: [String: Int]
     let ownership: Ownership
+    /// Chosen by hand in the search: no scan is behind it, and "Wrong card" makes no sense.
+    let byHand: Bool
 
     var ownedCount: Int { owned.values.reduce(0, +) }
     var addedCount: Int { added[version] ?? 0 }
 }
 
-/// One card scanned in this session.
+/// One card scanned or chosen by hand in this session.
 struct RecentScan: Identifiable, Equatable {
     let id = UUID()
     let card: Card
@@ -44,9 +46,12 @@ struct RecentScan: Identifiable, Equatable {
     var alike: [Card] = []
     /// The card the scanner said, when the user searched for this one instead.
     var insteadOf: String?
+    /// Chosen by hand in the search, not scanned: no saved scan is behind it, and nothing is logged or sent.
+    /// It is listed like a scanned card, marked by this.
+    var byHand = false
 
-    /// What a copy added from here says is right. Nothing, when the search has said it already.
-    var answer: String? { insteadOf == nil ? stamp : nil }
+    /// What a copy added from here says is right. Nothing, when the search has said it already, or no scan is behind it.
+    var answer: String? { insteadOf == nil && !byHand ? stamp : nil }
 }
 
 /// A card that was said to be wrong, while the user searches for the one it was. It has what it takes to undo that exactly.
@@ -111,7 +116,7 @@ final class ScanModel {
 
     private var phase = Phase.idle
     private var current: Current?
-    /// All cards scanned and not said to be wrong, newest first.
+    /// All cards scanned or chosen by hand and not said to be wrong, newest first.
     private var scans: [RecentScan] = []
     /// What was removed from the list, the latest last, so that it can be undone.
     private var removals: [Set<UUID>] = []
@@ -123,11 +128,15 @@ final class ScanModel {
     private(set) var chosenCount = 0
     /// While it is set, the user searches for the card it really was, and nothing else happens.
     private(set) var rejected: Rejection?
+    /// While it is on, the search for a card by hand is open. Nothing is scanned behind it.
+    var searching = false
     /// The card with the same picture that is looked at. Only looked at: it isn't the card in the hand.
     private(set) var closerLook: Card?
 
     @ObservationIgnored private var others = 0
     @ObservationIgnored private var absences = 0
+    /// The card chosen by hand has been away for goneUpdates frames: from then on undecided frames count as another card.
+    @ObservationIgnored private var chosenAway = false
     /// The user put the last result or the choices aside. The card may still be in view, and the recogniser doesn't report it again
     /// until it has been away: it is nothing to look at.
     @ObservationIgnored private var discarded = false
@@ -179,7 +188,7 @@ final class ScanModel {
             guard let current, let scan = scan(current.scan) else { return .idle }
             return .found(ScanResult(scan: scan.id, card: scan.card, numberOnly: current.numberOnly, version: scan.version,
                                      prices: portfolio.prices[scan.card.id], owned: portfolio.owned(scan.card.id),
-                                     added: portfolio.added(from: scan.id), ownership: ownership(of: scan)))
+                                     added: portfolio.added(from: scan.id), ownership: ownership(of: scan), byHand: scan.byHand))
         }
     }
 
@@ -222,9 +231,9 @@ final class ScanModel {
         }
         // Nothing the camera sees changes the choices: the user leaves them.
         if case .choose = phase { return true }
-        // Nor the result while it is looked at closely, or while another is searched for. Scanning has stopped by then, but the last frame can
-        // come in just after the tap.
-        if previewed != nil || closerLook != nil || rejected != nil {
+        // Nor the result while it is looked at closely, while another is searched for, or while the search by hand is open.
+        // Scanning has stopped by then, but the last frame can come in just after the tap.
+        if previewed != nil || closerLook != nil || rejected != nil || searching {
             switch update.event {
             case .accept, .choose: return false
             case .none, .abandoned: return true
@@ -241,6 +250,11 @@ final class ScanModel {
             leftPicture = nil
             // The card that the user searched for instead is still in the hand.
             if phase == .found, let current, scan(current.scan)?.insteadOf == found.id {
+                others = 0
+                return true
+            }
+            // A card chosen by hand is still in the hand: the scanner reporting it says nothing new, and must not turn it into a scan.
+            if phase == .found, let current, let scan = scan(current.scan), scan.byHand, scan.card.id == found.id {
                 others = 0
                 return true
             }
@@ -297,13 +311,18 @@ final class ScanModel {
             absences = 0
             return
         }
-        others = update.other ? others + 1 : 0
+        // A card chosen by hand is not taken away by frames the scanner is undecided about: they say nothing about it.
+        // Once the card has been away, they count as another card again, exactly as for a scanned one.
+        let byHand = phase == .found && current.map { scan($0.scan)?.byHand == true } == true
+        others = update.other && !(byHand && !chosenAway) ? others + 1 : 0
         let seen = update.present && (update.other || !discarded)
         absences = seen ? 0 : absences + 1
+        // The card has been away: undecided frames count as another card from now on.
+        if byHand, absences >= Self.goneUpdates { chosenAway = true }
         let seeing = !update.samePicture.isEmpty ? Phase.knownPicture(update.foreign, update.samePicture.map(portfolio.named))
             : update.foreign.map(Phase.otherLanguage) ?? update.unknownNumber.map(Phase.unknownSet) ?? .looking
-        // But not while another card is being held up: nobody must add the previous one by mistake.
         if stays {
+            // But not while another card is being held up: nobody must add the previous one by mistake.
             guard others >= Self.otherUpdates else { return }
             phase = seeing
         } else if seen {
@@ -317,10 +336,11 @@ final class ScanModel {
 
     /// The scan a found card belongs to, as it is to be shown. Changes nothing: see `show`.
     private func scan(for card: Card) -> RecentScan {
-        // The same card again right after keeps what was chosen and added.
-        if let current, let scan = scan(current.scan), scan.card.id == card.id { return scan }
-        // Also a discarded one, as long as nothing was added from it.
-        if var scan = scans.first(where: \.listed), scan.card.id == card.id, portfolio.added(from: scan.id).isEmpty {
+        // The same card again right after keeps what was chosen and added. Not one chosen by hand: a scanner report makes a real scan.
+        if let current, let scan = scan(current.scan), scan.card.id == card.id, !scan.byHand { return scan }
+        // Also a discarded one, as long as nothing was added from it. Not one chosen by hand either: a scanner report is always
+        // a real scan of its own, and never reuses or converts the choice's entry.
+        if var scan = scans.first(where: { $0.listed && !$0.byHand }), scan.card.id == card.id, portfolio.added(from: scan.id).isEmpty {
             scan.version = card.versions.first ?? ""
             return scan
         }
@@ -330,6 +350,7 @@ final class ScanModel {
     private func show(_ scan: RecentScan, numberOnly: Bool) {
         others = 0
         absences = 0
+        chosenAway = false
         discarded = false
         if current?.scan != scan.id { current = Current(scan: scan.id, numberOnly: numberOnly) }
         list(scan)
@@ -338,6 +359,7 @@ final class ScanModel {
     }
 
     /// Keeps a listed scan in its place. A new or removed one goes to the top, and then removing can no longer be undone.
+    /// A card chosen by hand is listed like a scanned one, marked `byHand`: no scan is behind it.
     private func list(_ scan: RecentScan) {
         if let index = scans.firstIndex(where: { $0.id == scan.id }), scans[index].listed {
             scans[index] = scan
@@ -436,9 +458,11 @@ final class ScanModel {
         leftPicture = nil
         current = nil
         rejected = nil
+        searching = false
         change()
         others = 0
         absences = 0
+        chosenAway = false
         discarded = false
         // That the scanner doesn't work is said once, and stays.
         if case .failed = phase {} else { phase = .idle }
@@ -464,13 +488,15 @@ final class ScanModel {
     private func becomeReady() {
         others = 0
         absences = 0
+        chosenAway = false
         discarded = true
         phase = .idle
     }
 
     /// The user says it is the wrong card. Copies added from this scan are taken away again, and `rejected` asks which card it was.
+    /// Not for a card chosen by hand: no scan is behind it.
     func reject() {
-        guard phase == .found, let current, let index = scans.firstIndex(where: { $0.id == current.scan }) else { return }
+        guard phase == .found, let current, let index = scans.firstIndex(where: { $0.id == current.scan }), !scans[index].byHand else { return }
         let scan = scans[index]
         // What can't be saved stays, and so does the card.
         guard let taken = portfolio.takeBack(scan: scan.id) else { return }
@@ -502,6 +528,28 @@ final class ScanModel {
 
     /// Nobody knows which card it was: it stays wrong.
     func skipRejected() { rejected = nil }
+
+    /// A card chosen by hand in the search. It becomes the result, as if it had been scanned, but no scan is behind it: nothing is
+    /// logged or sent, it is listed among the scanned cards marked as chosen by hand, and "Wrong card" isn't offered. In trade mode
+    /// it goes to the side a scan would be guessed to, with no saved scan behind it either.
+    func pickByHand(_ saved: SavedCard) {
+        guard rejected == nil else { return }
+        searching = false
+        let card = Card(saved)
+        leaveChoices()
+        previewed = nil
+        closerLook = nil
+        if trade.isOn {
+            _ = trade.chosen(card)
+            becomeReady()
+            return
+        }
+        var scan = RecentScan(card: card, version: card.versions.first ?? "")
+        scan.byHand = true
+        show(scan, numberOnly: false)
+        changed[scan.id] = now()
+        foundCount += 1
+    }
 
     /// "Wrong card" was tapped by mistake: everything as before. If the copies can't be saved, the question stays, to try again.
     func keepRejected() {
@@ -580,7 +628,7 @@ final class ScanModel {
         return added == 0 ? .owned(total) : .total(total)
     }
 
-    /// Listed scans with something added.
+    /// Listed scans with something added, also one chosen by hand: the list is only hygiene, nothing is sent.
     var addedScans: Int { addedIDs.count }
 
     private var addedIDs: Set<UUID> {

@@ -40,7 +40,11 @@ private struct HomeView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Scan", systemImage: "viewfinder", value: .scan) {
+                #if DEBUG
+                if DebugLaunch.screen == "search-bench" { SearchBenchView() } else { ScanView(scanner: home.scanner) }
+                #else
                 ScanView(scanner: home.scanner)
+                #endif
             }
             Tab("Portfolio", systemImage: "square.stack", value: .portfolio) {
                 PortfolioView(home: home, signOut: signOut) { tab = .scan }

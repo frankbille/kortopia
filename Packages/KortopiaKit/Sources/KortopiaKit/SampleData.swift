@@ -85,7 +85,7 @@ public enum SampleData {
     public static func catalog(_ sets: [CatalogSet] = [], rates: Bool = true) throws -> Catalog {
         let catalog = Catalog.inMemory()
         if rates { try catalog.store(Self.rates) }
-        for set in sets { try catalog.store(set) }
+        for set in sets { try catalog.store(set, cardNames: cardNames, withoutPictures: withoutPictures) }
         let today = Day(Date()).text
         for sample in samples + asian + others + invented + inventedOthers { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
         for (ref, prices) in missing { try catalog.store(CardPrices(cardID: "en/\(ref)", prices: prices)) }
@@ -148,9 +148,40 @@ public enum SampleData {
                 let digits = one.id.split(separator: "-").last!.count, text = String(format: "%0\(digits)d", number)
                 return cards[number] ?? SavedCard(id: "\(id)-\(text)", name: name, number: official > 0 ? "\(text)/\(sizes[1])" : text, setID: one.setID,
                                                   setName: one.setName, versions: number > official ? ["holo"] : ["normal", "reverse"])
-            })
+            }, series: series[id] ?? nil, names: setNames[id] ?? [:])
         }
     }
+
+    /// The series of each set, by the set's id with its language. Nil: the set has none, as the promos.
+    private static let series: [String: String?] = [
+        "en/base1": "Base",
+        "en/me01": "Mega Evolution", "en/me02": "Mega Evolution", "en/me03": "Mega Evolution",
+        "en/sm9": "Sun & Moon", "en/sm10": "Sun & Moon", "en/sm11": "Sun & Moon", "en/sm12": "Sun & Moon",
+        "en/sv03.5": "Scarlet & Violet", "en/sv06": "Scarlet & Violet", "en/sv07": "Scarlet & Violet", "en/sv08": "Scarlet & Violet",
+        "en/sv08.5": "Scarlet & Violet", "en/sv10": "Scarlet & Violet", "en/sv10.5w": "Scarlet & Violet",
+        "en/svp": nil,
+        "en/swsh6": "Sword & Shield", "en/swsh7": "Sword & Shield", "en/swsh10": "Sword & Shield", "en/swsh12.5gg": "Sword & Shield",
+        "ja/SV2a": "Scarlet & Violet", "zh-tw/SV2a": "Scarlet & Violet",
+        "en/moss1": "Moss", "ja/moss1": "Moss", "en/cove1": "Cove",
+    ]
+
+    /// The sets' names in other languages, by the set's id with its language.
+    private static let setNames: [String: [String: String]] = [
+        "ja/moss1": ["en": "Moss Hollow"],
+        "ja/SV2a": ["en": "151"],
+        "zh-tw/SV2a": ["en": "151"],
+    ]
+
+    /// The cards' names in other languages, by the card's id.
+    private static let cardNames: [String: [String: String]] = [
+        "ja/moss1-012": ["en": "Pebblit"],
+        "ja/moss1-085": ["en": "Cindermaw"],
+        "ja/SV2a-025": ["en": "Pikachu"],
+        "zh-tw/SV2a-006": ["en": "Charizard ex"],
+    ]
+
+    /// Cards the server has no picture of.
+    private static let withoutPictures: Set<String> = ["en/moss1-090", "ja/moss1-085", "en/cove1-071", "en/cove1-044"]
 
     private static let syllables = "ba be bi bo da de du fa fe go ka ki ko la le li lo ma me mi mo na ne no pa pe pi ra re ri ro sa se so ta te ti to va ve".split(separator: " ")
 
@@ -186,7 +217,7 @@ public enum SampleData {
         func set(_ language: String, _ name: String, _ cards: [(number: String, name: String)]) -> CatalogSet {
             CatalogSet(id: "\(language)/moss2", name: name, releaseDate: "2025-08-08", official: 120, cards: cards.map {
                 SavedCard(id: "\(language)/moss2-\($0.number)", name: $0.name, number: "\($0.number)/120", setID: "moss2", setName: name, versions: ["holo"])
-            })
+            }, series: "Moss", names: language == "en" ? [:] : ["en": "Moss Garden"])
         }
         return [
             set("en", "Moss Garden", [("041", "Fernox")]),

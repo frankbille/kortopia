@@ -201,6 +201,19 @@ enum DebugScreens {
             model.receive(ScanUpdate(event: .choose(Array(cards.filter { seen.insert($0.id).inserted }.prefix(12))), present: true))
         case "number-only":
             if let card = sample(DebugLaunch.card ?? "Eevee") { model.receive(ScanUpdate(event: .accept(card, how: .numberOnly), present: true)) }
+        case "search", "search-chosen":
+            model.searching = true
+        case "picked":
+            // The panel with a card chosen by hand, as the search leaves it.
+            if let saved = portfolio.catalog.card(id(DebugLaunch.card ?? "Eevee")) {
+                model.pickByHand(saved)
+                if DebugLaunch.add { add() }
+            }
+        case "trade-picked":
+            // Trade mode with a card chosen by hand, on the side a scan would be guessed to.
+            model.setTrading(true)
+            if let saved = portfolio.catalog.card(id(DebugLaunch.card ?? "moss1-012")) { model.pickByHand(saved) }
+        case "search-bench": break // the bench view replaces the scanner, in RootView
         case "looking": model.receive(ScanUpdate(present: true))
         case "unknown-set", "unknown-set-coming", "unknown-set-no-answer": model.receive(ScanUpdate(present: true, unknownNumber: "12/86"))
         case "other-language", "other-language-coming", "other-language-no-answer": model.receive(ScanUpdate(present: true, foreign: .japanese))

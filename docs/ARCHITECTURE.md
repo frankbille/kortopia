@@ -73,7 +73,9 @@ nothing without the verifier that only this attempt has.
 **The files** are in `Application Support/Kortopia`: `users/<id>/portfolio.sqlite` and beside it the user's picture and `scans/results.json`, and in `servers/<hash of the address>/` the cards and prices
 (`catalog-<version>.sqlite`), the scanner's fingerprints and the pictures. The first two are two databases so that saving 25,000 cards never makes a change to the portfolio wait. The
 second is only a copy: raise the number in its name (`Catalog.version`) when its tables change, and everything is fetched again. A new
-table, as the one for the exchange rates, is a migration instead, and what is there stays.
+table, as the one for the exchange rates, is a migration instead, and what is there stays. So are new columns: `seriesAndNames` adds the series of a set
+and the other names of sets and cards, and starts the two cards feeds over so that the columns are filled, while `complete` stays, so that what is there
+goes on being scanned and found offline meanwhile.
 
 **Deleting the pictures** (`CardImageStore.deleteAll`, in the settings) renames their folder and then removes it, so that all are gone at once and a download
 meanwhile harms nothing. Only `pictures` and what a deletion that was cut off has left (`pictures-deleted-…`) are ever touched: the prices and cards are
@@ -580,7 +582,8 @@ A user can say yes to sending what came of their scans to the server, **never th
 ## The app
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `ScanResults` (sending what came of scans), `Portfolio`, `CopyLine`, `CardCopies` and `CopyChoice` (the card's page), `GradingList`, `GradingDraft`, `SlabLabel`, `ChipText` and `LabelCode` (graded copies),
-  `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets), `PriceBook`
+  `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets),
+  `CardSearch` and `CardFinder` with `SearchText` (the search among all cards, by hand and after "Wrong card"), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
   out, so that nothing on the screen or in memory goes on to the next user. `Scan/Scanner` decides when the camera and the recogniser run.
@@ -594,6 +597,9 @@ A user can say yes to sending what came of their scans to the server, **never th
   that the scanner also considered to begin with. "Skip" leaves it at that, and so does closing the sheet. "Cancel" is for a tap by mistake: all is as it was.
   - The card that is chosen becomes the result, with its price, as if it had been scanned. While it shows, the scanner may report the wrong one again: that is still the same card in the hand, and changes nothing.
   - It isn't in trade mode, where a wrong card is removed.
+- **A card can be chosen by hand too** (`SearchView`), from the magnifier in the top row of the scan screen, and in trade mode from a small glass circle beside the card frame, at its lower end: the same search, rules and rows as after "Wrong card" (`CardSearch`, `CardFinder`, `SearchText`), which now also finds the series and the other names. A series and a set can be chosen from lists, read from the sets on the phone and followed while the search is open, so that a sync's new sets show without opening it again: series A to Z, sets newest first, those without a date last, and a chosen set shows all of its cards in number order. The index of all cards is built once each time the search is opened, and while the search is open a stale one is replaced in the background when the catalog has changed, at most one build at a time and at most one started every two seconds, taking over when it completes; a search never waits for a build, and the cards shown are not searched again underneath the reader. A phone shows one list after another, an iPad the series, the sets and the cards side by side.
+  - The card chosen becomes the result on the panel as a scanned one does, but no scan is behind it (`RecentScan.byHand`): nothing is logged or sent, it is listed among the scanned cards like a scanned one, marked with a magnifier, and "Wrong card" isn't offered. In trade mode it goes to the side a scan would be guessed to, and the choice sets a guard of its own there, so that the scanner recognising the still-held card does not add it a second time; the guard ends when the card has been away. The scanner reporting the same card while it shows changes nothing, and frames with no card in view never take the choice off the panel. Frames it is undecided about leave the choice standing until the card has been away; after that they count as another card again, as for a scanned one, and a card it really recognises takes the panel over.
+  - What is chosen is shown above the results and is one tap away from taken away. The search never opens by itself, and the portfolio's own search is unchanged: it doesn't find series.
 - **What was added by scanning** is kept in one place: `Portfolio.additions`, one for each copy, with the scan it came from. The panel, the preview and
   the scanned cards read it, so an undo in one shows in the others. Only in memory, like the scanned cards themselves.
   - It only says what is still true. Each addition is a certain copy: undo takes that one or none, never one that was there before, and when its version is changed on the card's
@@ -703,10 +709,12 @@ GitHub starts the app.
 
 - `-preview`: sample portfolio in memory, a found sample card, no camera and no server. DEBUG: `-pictures <folder>` takes the card pictures from the Mac,
   such as `images` in the shared folder. A picture is named `<card id without the language>.high.webp`.
-- DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|number-only|wrong-card|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
+- DEBUG: `-screen scan|trade|trade-list|trade-card|trade-choose|trade-removed|trade-done|trade-attention|trade-finished|trade-undo|trade-changed|found-preview|number-only|wrong-card|search|search-chosen|picked|trade-picked|search-bench|choose|choose-preview|choose-many|looking|unknown-set|recent|denied|portfolio|set|set-card|set-unknown|card|`
   `choose-language|fetching|fetching-no-answer|other-language|other-language-coming|other-language-no-answer|`
   `unknown-set-coming|unknown-set-no-answer|known-picture|known-picture-preview|known-picture-english|known-picture-unread|trade-known-picture|trade-unknown-set-no-answer|`
   `condition-help|portfolio-empty|database-error|address|providers|no-user|settings|currency|sign-in-again|first-sync|no-answer`. The last seven need `-preview`. Without `-preview` it uses the real data.
+- DEBUG: `-screen search` is the search by hand open on the scan screen, `search-chosen` the same with a series and a set chosen, `picked` the panel with the card of `-card`
+  chosen by hand (`-add YES` adds it too), `trade-picked` the same card in trade mode, and `search-bench` the search measured with 60,000 invented cards.
 - DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
   `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set. A trade then has invented cards on both sides.
 - DEBUG: `-avatar YES` gives the sample user a picture, drawn in code; without it they have their letter.

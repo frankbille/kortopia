@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import os
 
 /// A set, with its cards by their place in the list.
 public struct CatalogSet: Hashable, Sendable {
@@ -11,9 +12,52 @@ public struct CatalogSet: Hashable, Sendable {
     /// Printed set size, or 0 if the set doesn't print one.
     public let official: Int
     public let cards: [SavedCard]
+    /// The series the set belongs to. Nil: none, or not come yet.
+    public let series: String?
+    /// The set's names in other languages, by language.
+    public let names: [String: String]
 
-    public init(id: String, name: String, releaseDate: String?, official: Int, cards: [SavedCard]) {
+    public init(id: String, name: String, releaseDate: String?, official: Int, cards: [SavedCard], series: String? = nil,
+                names: [String: String] = [:]) {
         (self.id, self.name, self.releaseDate, self.official, self.cards) = (id, name, releaseDate, official, cards)
+        (self.series, self.names) = (series, names)
+    }
+}
+
+/// A set as the lists of the search show it: without its cards.
+public struct CatalogSetInfo: Hashable, Sendable {
+    /// Language and set id, such as "en/sv01".
+    public let id: String
+    public let name: String
+    /// The series the set belongs to. Nil: none, or not come yet.
+    public let series: String?
+    /// The set's names in other languages, by language.
+    public let names: [String: String]
+    /// Such as "2023-03-31".
+    public let releaseDate: String?
+    /// Printed set size, or 0 if the set doesn't print one.
+    public let official: Int
+    /// How many cards of the set are on the phone.
+    public let cards: Int
+
+    public init(id: String, name: String, series: String?, names: [String: String], releaseDate: String?, official: Int, cards: Int) {
+        (self.id, self.name, self.series, self.names) = (id, name, series, names)
+        (self.releaseDate, self.official, self.cards) = (releaseDate, official, cards)
+    }
+}
+
+/// A card with what the search looks in besides the card itself.
+public struct CatalogCard: Hashable, Sendable {
+    public let card: SavedCard
+    /// The series of the card's set. Nil: none, or not come yet.
+    public let series: String?
+    /// The card's names in other languages.
+    public let names: [String]
+    /// The set's names in other languages.
+    public let setNames: [String]
+
+    public init(card: SavedCard, series: String?, names: [String], setNames: [String]) {
+        (self.card, self.series, self.names, self.setNames) = (card, series, names, setNames)
     }
 }
 
@@ -28,6 +72,13 @@ public struct CardPictures: Hashable, Sendable {
 /// In a file of its own, so that saving 25,000 cards never makes a change to the portfolio wait. Reading never waits for writing.
 public final class Catalog: Sendable {
     let db: any DatabaseWriter
+
+    /// How often the cards or sets have changed. The search follows it, so that an open search notices new data.
+    public var changeCount: Int { changes.withLock { $0 } }
+    private let changes = OSAllocatedUnfairLock(initialState: 0)
+
+    /// Says that the cards or sets have changed. Called by the sync, and by tests that write to the database directly.
+    func noteChange() { changes.withLock { $0 += 1 } }
 
     /// Part of the file's name. Raise it when the tables change or more is to be kept of what the server sends: then all is fetched again.
     private static let version = 1
@@ -125,6 +176,20 @@ public final class Catalog: Sendable {
             try FeedPosition.startOver(db, "cards")
             try db.execute(sql: "UPDATE feed SET complete = 0 WHERE name = 'cards'")
         }
+        // The series of a set and the other names of sets and cards, for the search. A migration, so that all there was stays:
+        // the new columns are empty until the cards come again, and everything is shown and found as before meanwhile.
+        migrator.registerMigration("seriesAndNames") { db in
+            try db.alter(table: "cardSet") { t in
+                t.add(column: "series", .text)
+                t.add(column: "names", .text)
+            }
+            try db.alter(table: "card") { t in
+                t.add(column: "names", .text)
+            }
+            // Both lots start over, so that the new columns are filled. `complete` stays, unlike above: the new columns are
+            // only for the search, and what is there goes on being shown, found and scanned while they come.
+            for name in ["cards", "cards-other"] { try FeedPosition.startOver(db, name) }
+        }
         return migrator
     }
 
@@ -144,8 +209,21 @@ public final class Catalog: Sendable {
         try? db.read { db -> CatalogSet? in
             guard let set = try Row.fetchOne(db, sql: "SELECT * FROM cardSet WHERE id = ?", arguments: [id]) else { return nil }
             let cards = try Row.fetchAll(db, sql: "\(Self.cards) WHERE card.setID = ? ORDER BY card.id", arguments: [id]).map(Self.card)
-            return CatalogSet(id: id, name: set["name"], releaseDate: set["releaseDate"], official: set["official"], cards: cards)
+            return CatalogSet(id: id, name: set["name"], releaseDate: set["releaseDate"], official: set["official"], cards: cards,
+                              series: set["series"], names: Self.names(set["names"]))
         }
+    }
+
+    /// Every set there is, without its cards: for the lists of the search. Few hundred rows, so not held up.
+    public func setInfos() -> [CatalogSetInfo] {
+        (try? db.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT cardSet.*, (SELECT COUNT(*) FROM card WHERE card.setID = cardSet.id) AS cardCount FROM cardSet
+                """).map {
+                CatalogSetInfo(id: $0["id"], name: $0["name"], series: $0["series"], names: Self.names($0["names"]),
+                               releaseDate: $0["releaseDate"], official: $0["official"], cards: $0["cardCount"])
+            }
+        }) ?? []
     }
 
     /// The set's release date, such as "2023-03-31". Nil when the set isn't known or has none.
@@ -170,6 +248,26 @@ public final class Catalog: Sendable {
                     decoded[text] = versions
                     return versions
                 })
+            }
+            return cards
+        }) ?? []
+    }
+
+    /// The same, with the series of the set and the other names of the card and the set, for the search.
+    public func allCardsForSearch() async -> [CatalogCard] {
+        (try? await db.read { db in
+            var decoded: [String: [String]] = [:]
+            var cards: [CatalogCard] = []
+            let rows = try Row.fetchCursor(db, sql: Self.cardsForSearch)
+            while let row = try rows.next() {
+                let card = Self.card(row) { text in
+                    if let known = decoded[text] { return known }
+                    let versions = PortfolioDatabase.decode(text)
+                    decoded[text] = versions
+                    return versions
+                }
+                cards.append(CatalogCard(card: card, series: row["series"], names: Self.names(row["names"]).values.sorted(),
+                                         setNames: Self.names(row["setNames"]).values.sorted()))
             }
             return cards
         }) ?? []
@@ -248,6 +346,23 @@ public final class Catalog: Sendable {
         SELECT card.*, cardSet.name AS setName, cardSet.official FROM card LEFT JOIN cardSet ON cardSet.id = card.setID
         """
 
+    private static let cardsForSearch = """
+        SELECT card.*, cardSet.name AS setName, cardSet.official, cardSet.series, cardSet.names AS setNames
+        FROM card LEFT JOIN cardSet ON cardSet.id = card.setID
+        """
+
+    /// The other names, as saved: a JSON object by language. Nil or unreadable: none.
+    private static func names(_ text: String?) -> [String: String] {
+        guard let text, let data = text.data(using: .utf8) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    }
+
+    /// As the column saves them. Empty: NULL.
+    static func savedNames(_ names: [String: String]) -> String? {
+        guard !names.isEmpty, let data = try? JSONEncoder().encode(names) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     private static func card(_ row: Row) -> SavedCard { card(row, versions: PortfolioDatabase.decode) }
 
     private static func card(_ row: Row, versions decode: (String) -> [String]) -> SavedCard {
@@ -282,16 +397,23 @@ public final class Catalog: Sendable {
 
     // MARK: For previews and tests
 
-    public func store(_ set: CatalogSet) throws {
+    public func store(_ set: CatalogSet, cardNames: [String: [String: String]] = [:], withoutPictures: Set<String> = []) throws {
         try db.write { db in
-            try db.execute(sql: "INSERT OR REPLACE INTO cardSet VALUES (?, ?, ?, ?, 1)", arguments: [set.id, set.name, set.releaseDate, set.official])
+            try db.execute(sql: """
+                INSERT OR REPLACE INTO cardSet (id, name, releaseDate, official, series, names, round) VALUES (?, ?, ?, ?, ?, ?, 1)
+                """, arguments: [set.id, set.name, set.releaseDate, set.official, set.series, Self.savedNames(set.names)])
             for card in set.cards {
                 // "001/198" and "#044" back to how the server has it.
                 let number = card.number.hasPrefix("#") ? String(card.number.dropFirst()) : String(card.number.prefix { $0 != "/" })
-                try db.execute(sql: "INSERT OR REPLACE INTO card (id, setID, name, number, versions, small, large, round) VALUES (?, ?, ?, ?, ?, 'preview', 'preview', 1)",
-                               arguments: [card.id, set.id, card.name, number, String(decoding: JSONEncoder().encode(card.versions), as: UTF8.self)])
+                let picture = withoutPictures.contains(card.id) ? nil : "preview"
+                try db.execute(sql: """
+                    INSERT OR REPLACE INTO card (id, setID, name, number, versions, small, large, round, names)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+                    """, arguments: [card.id, set.id, card.name, number, String(decoding: JSONEncoder().encode(card.versions), as: UTF8.self),
+                                     picture, picture, Self.savedNames(cardNames[card.id] ?? [:])])
             }
         }
+        noteChange()
     }
 
     public func store(_ rates: ExchangeRates) throws {
