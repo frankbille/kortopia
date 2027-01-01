@@ -229,6 +229,9 @@ struct NumbersOnAsianCards {
         ("001", "SV2a", 165, "2023-06-16", "ja", "1/165"), ("045", "SV-P", 0, "2022-11-29", "zh-tw", "45/SV-P"),
         ("010", "SV9", 0, "2025-01-24", "ja", nil), ("001", "neo1", 96, "2000-02-04", "ja", nil), ("A1", "X", 10, "2020-01-01", "ja", nil),
         ("001", "sv01", 198, "2023-03-31", "en", nil), ("004", "SM7a", 50, "2018-08-03", "ja", "4/60"),
+        // Gem Packs print no set size: a four-digit number is the card's own, a longer one says nothing.
+        ("0101", "CBB1C", 0, "2025-01-17", "zh-cn", "101"), ("2607", "CBB5C", 7, "2026-04-24", "zh-cn", "2607/7"),
+        ("01013", "CBB1C", 0, "2025-01-17", "zh-cn", nil),
     ])
     func whatIsPrinted(number: String, set: String, official: Int, released: String, language: String, printed: String?) {
         #expect(AsianNumber.printed(number: number, setID: set, official: official, releaseDate: released, language: language) == printed)

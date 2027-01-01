@@ -17,6 +17,9 @@ public struct ScanTracker: Sendable {
 
     // Tuned on synthetic frames in the prototype.
     static let minSimilarity: Float = 0.70, minMargin: Float = 0.05
+    /// When cards with nearly the same picture have numbers that are easily mixed up, the one with
+    /// the read number must also be this far ahead of its versions in the picture, or they are shown.
+    static let versionMargin: Float = 0.02
     static let artFrames = 4, chooseFrames = 12, goneFrames = 5, stampFrames = 2, scriptFrames = 2, otherNumberFrames = 3
     static let presentSimilarity: Float = 0.60
     static let abandonedFrames = 8
@@ -113,6 +116,58 @@ public struct ScanTracker: Sendable {
 
         if let card = r.confirmed {
             if card.id == accepted?.id { restart(); settled.formUnion(alike); return .none }
+            // Cards with nearly the same picture whose numbers are easily mixed up: a misread digit
+            // must never decide between them. Versions of one card are in the same set, in the same
+            // language, with the same name. The number only decides with a second sign: read the
+            // same way in several frames, and no other version's number read. Without one, the
+            // versions are shown, with the one whose number was read first.
+            let name = CardName.word(card.name)
+            let siblings = r.sharing.filter { other in
+                guard other.id != card.id,
+                      other.setID == card.setID,
+                      other.language == card.language,
+                      let a = card.printed, let b = other.printed,
+                      Self.easilyMixedUp(a, b) else { return false }
+                return name != nil && CardName.word(other.name) == name
+            }
+            if !siblings.isEmpty {
+                func seen(_ printed: String?) -> Int {
+                    guard let printed else { return 0 }
+                    return numbersSeen[printed, default: 0] + (r.printed.contains(printed) ? 1 : 0)
+                }
+                // Second sign, picture: the card with the read number is also the best match among
+                // its versions, by a margin. Second sign, number: read the same way in several
+                // frames, and no other version's number read.
+                let confirmedSim = r.candidates.first { $0.card.id == card.id }?.similarity ?? 0
+                let bestSibling = siblings.compactMap { sibling in
+                    r.candidates.first { $0.card.id == sibling.id }?.similarity
+                }.max() ?? 0
+                let pictureAgrees = confirmedSim - bestSibling >= Self.versionMargin
+                let mine = seen(card.printed)
+                let othersRead = siblings.contains { seen($0.printed) > 0 }
+                if !pictureAgrees || mine < 2 || othersRead {
+                    attemptStart = attemptStart ?? now
+                    attemptFrames += 1
+                    for n in r.printed { numbersSeen[n, default: 0] += 1 }
+                    if pictureAgrees && mine >= 2 && othersRead {
+                        // This and another version's number were both read: ask.
+                        let choices = unique([card] + siblings)
+                        settled = Set(alike + choices.map(\.id))
+                        endAttempt(now)
+                        restart()
+                        return .choose(choices)
+                    }
+                    if !pictureAgrees && attemptFrames >= Self.chooseFrames {
+                        // The picture can't tell the versions apart: show them, the read one first.
+                        let choices = unique([card] + siblings)
+                        settled = Set(alike + choices.map(\.id))
+                        endAttempt(now)
+                        restart()
+                        return .choose(choices)
+                    }
+                    return .none
+                }
+            }
             // A reprint has the same artwork and the same number as the original: only its stamp or the user can tell.
             var twins = unique([card] + (ties + r.sharing).filter { $0.printed == card.printed })
             // A stamp seen often enough rules out the cards without one. Not seeing it rules out nothing.
@@ -247,6 +302,18 @@ public struct ScanTracker: Sendable {
         guard let most = read.max(by: { $0.value < $1.value }), most.value >= times,
               read.allSatisfy({ $0.key == most.key || $0.value * 3 <= most.value }) else { return nil }
         return most.key
+    }
+
+    /// Whether two printed numbers are easily mixed up: the same length, differing in one character.
+    /// A misread digit must never decide between cards with nearly the same picture.
+    private static func easilyMixedUp(_ a: String, _ b: String) -> Bool {
+        guard a.count == b.count, a != b else { return false }
+        var differences = 0
+        for (ca, cb) in zip(a, b) where ca != cb {
+            differences += 1
+            if differences > 1 { return false }
+        }
+        return differences == 1
     }
 
     /// The user picked one of the offered cards.

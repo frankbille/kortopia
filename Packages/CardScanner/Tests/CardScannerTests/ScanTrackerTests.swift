@@ -388,6 +388,83 @@ struct SeveralLanguages {
         #expect(run.events(shown([(tw, 0.95), (cn, 0.94)], read: ["7/165"], script: .chinese), times: 30).first == .choose([tw, cn]))
     }
 
+    /// A card in the other kind of Chinese has the same artwork and number, but isn't among the matches: the number can't say which of the two it is.
+    @Test func aTwinInTheOtherKindOfChineseBlocksTheNumber() {
+        var run = Run()
+        let r = frame([(tw, 0.95)], read: ["7/165"], sharing: [tw, cn], script: .chinese)
+        #expect(r.severalLanguages && r.confirmed == nil)
+        #expect(r.candidates.map(\.card) == [tw] && r.sharing == [cn])
+        let events = run.feed(r, times: 30)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([tw, cn])])
+    }
+
+    /// No card in the other kind with the same artwork and number: the number decides as before.
+    @Test func noTwinInTheOtherKindStillAcceptsByNumber() {
+        // The same artwork in the same kind of Chinese, but another number and name.
+        let sameKind = card("y", printed: "8/165", language: "zh-tw")
+        var run = Run()
+        #expect(run.events(frame([(tw, 0.95)], read: ["7/165"], sharing: [tw, sameKind], script: .chinese)) == [.accept(tw, how: .number)])
+        // The same artwork in the other kind, but another number and name.
+        let otherNumber = card("y", printed: "8/165", language: "zh-cn")
+        run = Run()
+        #expect(run.events(frame([(tw, 0.95)], read: ["7/165"], sharing: [tw, otherNumber], script: .chinese)) == [.accept(tw, how: .number)])
+        // Nothing with the same artwork at all.
+        run = Run()
+        #expect(run.events(frame([(tw, 0.95)], read: ["7/165"], sharing: [tw], script: .chinese)) == [.accept(tw, how: .number)])
+    }
+
+    /// Versions of one card (same set, language and name) whose numbers are easily mixed up need a
+    /// second sign: the number read the same way in several frames, and no other version's number read.
+    @Test func easilyMixedUpNumbersNeedASecondSign() {
+        let version1 = Card(id: "zh-tw/v1", name: "宝可梦", number: "v1", setID: "s", setName: "Set", official: 165, printed: "7/165")
+        let version2 = Card(id: "zh-tw/v2", name: "宝可梦", number: "v2", setID: "s", setName: "Set", official: 165, printed: "8/165")
+        var run = Run()
+        // One reading is not enough.
+        #expect(run.events(frame([(version1, 0.95)], read: ["7/165"], sharing: [version1, version2], script: .chinese)) == [])
+        // Two readings of the same number, and no reading of the sibling's: accept.
+        #expect(run.events(frame([(version1, 0.95)], read: ["7/165"], sharing: [version1, version2], script: .chinese)) == [.accept(version1, how: .number)])
+        // Both numbers read: ask, with the one whose number was read first.
+        run = Run()
+        let both = frame([(version1, 0.95)], read: ["7/165", "8/165"], sharing: [version1, version2], script: .chinese)
+        #expect(run.events(both) == [])
+        #expect(run.events(both) == [.choose([version1, version2])])
+    }
+
+    /// The text says which kind of Chinese it is, so a twin doesn't hold the number back.
+    @Test(arguments: [CardScript.traditional, .simplified])
+    func theTextStillDecidesBetweenTheKinds(script: CardScript) {
+        var run = Run()
+        let expected = script == .traditional ? tw : cn
+        #expect(run.events(shown([(tw, 0.95), (cn, 0.94)], read: ["7/165"], script: script)) == [.accept(expected, how: .number)])
+    }
+
+    /// A twin whose own picture is a poorer match is still among the choices.
+    @Test func aTwinWithAPoorerPictureIsAmongTheChoices() {
+        var run = Run()
+        let r = frame([(tw, 0.95), (cn, 0.55)], read: ["7/165"], sharing: [tw, cn], script: .chinese)
+        #expect(r.severalLanguages && r.confirmed == nil)
+        #expect(r.candidates.map(\.card) == [tw] && r.sharing == [cn])
+        let events = run.feed(r, times: 30)
+        #expect(events.map(\.0) == [12])
+        #expect(events.map(\.1) == [.choose([tw, cn])])
+    }
+
+    /// Cards in other languages are never twins, and a Chinese text read on them changes nothing.
+    @Test func cardsInOtherLanguagesAreNotTwins() {
+        // An English card with the same artwork and number.
+        var run = Run()
+        #expect(run.events(frame([(tw, 0.95)], read: ["7/165"], sharing: [tw, en], script: .chinese)) == [.accept(tw, how: .number)])
+        // A Japanese one.
+        run = Run()
+        #expect(run.events(frame([(tw, 0.95)], read: ["7/165"], sharing: [tw, ja], script: .chinese)) == [.accept(tw, how: .number)])
+        // Chinese read on cards that aren't Chinese: as before, none of them is accepted.
+        run = Run()
+        let r = frame([(en, 0.95), (ja, 0.94)], read: ["7/165"], sharing: [en, ja], script: .chinese)
+        #expect(r.foreign)
+        #expect(run.events(r, times: 30) == [])
+    }
+
     /// Most cards in simplified Chinese aren't known, and have the artwork of one that is.
     @Test(arguments: [(CardScript?.none, true), (.chinese, true), (.traditional, false)])
     func outsideEnglishTheArtworkNeedsTheText(script: CardScript?, asks: Bool) {

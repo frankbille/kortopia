@@ -28,15 +28,27 @@ struct NumberParsing {
         ("TG01/TG30", "TG1/TG30"), ("GG05/GG70", "GG5/GG70"), ("SV1/SV94", "SV1/SV94"), ("SV001 / SV122", "SV1/SV122"),
         ("RC1/RC25", "RC1/RC25"), ("H1/H32", "H1/H32"), ("SL1 *", "SL1"), ("SH4", "SH4"), ("AR1", "AR1"), ("RT6", "RT6"),
         ("SWSH001", "SWSH 1"), ("SM01", "SM 1"), ("SM 30a", "SM 30a"), ("XY124", "XY 124"), ("BW01", "BW 1"),
-        ("HGSS10", "HGSS 10"), ("DP01", "DP 1"), ("012/SV-P", "12/SV-P"), ("208/M-P", "208/M-P"),
+        ("HGSS10", "HGSS 10"), ("DP01", "DP 1"), ("012/SV-P", "12/SV-P"), ("208/M-P", "208/M-P"), ("001/SM-P", "1/SM-P"),
     ])
     func otherFormats(text: String, number: String) {
         #expect(CardNumberParser.numbers(in: [line(text)]) == [number])
     }
 
     @Test(arguments: [
+        ("2607/07", ["2607/7", "2607"]), ("0103/09", ["103/9", "103"]), ("0103/15", ["103/15", "103"]),
+    ])
+    func gemPackNumbers(text: String, numbers: [String]) {
+        #expect(CardNumberParser.numbers(in: [line(text)]) == numbers)
+    }
+
+    @Test func promoNumberWhoseCodeStartsWithDigits() {
+        // "30th" starts with digits, but the after-guard refuses a letter, so only the promo number is read.
+        #expect(CardNumberParser.numbers(in: [line("001/30th-P")]) == ["1/30th-P"])
+    }
+
+    @Test(arguments: [
         "1234/198", "A4/102", "4/1020", "1.5/102", "TG01/GG30", "ASH4", "SH4/102", "DPBP#522", "SM1", "XY12345", "Lv. 44 #146",
-        "©2011 Pokémon",
+        "©2011 Pokémon", "2026", "2026-01-15", "©2026 Pokémon", "12345/07",
     ])
     func notANumber(text: String) {
         #expect(CardNumberParser.numbers(in: [line(text)]) == [])

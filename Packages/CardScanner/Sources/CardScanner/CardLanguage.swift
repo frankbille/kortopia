@@ -70,7 +70,11 @@ public enum AsianNumber {
         guard CardScript(language: language) != .latin, releaseDate >= "2001-07-01", !number.isEmpty, number.utf8.allSatisfy({ (48...57).contains($0) }), let n = Int(number) else { return nil }
         let official = sizes["\(language)/\(setID)"] ?? official
         if official > 0 { return "\(n)/\(official)" }
-        return setID.hasSuffix("-P") ? "\(n)/\(setID)" : nil
+        if setID.hasSuffix("-P") { return "\(n)/\(setID)" }
+        // Gem Packs 1 to 3 print no set size; the number after the line varies from card to card.
+        // The four digits before the line are the card's own number.
+        if number.count == 4 { return "\(n)" }
+        return nil
     }
 
     /// Set sizes that the source has wrong, as they are printed.
@@ -209,6 +213,33 @@ struct Languages {
         return zip(["", "/"], parts).map { $0 + $1 }
     }
 
+    /// A card in the other kind of Chinese with the same picture and the same printed number. Nil when the card
+    /// isn't Chinese, prints no number, or has no such twin. The two kinds share pictures and numbers in some
+    /// sets, and then only the text tells them apart.
+    ///
+    /// Two sources: cards with the same artwork (`sharing`), and cards among the matches with the same number
+    /// and a name that reads the same in both kinds of Chinese. The second catches twins whose reference
+    /// pictures differ enough that the artwork comparison misses them.
+    func chineseTwin(of card: Card, sharing: (Card) -> [Card]) -> Card? {
+        let kind = CardScript(language: card.language)
+        guard kind == .traditional || kind == .simplified, card.printed != nil else { return nil }
+        func isTwin(_ other: Card) -> Bool {
+            let otherKind = CardScript(language: other.language)
+            return (otherKind == .traditional || otherKind == .simplified)
+                && otherKind != kind
+                && other.printed == card.printed
+        }
+        if let twin = sharing(card).first(where: isTwin) { return twin }
+        let name = CardName.word(card.name)
+        for candidate in lists.joined() {
+            let other = candidate.card
+            guard isTwin(other) else { continue }
+            if name != nil && CardName.word(other.name) == name { return other }
+            if name == nil && CardName.word(other.name) == nil { return other }
+        }
+        return nil
+    }
+
     /// Goes on with the one language that is left, or says that there are several.
     mutating func settle(into result: inout FrameResult, sharing: (Card) -> [Card]) {
         result.printed = printed
@@ -244,11 +275,13 @@ struct Languages {
         if top.similarity >= ScanTracker.presentSimilarity || !confirmed.isEmpty { result.sharing = own(top.card) }
         // Several languages that are written alike: the number or the artwork may still tell them apart, as two cards in one language.
         // In English the number or the artwork is enough, as cards in other languages are read as what they are. For the others the text has to
-        // say it. With the number it needn't say which kind of Chinese: those two are numbered differently.
+        // say it. The two kinds of Chinese share pictures and numbers in some sets: when the text can't say which kind it is, a number is
+        // only enough when no card in the other kind has the same picture and number.
         let language = top.card.language, numbered = confirmed.contains { possible.contains($0.card.language) }
-        let certain = possible.count == 1
+        let twin = script == .chinese ? chineseTwin(of: top.card, sharing: sharing) : nil
+        let certain = twin == nil && (possible.count == 1
             ? CardScript(language: language) == .latin || (numbered ? script?.fits(language) == true : script == CardScript(language: language))
-            : script != nil && script != .chinese
+            : script != nil && script != .chinese)
         if certain {
             let numbers = readable(for: top.card)
             func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
@@ -258,6 +291,10 @@ struct Languages {
             result.severalLanguages = true
             let numbered = lists.compactMap { list in confirmed.first { $0.card.language == list[0].card.language } }
             if !numbered.isEmpty { (result.candidates, result.sharing) = (numbered.sorted { $0.similarity > $1.similarity }, []) }
+            // A twin in the other kind of Chinese must be among the choices, also when its picture is a poorer match.
+            if let twin, !result.candidates.contains(where: { $0.card.id == twin.id }) && !result.sharing.contains(where: { $0.id == twin.id }) {
+                result.sharing.append(twin)
+            }
         }
         if let card = result.confirmed, card.id != top.card.id { result.sharing = own(card) }
     }

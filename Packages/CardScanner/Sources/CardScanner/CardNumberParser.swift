@@ -10,9 +10,12 @@ enum CardNumberParser {
     }
 
     // Each starts with what may not come before, so that the end of a longer word or number isn't taken for a number.
-    nonisolated(unsafe) private static let plain = #/(?:^|[^A-Za-z0-9.\/])(\d{1,3})([ab])?\s*[\/|]\s*(\d{1,3})(?!\d)/#
-    nonisolated(unsafe) private static let lettered = #/(?:^|[^A-Za-z0-9])(TG|GG|SV|RC|H)(\d{1,3})\s*[\/|]\s*(TG|GG|SV|RC|H)(\d{1,3})(?!\d)/#
-    nonisolated(unsafe) private static let asianPromo = #/(?:^|[^A-Za-z0-9])(\d{3})\s*[\/|]\s*(SV|M|S)-?P(?![A-Za-z0-9])/#
+    // The after-guard also refuses a letter: "001/30th-P" is a promo number, not "1/30".
+    nonisolated(unsafe) private static let plain = #/(?:^|[^A-Za-z0-9.\/])(\d{1,3})([ab])?\s*[\/|]\s*(\d{1,3})(?![A-Za-z0-9])/#
+    /// Gem Pack sets print four digits before the line and two after, as "2607/07".
+    nonisolated(unsafe) private static let gemPack = #/(?:^|[^A-Za-z0-9.\/])(\d{4})[\/|](\d{2})(?![A-Za-z0-9])/#
+    nonisolated(unsafe) private static let lettered = #/(?:^|[^A-Za-z0-9])(TG|GG|SV|RC|H)(\d{1,3})\s*[\/|]\s*(TG|GG|SV|RC|H)(\d{1,3})(?![A-Za-z0-9])/#
+    nonisolated(unsafe) private static let asianPromo = #/(?:^|[^A-Za-z0-9])(\d{3})\s*[\/|]\s*(SV|SM|M|S|30th)-?P(?![A-Za-z0-9])/#
     nonisolated(unsafe) private static let letters = #/(?:^|[^A-Za-z0-9])(SL|SH|AR|RT)(\d{1,2})(?![A-Za-z0-9]|\s*[\/|])/#
     nonisolated(unsafe) private static let promo = #/(?:^|[^A-Za-z0-9])(SWSH|HGSS|SM|XY|BW|DP)\s?(\d{2,3})([ab])?(?![A-Za-z0-9]|\s*[\/|])/#
 
@@ -25,6 +28,13 @@ enum CardNumberParser {
                 if t.contains("/") || t.contains("|") {
                     for m in t.matches(of: plain) {
                         if let n = Int(m.1), let total = Int(m.3) { add("\(n)\(m.2.map(String.init) ?? "")/\(total)") }
+                    }
+                    for m in t.matches(of: gemPack) {
+                        // Both the full number and the bare four digits can be what the card is filed under.
+                        if let n = Int(m.1), let total = Int(m.2) {
+                            add("\(n)/\(total)")
+                            add("\(n)")
+                        }
                     }
                     for m in t.matches(of: asianPromo) {
                         if let n = Int(m.1) { add("\(n)/\(m.2)-P") }
