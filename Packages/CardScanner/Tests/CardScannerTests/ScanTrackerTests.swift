@@ -9,11 +9,12 @@ func card(_ id: String, printed: String? = nil, pictured: Bool = true, language:
 /// - Parameters:
 ///   - sharing: cards that all have the same artwork.
 ///   - names: what is written at the top of the card.
-///   - byNumber: cards found by their printed number, with their own similarity to the frame.
+///   - byNumber: cards found by their four-digit printed number, with their own similarity to the frame.
+///   - lookedUp: cards found by any read printed number, with their own similarity; for the choices only.
 ///   - twin: for a card, any card in the other kind of Chinese with the same printed number, and its similarity to the frame.
 ///   - likeness: a card's own similarity to the frame, for one that isn't among the matches.
 private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card] = [], script: CardScript? = nil, names: [String] = [],
-                   byNumber: [(Card, Float)] = [], gemPack: [String] = [], twin: (Card) -> (Card, Float)? = { _ in nil }, likeness: (Card) -> Float? = { _ in nil }) -> FrameResult {
+                   byNumber: [(Card, Float)] = [], lookedUp: [(Card, Float)] = [], gemPack: [String] = [], twin: (Card) -> (Card, Float)? = { _ in nil }, likeness: (Card) -> Float? = { _ in nil }) -> FrameResult {
     var inOrder: [String] = [], r = FrameResult()
     for (card, _) in found where !inOrder.contains(card.language) { inOrder.append(card.language) }
     func others(_ card: Card) -> [Card] { sharing.contains(card) ? sharing.filter { $0 != card } : [] }
@@ -21,6 +22,7 @@ private func frame(_ found: [(Card, Float)], read: [String] = [], sharing: [Card
     languages.printed = read
     languages.gemPackPrinted = gemPack
     languages.byNumber = byNumber.map { Candidate(card: $0.0, similarity: $0.1) }
+    languages.lookedUp = lookedUp.map { Candidate(card: $0.0, similarity: $0.1) }
     languages.sharing = languages.top.map { others($0.card) } ?? []
     if languages.needsScript { languages.script = script }
     languages.settle(into: &r, sharing: others, twin: twin, likeness: likeness)
@@ -109,13 +111,11 @@ struct AcceptByArtwork {
 
     @Test func aNumberReadTwiceThatIsNotThisCardsBlocksIt() {
         var run = Run()
-        // The number still blocks the artwork accept, but the app must not stay silent: after a few frames it asks.
+        // The number still blocks the artwork accept. No card in the data has it, so there is no question with
+        // only wrong cards either: what main says stands, which is nothing here (the set size is known).
         #expect(run.events(frame([(a, 0.9), (b, 0.6)], read: ["9/198"]), times: 2) == [])
-        let events = run.feed(frame([(a, 0.9), (b, 0.6)]), times: 20)
-        #expect(events.map(\.0) == [10])
-        #expect(events.map(\.1) == [.choose([a])])
-        // Only once while the card stays.
         #expect(run.events(frame([(a, 0.9), (b, 0.6)]), times: 20) == [])
+        #expect(run.tracker.unknownNumber(setSizes: run.setSizes, barePrinted: run.barePrinted) == nil)
     }
 
     @Test func aNumberReadOnceDoesNot() {
@@ -916,6 +916,41 @@ struct NeverSilentWhenANumberIsRead {
         let r = frame([(a, 0.9), (b, 0.6)], read: ["9/77"])
         #expect(run.events(r, times: 40) == [])
         #expect(run.tracker.unknownNumber(setSizes: run.setSizes, barePrinted: run.barePrinted) == "9/77")
+    }
+
+    /// A regular number read twice whose card is outside the three best: looked up in the index, it is asked
+    /// about with that card first, though the picture search ranked it fourth.
+    @Test func aRegularNumberReadTwiceAsksWithTheLookedUpCardFirst() {
+        let cards = (1...5).map { card("c\($0)", printed: "\($0)/165", language: "zh-cn") }
+        let truth = cards[3]  // printed "4/165", fourth in the picture
+        var run = Run()
+        let likeness = cards.enumerated().map { ($0.element, 0.95 - 0.01 * Float($0.offset)) }
+        let r = frame(likeness, read: ["4/165"], script: .simplified, lookedUp: [(truth, 0.80)])
+        #expect(r.confirmed == nil)
+        let events = run.feed(r, times: 40)
+        #expect(events.map(\.0) == [12])
+        // The looked-up card first, then the picture matches (all within the tie margin here).
+        #expect(events.map(\.1) == [.choose([truth, cards[0], cards[1], cards[2], cards[4]])])
+        #expect(run.events(r, times: 40) == [])
+    }
+
+    /// A looked-up regular number never confirms a card by itself, though its picture is within reach: only the
+    /// four-digit lookups may confirm. It is still shown among the choices.
+    @Test func aLookedUpRegularNumberNeverConfirms() {
+        let top = card("t", printed: "1/165", language: "zh-cn"), other = card("o", printed: "4/165", language: "zh-cn")
+        let r = frame([(top, 0.90)], read: ["4/165"], script: .simplified, lookedUp: [(other, 0.85)])
+        #expect(r.confirmed == nil)
+        #expect(r.readCards.map(\.card) == [other])
+    }
+
+    /// Only a card in a language that fits the script that was read is shown: a looked-up card in another
+    /// language gives no question, rather than one with only wrong cards.
+    @Test func aLookedUpCardInAnotherLanguageGivesNoQuestion() {
+        let top = card("t", printed: "1/165", language: "zh-cn"), japanese = card("j", printed: "4/165", language: "ja")
+        var run = Run()
+        let r = frame([(top, 0.90)], read: ["4/165"], script: .simplified, lookedUp: [(japanese, 0.85)])
+        #expect(r.readCards.isEmpty)
+        #expect(run.events(r, times: 40) == [])
     }
 
     /// A rival's number read in an earlier frame blocks the accept, though every later frame reads only the read

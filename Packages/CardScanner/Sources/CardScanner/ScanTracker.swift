@@ -237,13 +237,15 @@ public struct ScanTracker: Sendable {
             return n.value >= 2 || (n.key.contains(" ") && n.key.split(separator: " ").first != code)
         }
         if contradicted && !numbered {
-            // Don't accept on the artwork alone, but never stay silent either: when no message is shown, ask after
-            // a few frames, with the card whose number was read first, then the cards the picture points to.
-            guard attemptFrames >= Self.chooseFrames, foreign == nil, samePicture.isEmpty,
-                  unknownNumber(setSizes: setSizes, barePrinted: barePrinted) == nil else { return .none }
+            // Don't accept on the artwork alone, but never stay silent either, when the card is one we have: after
+            // a few frames, ask, with the card whose number was read first, then the cards the picture points to.
+            // When no card in the data has the read number there is no question with only wrong cards: what main
+            // says then stands (the message about a set that isn't here, when the number shows it, else nothing).
             let read = unique(r.readCards.map(\.card) + (r.candidates.map(\.card) + r.sharing).filter { card in
                 card.printed.map(r.printed.contains) == true
             })
+            guard !read.isEmpty, attemptFrames >= Self.chooseFrames, foreign == nil, samePicture.isEmpty,
+                  unknownNumber(setSizes: setSizes, barePrinted: barePrinted) == nil else { return .none }
             let choices = unique(read + ties + r.sharing)
             settled = Set(alike + choices.map(\.id))
             endAttempt(now)

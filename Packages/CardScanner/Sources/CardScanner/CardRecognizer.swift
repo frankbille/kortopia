@@ -13,8 +13,9 @@ public struct FrameResult: Sendable {
     /// The card whose printed number was read and whose artwork also looks right.
     public var confirmed: Card?
     /// Cards whose printed number was read, with their own similarity to the frame, whatever rank the picture
-    /// search gave them: among the near matches, or looked up by number (Gem Packs). Being too far behind to
-    /// confirm gates accepting them, not asking about them.
+    /// search gave them: among the near matches, or looked up by number. Only a language that fits the script
+    /// that was read, if one was read. Being too far behind to confirm gates accepting them, not asking about
+    /// them; a looked-up regular number never confirms by itself.
     public var readCards: [Candidate] = []
     /// Cards with the same artwork as the confirmed card, or else the best match.
     public var sharing: [Card] = []
@@ -137,13 +138,15 @@ public final class CardRecognizer: Sendable {
             result.scriptMs = Self.now() - t
         }
         t = Self.now()
-        // A number with four digits before the line names one card per set, whatever rank the picture search gave it:
-        // look those cards up and compare them with the frame itself.
-        for number in gemPackRead {
+        // Every read number is looked up, so that a card ranked below the three best can still be shown among the
+        // choices when no card is confirmed. Only the numbers with four digits before the line (Gem Packs) may
+        // confirm a card; a looked-up regular number is for the choices only.
+        for number in languages.printed {
             for card in index.cardsPrinted(number) where !without.contains(card.id) {
-                if let similarity = index.similarity(of: card, art: prints[best.crop].art, full: prints[best.crop].full) {
-                    languages.byNumber.append(Candidate(card: card, similarity: similarity))
-                }
+                guard let similarity = index.similarity(of: card, art: prints[best.crop].art, full: prints[best.crop].full) else { continue }
+                let candidate = Candidate(card: card, similarity: similarity)
+                languages.lookedUp.append(candidate)
+                if gemPackRead.contains(number) { languages.byNumber.append(candidate) }
             }
         }
         func twin(_ card: Card) -> (Card, Float)? {

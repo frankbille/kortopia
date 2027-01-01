@@ -100,6 +100,9 @@ struct Languages {
     /// Cards found by their printed number in the index, with their own similarity to the frame. Only for numbers with
     /// four digits before the line (Gem Packs), which name one card per set, whatever rank the picture search gave them.
     var byNumber: [Candidate] = []
+    /// Cards found by their printed number in the index, with their own similarity to the frame. Only for the
+    /// choices: what confirms a card is unchanged, and only the four-digit lookups (`byNumber`) may confirm.
+    var lookedUp: [Candidate] = []
     /// Cards with the same artwork as the best match, in any language.
     var sharing: [Card] = []
     var script: CardScript?
@@ -259,18 +262,26 @@ struct Languages {
         guard let top = result.candidates.first, let best = self.top else { return }
         // The cards whose number was read: among the near matches and the cards found by their number, in a language
         // that is still possible, whatever rank the picture search gave them. Too far behind to confirm gates
-        // accepting them, not asking about them.
+        // accepting them, not asking about them. Looked-up cards are only for the choices, and only in a language
+        // that fits the script that was read, if one was read.
         let numbers = readable(for: top.card)
         func read(_ card: Card) -> Bool { card.printed.map(numbers.contains) == true }
         let found = (lists.flatMap(Self.near) + byNumber.filter { possible.contains($0.card.language) }).sorted { $0.similarity > $1.similarity }
-        result.readCards = found.filter { read($0.card) }
+        // The cards with the read number, looked up in the index: shown among the choices when no card is
+        // confirmed, the most alike first. Only a language that fits the script that was read, if one was read.
+        var readCards = found.filter { read($0.card) }
+        for candidate in lookedUp where read(candidate.card) && (script.map { $0.fits(candidate.card.language) } ?? true)
+            && !readCards.contains(where: { $0.card.id == candidate.card.id }) {
+            readCards.append(candidate)
+        }
+        result.readCards = readCards.sorted { $0.similarity > $1.similarity }
         // What the text is written with has ruled out the languages where cards look much more like it, so the one that is left doesn't have it.
         // Its number may still say that it does, if the picture isn't too far off.
         // A language that has a card with the same picture has it after all: only this one's picture is a poorer one there.
         // A number read with four digits before the line says so too: it names one card per set, looked up by number,
         // so it is asked about rather than ruled out. A number that only fits a near match may be another card's.
-        let lookedUp = byNumber.contains { possible.contains($0.card.language) && read($0.card) }
-        if !lookedUp, best.similarity - top.similarity >= Self.artworkBehind, !confirmed.contains(where: { possible.contains($0.card.language) }),
+        let lookedUpNumber = byNumber.contains { possible.contains($0.card.language) && read($0.card) }
+        if !lookedUpNumber, best.similarity - top.similarity >= Self.artworkBehind, !confirmed.contains(where: { possible.contains($0.card.language) }),
            !self.sharing.contains(where: { possible.contains($0.language) }) {
             result.outdone = true
             return
