@@ -28,3 +28,12 @@ func addCopy(_ database: PortfolioDatabase, _ card: Card, _ version: String = "n
 extension Portfolio {
     func copy(_ id: String) -> PortfolioCopy? { entries.flatMap(\.copies).first { $0.id == id } }
 }
+
+/// A made up price for the normal version of card sv01-001 with this grade.
+func slab(_ grading: Grading = psa(), _ amount: Int = 2500, card: String = "en/sv01-001", version: String = "normal", source: String = "slabsales",
+          currency: String = "USD", day: String = "2030-06-15") -> GradedPrice {
+    GradedPrice(key: .init(cardID: card, version: version, company: grading.company, grade: grading.grade), source: source, currency: currency,
+                day: Day(day)!, amount: amount)
+}
+
+func dollar(_ perEuro: Double, on day: String = "2030-06-15") -> ExchangeRates { ExchangeRates(day: Day(day)!, rates: ["USD": perEuro]) }

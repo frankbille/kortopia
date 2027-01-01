@@ -99,7 +99,7 @@ struct PriceTexts {
 }
 
 struct DifferenceTexts {
-    private func text(_ code: String, _ perEuro: Double, _ a: Int, _ b: Int) -> String {
+    private func text(_ code: String, _ perEuro: Double, _ a: Double, _ b: Double) -> String {
         let text = PriceText(currency: ShownCurrency(code: code, perEuro: perEuro), locale: Locale(identifier: "en_US"))
         return text.inShownCurrency(text.difference(a, b))
     }

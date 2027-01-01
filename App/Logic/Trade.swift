@@ -19,9 +19,12 @@ final class Trade {
 
         struct Half: Equatable {
             var rows: [Row] = []
-            var cents = 0
+            /// In euro.
+            var cents = 0.0
             /// Cards without a price, so not in `cents`.
             var unpriced = 0
+            /// As `Portfolio.Worth.sources`.
+            var sources: Set<String> = []
         }
 
         var ours = Half(), theirs = Half()
@@ -493,7 +496,7 @@ final class Trade {
     private func rows(_ cards: [TradeCard]) -> [Comparison.Row] {
         cards.map {
             Comparison.Row(card: $0,
-                           worth: portfolio.worth(of: $0.card.id, version: $0.version, condition: $0.condition, graded: $0.grading != nil),
+                           worth: portfolio.price(of: $0.card.id, version: $0.version, condition: $0.condition, grading: $0.grading)?.worth,
                            known: portfolio.prices[$0.card.id] != nil)
         }
     }
@@ -505,7 +508,12 @@ final class Trade {
         for row in rows(cards) {
             var half = comparison[row.card.side]
             half.rows.append(row)
-            if let worth = row.worth { half.cents += worth.cents } else { half.unpriced += 1 }
+            if let worth = row.worth {
+                half.cents += worth.cents
+                half.sources.formUnion(worth.sources)
+            } else {
+                half.unpriced += 1
+            }
             if row.card.side == .ours { comparison.ours = half } else { comparison.theirs = half }
         }
         return comparison

@@ -96,6 +96,7 @@ struct SetView: View {
                 ValueSummary(totals: totals, font: .title2.bold(),
                              counted: totals.cards == owned ? Text("\(totals.cards) cards")
                                  : Text("\(totals.cards) cards, counting every copy"))
+                PriceCredits(sources: totals.sources).padding(.top, -8)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,10 +118,10 @@ struct SetView: View {
         let all = item.entries.flatMap(\.copies)
         return CardCell(card: item.card, detail: detail, versions: versions, value: CardCell.value(worth, known: known, priceText), quantity: item.quantity,
                         checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
-                        graded: portfolio.gradings.badge(all), priced: worth != nil,
+                        graded: portfolio.gradings.badge(all), asUngraded: worth?.asUngraded == true,
                         spoken: CardLabel.list(item.card.spokenName, [detail, CardCell.spoken(worth, known: known, priceText)]),
                         state: item.owned ? CardCell.state([String(localized: "You have \(item.quantity)"), versions].compactMap(\.self).joined(separator: ", "),
-                                                          all.contains { $0.grading != nil } ? all : copies, portfolio.gradings, priced: worth != nil)
+                                                          all.contains { $0.grading != nil } ? all : copies, portfolio.gradings, asUngraded: worth?.asUngraded == true)
                             : Text("Missing"))
     }
 }

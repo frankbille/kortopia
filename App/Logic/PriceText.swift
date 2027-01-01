@@ -39,17 +39,19 @@ struct PriceText: Equatable {
     }
 
     /// Cents in euro as an amount in the currency it is shown in, to draw with.
-    func shown(_ cents: Int) -> Double { Double(cents) / 100 * currency.perEuro }
+    func shown(_ cents: Int) -> Double { shown(exactly: Double(cents)) }
+
+    private func shown(exactly cents: Double) -> Double { cents / 100 * currency.perEuro }
 
     /// What is between two sums in cents, as they are shown: each is rounded to the currency's decimals first, so that the numbers on the
     /// screen add up.
-    func difference(_ a: Int, _ b: Int) -> Double {
+    func difference(_ a: Double, _ b: Double) -> Double {
         let english = Locale(identifier: "en_US_POSIX")
         // As many as the currency is written with: a yen has none.
         let digits = 0.0.formatted(.currency(code: currency.code).locale(english)).split(separator: ".").dropFirst().first?.count(where: \.isNumber) ?? 0
         // Rounded as the text is.
         let style = FloatingPointFormatStyle<Double>(locale: english).precision(.fractionLength(digits)).grouping(.never)
-        func rounded(_ cents: Int) -> Double { Double(shown(cents).formatted(style)) ?? shown(cents) }
+        func rounded(_ cents: Double) -> Double { Double(shown(exactly: cents).formatted(style)) ?? shown(exactly: cents) }
         return rounded(a) - rounded(b)
     }
 
@@ -87,14 +89,20 @@ struct PriceText: Equatable {
 
     /// What a part of an entry's worth is made of, such as "55% of €8.47 each". Nil: its amount says it all.
     func explanation(_ part: Portfolio.WorthPart) -> String? {
-        let price = euro(Double(part.price) / 100)
-        if part.graded {
-            return part.count > 1 ? String(localized: "\(price) each · price of a card that isn't graded")
-                : String(localized: "Price of a card that isn't graded")
+        let price = euro(part.copy.price / 100), several = part.count > 1
+        switch part.copy.basis {
+        case .usual:
+            return several ? String(localized: "\(price) each") : nil
+        case .condition(let share):
+            let percent = (Double(share) / 100).formatted(.percent.locale(locale))
+            return several ? String(localized: "\(percent) of \(price) each") : String(localized: "\(percent) of \(price)")
+        case .grade(_, let day):
+            // On one line, whatever comes before it.
+            let day = Self.day(day.date).replacing(" ", with: "\u{a0}")
+            return several ? String(localized: "\(price) each · price for this grade from \(day)") : String(localized: "Price for this grade from \(day)")
+        case .asUngraded:
+            return several ? String(localized: "\(price) each · price of a card that isn't graded") : String(localized: "Price of a card that isn't graded")
         }
-        guard let share = part.share else { return part.count > 1 ? String(localized: "\(price) each") : nil }
-        let percent = (Double(share) / 100).formatted(.percent.locale(locale))
-        return part.count > 1 ? String(localized: "\(percent) of \(price) each") : String(localized: "\(percent) of \(price)")
     }
 
     /// The day in UTC, wherever the phone is.

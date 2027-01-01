@@ -182,6 +182,42 @@ public final class PortfolioDatabase: Sendable {
         migrator.registerMigration("v6") { db in
             try db.alter(table: "tradeCard") { t in t.add(column: "stamp", .text) }
         }
+        migrator.registerMigration("v7") { db in
+            // The prices for a company and a grade. With the portfolio and not with the other prices: they say which cards are in it.
+            try db.create(table: "gradedPrice", options: .withoutRowID) { t in
+                for column in ["cardID", "version", "company", "grade", "source", "currency"] { t.column(column, .text).notNull() }
+                t.column("day", .integer).notNull()
+                t.column("market", .integer)
+                t.column("low", .integer)
+                t.column("round", .integer).notNull()
+                t.primaryKey(["cardID", "version", "company", "grade", "source", "currency"])
+            }
+            // The round becomes a part of the key, so that days that all come once more are kept beside the ones that are shown.
+            try db.rename(table: "portfolioDay", to: "portfolioDayBefore")
+            try db.create(table: "portfolioDay", options: .withoutRowID) { t in
+                t.column("round", .integer).notNull()
+                t.column("source", .text).notNull()
+                t.column("currency", .text).notNull()
+                t.column("day", .integer).notNull()
+                t.column("value", .integer).notNull()
+                t.column("fromPrices", .integer)
+                // What the graded copies were worth, as JSON. Nil: nothing counted with a price for its grade.
+                t.column("graded", .text)
+                t.primaryKey(["round", "source", "currency", "day"])
+            }
+            // Was it cut off while all came once more, then some of the days there are from after that. It begins again, and until then they are shown as before.
+            var position = try FeedPosition.read(db, SyncedData.values.name)
+            let again = position.fetchingAll && position.complete
+            if again {
+                position.cursor = nil
+                try position.save(db, SyncedData.values.name)
+            }
+            try db.execute(sql: """
+                INSERT INTO portfolioDay (round, source, currency, day, value, fromPrices)
+                SELECT ?, source, currency, day, value, fromPrices FROM portfolioDayBefore
+                """, arguments: [again ? position.round - 1 : position.round])
+            try db.drop(table: "portfolioDayBefore")
+        }
         return migrator
     }
 
@@ -301,16 +337,29 @@ public final class PortfolioDatabase: Sendable {
 
     // MARK: The value of each day
 
-    /// Oldest first, in euro. None until all of them have come once: half a history would show changes that never were.
+    /// Oldest first, as the server has them. None until all of them have come once: half a history would show changes that never were.
     public func days() throws -> [PortfolioDay] { try db.read { try Self.days($0) } }
 
     /// The same without holding up the caller.
     public func currentDays() async throws -> [PortfolioDay] { try await db.read { try Self.days($0) } }
 
     private static func days(_ db: Database) throws -> [PortfolioDay] {
-        guard try FeedPosition.read(db, SyncedData.values.name).complete else { return [] }
-        let rows = try Row.fetchAll(db, sql: "SELECT day, value, fromPrices FROM portfolioDay WHERE source = 'cardmarket' AND currency = 'EUR' ORDER BY day")
-        return rows.map { PortfolioDay(day: Day(number: $0["day"]), value: $0["value"], fromPrices: $0["fromPrices"]) }
+        guard let round = try shownRound(db) else { return [] }
+        let rows = try Row.fetchAll(db, sql: """
+            SELECT day, value, fromPrices, graded FROM portfolioDay WHERE round = ? AND source = 'cardmarket' AND currency = 'EUR' ORDER BY day
+            """, arguments: [round])
+        let decoder = JSONDecoder()
+        return rows.map { row in
+            let graded = (row["graded"] as String?).flatMap { try? decoder.decode([PortfolioDay.Graded].self, from: Data($0.utf8)) }
+            return PortfolioDay(day: Day(number: row["day"]), value: row["value"], fromPrices: row["fromPrices"], graded: graded ?? [])
+        }
+    }
+
+    /// The days that are shown: while all of them come once more, the ones from before. Nil: they have never all come.
+    private static func shownRound(_ db: Database) throws -> Int? {
+        let position = try FeedPosition.read(db, SyncedData.values.name)
+        guard position.complete else { return nil }
+        return try position.fetchingAll ? Int.fetchOne(db, sql: "SELECT MAX(round) FROM portfolioDay WHERE round < ?", arguments: [position.round]) : position.round
     }
 
     /// For previews and tests: these in place of all there were, as when they have come from the server.
@@ -318,10 +367,54 @@ public final class PortfolioDatabase: Sendable {
         try db.write { db in
             try db.execute(sql: "DELETE FROM portfolioDay")
             for day in days {
-                try db.cachedStatement(sql: "INSERT INTO portfolioDay (source, currency, day, value, fromPrices, round) VALUES ('cardmarket', 'EUR', ?, ?, ?, 1)")
-                    .execute(arguments: [day.day.number, day.value, day.fromPrices])
+                try db.cachedStatement(sql: """
+                    INSERT INTO portfolioDay (round, source, currency, day, value, fromPrices, graded) VALUES (1, 'cardmarket', 'EUR', ?, ?, ?, ?)
+                    """).execute(arguments: [day.day.number, day.value, day.fromPrices, Self.saved(day.graded)])
             }
             try FeedPosition(cursor: nil, round: 1, fetchingAll: false, complete: true).save(db, SyncedData.values.name)
+        }
+    }
+
+    /// As the column has them. The same ones are always the same text.
+    static func saved(_ graded: [PortfolioDay.Graded]) throws -> String? {
+        guard !graded.isEmpty else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return String(decoding: try encoder.encode(graded.sorted { ($0.source, $0.currency) < ($1.source, $1.currency) }), as: UTF8.self)
+    }
+
+    // MARK: The prices for graded cards
+
+    /// Of every company and grade that the server has a price for, also of cards that have left the portfolio since.
+    public func gradedPrices() throws -> GradedPrices { try db.read { try Self.gradedPrices($0) } }
+
+    private static func gradedPrices(_ db: Database) throws -> GradedPrices {
+        let rows = try Row.fetchCursor(db, sql: "SELECT cardID, version, company, grade, source, currency, day, market, low FROM gradedPrice")
+        var prices: [GradedPrice] = []
+        while let row = try rows.next() {
+            guard let amount: Int = row[7] ?? row[8] else { continue }
+            prices.append(GradedPrice(key: .init(cardID: row[0], version: row[1], company: row[2], grade: row[3]), source: row[4], currency: row[5],
+                                      day: Day(number: row[6]), amount: amount))
+        }
+        return GradedPrices(prices)
+    }
+
+    /// Something is, or was, priced in another currency than euro: then the rates of earlier days are needed.
+    func needsRateHistory() async throws -> Bool {
+        try await db.read { db in
+            try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM gradedPrice) OR EXISTS (SELECT 1 FROM portfolioDay WHERE graded IS NOT NULL)")!
+        }
+    }
+
+    /// For previews and tests: these in place of all there were.
+    public func store(_ prices: [GradedPrice]) throws {
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM gradedPrice")
+            for price in prices {
+                try db.execute(sql: "INSERT INTO gradedPrice VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)",
+                               arguments: [price.key.cardID, price.key.version, price.key.company, price.key.grade, price.source, price.currency,
+                                           price.day.number, price.amount])
+            }
         }
     }
 

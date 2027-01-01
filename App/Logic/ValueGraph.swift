@@ -41,6 +41,10 @@ struct ValueGraph: Equatable {
 
     /// Oldest first. There is always one, the value now.
     let points: [Point]
+    /// The value now as the rest of the app has it, in cents, which aren't always whole: see `CopyPrice.price`.
+    let now: Double
+    /// Who the prices for a grade come from that are in the value of a day here, also of one before they were gone.
+    var sources: Set<String> = []
     /// The period that is shown: all, when what the user chose is longer than there are days for.
     let period: ValuePeriod
     /// Those that show something different from each other. Empty when there is nothing to choose.
@@ -49,8 +53,12 @@ struct ValueGraph: Equatable {
     /// - Parameters:
     ///   - now: what the portfolio is worth with the prices on the phone, in cents.
     ///   - priceDay: the day of those prices. Nil: not known.
+    ///   - byRates: what the exchange rates alone have done since a day to what was worth something in another currency, in cents. It counts as prices.
     ///   - newCards: what the copies added after a day are worth now, in cents.
-    init(_ days: [PortfolioDay], now: Int, priceDay: Day?, today: Day, period chosen: ValuePeriod, newCards: (Day) -> Int) {
+    init(_ days: [PortfolioDay], now exactly: Double, priceDay: Day?, today: Day, period chosen: ValuePeriod, byRates: (PortfolioDay) -> Int = { _ in 0 },
+         newCards: (Day) -> Int) {
+        self.now = exactly
+        let now = Int(exactly.rounded())
         // A day with newer prices than the phone has would be a step up and down again before the value now.
         let known = priceDay.map { last in days.filter { $0.day <= last } } ?? days
         let last = known.last
@@ -59,11 +67,11 @@ struct ValueGraph: Equatable {
 
         var steps = known.filter { $0.day < today }.map { ($0.day, value: $0.value, prices: $0.fromPrices ?? 0) }
         if let last, !steps.isEmpty {
-            let prices = if last.day == today { last.fromPrices ?? 0 }
+            let prices = if last.day == today { (last.fromPrices ?? 0) + byRates(last) }
                 // The prices are newer than the days. What the phone can tell is which copies are new, but not which are gone.
                 // It doesn't last: `SyncModel.behind` asks for the days again.
                 else if let priceDay, priceDay > last.day { now - last.value - newCards(last.day) }
-                else { 0 }
+                else { byRates(last) }
             steps.append((today, now, prices))
         } else {
             steps = [(today, now, 0)]
@@ -85,6 +93,9 @@ struct ValueGraph: Equatable {
         }
         self.points = points
     }
+
+    /// The value at a point in euro. At the last one it is the total beside the graph, to the last decimal in any currency.
+    func euro(at point: Point) -> Double { (point == points.last ? now : Double(point.value)) / 100 }
 
     /// From the first point to this one.
     func change(to point: Point) -> Change {

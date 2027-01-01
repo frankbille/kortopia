@@ -33,7 +33,7 @@ private func add(_ owned: Portfolio, _ number: Int = 1, _ conditions: String...)
     return entry
 }
 
-private func worth(_ cents: Int, _ calculated: Bool) -> Portfolio.Worth { Portfolio.Worth(cents: cents, calculated: calculated) }
+private func worth(_ cents: Int, _ calculated: Bool) -> Portfolio.Worth { Portfolio.Worth(cents: Double(cents), calculated: calculated) }
 
 struct WorthOfCopies {
     @Test func eachCopyInItsOwnCondition() throws {
@@ -111,12 +111,13 @@ struct WorthParts {
     @Test func oneForEachLineBestFirst() throws {
         let owned = try priced([euro(8.47)])
         let entry = add(owned, 1, "", "light-played", "near-mint", "light-played", "psa-10")
-        let parts = owned.lines(of: entry.card.id).compactMap(owned.part)
+        let lines = owned.lines(of: entry.card.id), parts = lines.compactMap(owned.part)
+        #expect(lines.map(\.condition) == ["near-mint", "light-played", "psa-10", ""])
         #expect(parts == [
-            .init(code: "near-mint", count: 1, price: 847, each: 847, share: nil, graded: false),
-            .init(code: "light-played", count: 2, price: 847, each: 466, share: 55, graded: false),
-            .init(code: "psa-10", count: 1, price: 847, each: 847, share: nil, graded: false),
-            .init(code: "", count: 1, price: 847, each: 847, share: nil, graded: false),
+            .init(count: 1, copy: CopyPrice(price: 847, cents: 847, basis: .usual)),
+            .init(count: 2, copy: CopyPrice(price: 847, cents: 466, basis: .condition(55))),
+            .init(count: 1, copy: CopyPrice(price: 847, cents: 847, basis: .usual)),
+            .init(count: 1, copy: CopyPrice(price: 847, cents: 847, basis: .usual)),
         ])
         #expect(parts.map(\.cents) == [847, 932, 847, 847])
         #expect(parts.reduce(0) { $0 + $1.cents } == owned.worth(of: entry)?.cents)
@@ -166,7 +167,7 @@ struct WorthTexts {
 
     @Test func whatAPartIsMadeOf() {
         func text(_ count: Int, _ share: Int?, _ prices: PriceText) -> String? {
-            prices.explanation(.init(code: "light-played", count: count, price: 847, each: share == nil ? 847 : 466, share: share, graded: false))
+            prices.explanation(.init(count: count, copy: CopyPrice(price: 847, cents: share == nil ? 847 : 466, basis: share.map { .condition($0) } ?? .usual)))
         }
         let percent = 0.55.formatted(.percent.locale(danish.locale))
         #expect(text(1, 55, english) == "55% of €8.47")

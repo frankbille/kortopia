@@ -44,6 +44,9 @@ struct TradeBoard: View {
             Divider()
             SideList(trade: model.trade, side: side, rows: half.rows, moveFirst: side == .theirs)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            if !PriceCredit.of(half.sources).isEmpty {
+                PriceCredits(sources: half.sources).dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 16).padding(.vertical, 12)
+            }
         }
         .background(Self.card)
         .overlay(alignment: .top) { side.color.frame(height: 4) }

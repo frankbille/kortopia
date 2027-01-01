@@ -46,7 +46,8 @@ Settled with the owner or learned the hard way; don't undo them by accident.
   Without a connection a card whose picture isn't on the phone shows its name and number.
 - **What the scanner needs comes from the server**, the cards and their fingerprints, and is kept on the phone: once it has come, scanning works without
   a connection.
-- **Prices**: Cardmarket's trend in euro, else its lowest offer, as the server has them. There are no other prices in the app.
+- **Prices**: Cardmarket's trend in euro, else its lowest offer, as the server has them. A graded copy has the price for its own company and grade instead, when the phone has one.
+  See "Prices for graded cards".
   - **Shown in the currency the user wants**, with the European Central Bank's rates. They are stored, added up and compared in euro. See "The currency prices are shown in".
   - A copy with a condition is worth a share of it. See "What a copy is worth".
   - "–" is a price that hasn't come yet. "No price" is said only when all prices have come and there is none.
@@ -82,7 +83,7 @@ meanwhile harms nothing. Only `pictures` and what a deletion that was cut off ha
 in the same folder, and the portfolio, what waits to be sent and the saved scans are elsewhere. `PictureDeletionTests` compares every other file before and after.
 On a Mac, 40,000 pictures take 1 second to count and 6 to delete. Neither makes a download or the scanner wait.
 
-**The sync** (`Sync/SyncEngine`): the portfolio, then its value for each day, then prices, cards and fingerprints in English, so that scanning can begin, and then
+**The sync** (`Sync/SyncEngine`): the portfolio, then the prices for its graded cards and its value for each day, then prices, cards and fingerprints in English, so that scanning can begin, and then
 the same for the other languages, page by page. Each page is saved together with the cursor that says how far
 it came, so it can be cut off anywhere and goes on from there. **Another kind of data** is one more
 `Feed` with its table. The exchange rates aren't one: they are a single small
@@ -106,7 +107,7 @@ answer, asked for with its ETag, and take the place of the ones before. They are
 - A new user on the server with the same name is another user. When a server has been set up from nothing, the phone has the only copy, and the app says so.
 
 **How long it takes** (on a Mac, the app's own code, a server with 25,000 invented cards, 40,000 prices and 2,000 copies): the first sync is 52
-requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 5 requests and less than 1 KB, and a day's
+requests and 1 MB, 0.7 seconds on the same Mac and 5 seconds when every answer takes 60 ms longer. Without anything new it is 6 requests and less than 1 KB, and a day's
 new prices are about 130 KB. While the first one runs, the main thread never waited more than 0.3 ms for it, adding a card took 12 ms at most (6 without), and
 the scanner was not slower.
 
@@ -186,7 +187,9 @@ A copy with a condition is worth a share of the usual price. The rule is the ser
 ["What a copy is worth"](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md), and so are the shares. Where they come from, and how far off they can be, is in
 ["The price for a condition"](https://github.com/frankbille/kortopia-server/blob/main/docs/DECISIONS.md#the-price-for-a-condition).
 
-- **The rule is in one place**, `ConditionShares` in KortopiaKit, and does exactly what the server does for the value of each day: whole cents, each copy rounded up by itself, then added up. If they differ by a cent, it is a mistake.
+- **What a copy is worth is decided in one place**, `Portfolio.price(of:)` (`App/Logic/CopyPrice.swift`): how much, which price it follows from, whether that is for its grade, from which day and from whom. The portfolio, the sets,
+  the card's page, both sides of a trade, every total and the last point of the graph ask it. Put a new rule there, and nowhere else.
+- **The share is worked out in one place**, `ConditionShares` in KortopiaKit, and does exactly what the server does for the value of each day: whole cents, each copy rounded up by itself, then added up. If they differ by a cent, it is a mistake.
 - **The app has no shares of its own.** They come with every answer to `/portfolio/sync` and are saved together with the copies and the cursor. Other shares alone count as a change of the portfolio, so all values follow at once. Without
   any, before the first sync or with an older server, every copy has the price as it is. The ones in `SampleData` are only for previews.
 - The price that was fetched is never changed, and only copies we have follow their condition: a scan, a choice, a preview and a card missing from a set show the price as it is.
@@ -225,10 +228,33 @@ A company has judged the card, given it a grade and sealed it in a case, a slab.
 - **When the field goes missing**, the list and the gradings stay. When it is back, a grading that the server has lost is sent again. So one that another device took away just then can come back, which is better than losing it.
 - **A code that isn't in the list** is shown as it is ("moss 11"), counts as graded and is kept. It can only be exchanged for one that is in the list.
 - **The condition is kept** but doesn't count and isn't shown, and is back when the grading is taken away. "All 5 cards" sets the condition of those that aren't graded.
-- **It is worth the price as it is**, without a share for its condition. Wherever that is shown, the app says that it is the price of a card that isn't graded. Only totals don't.
+- **It is worth the price for its company and grade**, and without one the ordinary price as it is. It never gets a share for its condition. Where it is the ordinary price, the app says that it is that of a card that isn't graded. Only totals don't.
 - **It is for one copy.** On a line of several alike it is the newest. Slabs with different numbers have lines of their own, and "+" on one adds a copy with its grade and never its number.
 - **Few taps**: the company that most of the user's slabs are from is chosen beforehand, and all grades show at once. The grade never is chosen beforehand: "10" of one company isn't "10" of another.
 - `GradingList` has the names and the company's own words for the grade. The slab is drawn as below.
+
+### Prices for graded cards
+
+The server has prices for some cards in a certain grade, and gives the phone those of the cards in the portfolio (`/portfolio/graded-prices`, `GradedPriceFeed`). Its documentation has
+[how they work](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md#prices-for-graded-copies) and
+[why](https://github.com/frankbille/kortopia-server/blob/main/docs/DECISIONS.md#prices-for-graded-cards).
+
+- **Only for that very card, version, company and grade.** Never one from another grade or company, and nothing is worked out from the others: then it is the ordinary price, and the app says so.
+- **They are the user's**, kept in the portfolio's database (`gradedPrice`) because they say which cards are in it. So they go when the user signs out, and the next user never sees them.
+- **All grades of a card come**, so a copy that is graded, or gets another grade, follows at once and without a connection. They are asked for after every change too, for a card that was just added.
+- **A price of a card that has left the portfolio stays** on the phone. When the card comes back, all its prices do too, also the ones that are gone, which then have no amount.
+- **They come in dollars.** The server converts nothing. The app makes them euro with the newest rate, not rounded, so that with dollars chosen one is shown exactly as it came. Without a rate for the currency the copy has the ordinary price, with the note: no rate is made up.
+- **They are renewed every few days.** So the card's page says from which day one is, and the help behind the question mark says that some days old is normal. It is never marked as a fault.
+- **In a trade** the card means a copy of ours, which has its price for the grade along. What the other person gives can't be graded there, so it has the ordinary price.
+- **An older server** answers 404. Then there are none, and graded copies have the ordinary price as before. It is asked again with everything else, not after each change.
+- **Two sources for the same grade**: the first by name counts, as at the server.
+
+**Who they are from has to be said** (`PriceCredit`, `PriceCredits`). [PokeInvest's terms](https://www.pokeinvest.io/terms) ask for "Prices by PokeInvest" with a link to its page, on the screen where its prices are.
+
+- It follows from the source that the server names with the price. **The app knows `pokeinvest`**, so `kortopia-sync` has to deliver under exactly that name. A price from a source that the app doesn't know is shown without any credit: add the source in
+  `PriceCredit` before the server gets prices from it.
+- It is there only when such a price counts in something on the screen: under the value of the portfolio (also when only days in its graph count with one) and of a set, under the copies on the card's page, in a trade, and on the card opened from one.
+- The words are theirs, so they aren't translated. VoiceOver reads them as English. No logo.
 
 **The slab on the card's page** (`SlabLabel`, `SlabDesign`, `SlabView`, `CopyChoice`, `ChipText`). The large picture shows one copy: the slab when its line is graded,
 the card's picture as before otherwise. Opening the page shows the first line of the version that was tapped, else the first graded line, else the
@@ -269,13 +295,13 @@ That it is found there doesn't prove anything, as labels are copied. So the app 
 
 - The guess is a copy that isn't graded, as long as there is one. The user chooses a slab where the condition is chosen.
 - A slab never goes out in place of a card that isn't one, nor the other way round, nor one slab in place of another. If it is gone, the overview says so and it stays as it is.
-- The undo puts it back with its grading. On their side nothing can be graded: that is done on the card's page after the trade, and the price is the same.
+- The undo puts it back with its grading. On their side nothing can be graded: that is done on the card's page after the trade.
 
 ## The value over time
 
 At the top of the portfolio (`ValueView`): the value now, what prices and what cards have changed since the period began, and a graph. The server works out each day,
 and [its documentation](https://github.com/frankbille/kortopia-server/blob/main/docs/API.md#the-value-of-each-day) says what is in one. The phone keeps them in the portfolio's own
-database (`portfolioDay`), so they belong to the user and go when they sign out. All sources and currencies are kept, and Cardmarket's in euro are shown.
+database (`portfolioDay`), so they belong to the user and go when they sign out. All sources and currencies are kept, and Cardmarket's in euro are shown, together with what graded copies were worth.
 
 **The last point is the value now**, the app's own (`Portfolio.totals`), and never the server's value for today. `ValueGraph` puts the two together:
 
@@ -286,6 +312,10 @@ database (`portfolioDay`), so they belong to the user and go when they sign out.
 - **The prices have come, but not the days**: the copies added after the last day are cards, and the rest is prices. A copy that was removed meanwhile counts as prices until the days come. It
   is seldom so and doesn't last: the days are asked for before the prices, and again after 3, 15 and 60 seconds when they are behind (`SyncModel.behind`).
 - **What the phone can't tell**: when prices for the same day are delivered twice and only the prices or only the days have come, the difference is in "Cards" until the other has. The line is right all the while.
+- **What graded copies with a price for their grade were worth** comes as parts of the day (`PortfolioDay.graded`), in the currency of those prices, and is asked for with `graded=true`. The app makes them euro and adds them up
+  (`PortfolioDay.inEuro`). The day a copy got its first such price, the difference is "Cards", at the server and here. It is only asked for when the phone has exchange rates, as the value now can't count with those prices without them either.
+- **After the update to an app that asks for them**, the server gives all days once more. They are saved beside the ones from before (`round` in `portfolioDay`), and take their place all at once. The prices for the grades are told to the screen at the same
+  moment as the days, so the value and the graph change together. Is it cut off in between, the old days stay, and the difference is in "Cards" until the new ones are there.
 - **No days until all have come once**, and no graph until all prices have: half of either shows changes that never were.
 - **A day is the server's**, from midnight to midnight in Central Europe, wherever the phone is (`Day`). If the phone's clock is behind, today is the newest day there is.
 - **A missing day is never zero.** The line goes on to the next one, and a period that begins on such a day begins with the last value before it.
@@ -299,8 +329,12 @@ had moved since the period began, so a card that is bought lifts both, and only 
 
 **The periods** are the ones shorter than the history, and all of it. The choice is saved as it was made, also while there are too few days for it.
 
-**One rate for the whole graph**, the newest, which the value now is shown with too. With the rate of each day, a change of the exchange rate would look like prices going up or down, and the two amounts
-wouldn't add up to the change. So the app never asks for the server's history of rates.
+**One rate for what is shown, and the day's own for what graded copies were worth.** The graph is in euro and shown with the newest rate, as the value now. With another rate for each day, every price would seem to go up and down with the currency, and the two
+amounts wouldn't add up to the change. But a price in dollars is worth more or less in euro when the dollar moves, and the value of a day is what it was then. So those parts are made euro with the rate of their own day, from the server's `/rates/history`, which is only asked for
+when there are such prices (`rateDay` in `Catalog`, `RateHistory`).
+
+- **What a rate does counts as prices**: no card came or went.
+- **A day without a rate has the last one before it**, as the bank has none for weekends. A day before all of them is left out, as if it was missing.
 
 **Quick with years of days**: 1,500 of them are about 50 KB the first time, and then one request of less than 100 bytes. They are read in the background after the
 start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the highest and lowest. A finger finds every day all the same.
@@ -310,11 +344,11 @@ start, and at most 240 points are drawn (`ValueGraph.drawn`), always with the hi
 The user chooses it in the settings. Until then, and with "Automatic", it is the one of the phone's region, whatever the language. `CurrencyModel` (`App/Logic`) knows the choice and the rates, and
 makes the `PriceText` that everything shows prices with.
 
-- **Only the text is converted.** Prices are stored, added up, sorted and compared in euro. A sum is added up first and converted then, and rounded once, when it becomes text. So a new rate or another currency
+- **Only the text is converted.** Prices are stored, added up, sorted and compared in euro. The one exception comes in another currency: see "Prices for graded cards". A sum is added up first and converted then, and rounded once, when it becomes text. So a new rate or another currency
   never changes an order, a percent or the shape of the graph.
 - **One place turns an amount into text**: `PriceText`, which a view gets from its surroundings (`@Environment(\.priceText)`). It can't be made without a currency, so the compiler finds a place that was forgotten, and
   a change is seen at once on every screen. Anything new that shows money, such as trade mode, adds up in euro and calls `euro` (an amount) or `change` (with a sign).
-- **Euro is what is left when there is no rate**, because the prices come in it, so nothing is made up. That is so before the first rates have come, for a region whose currency the bank has no rate for, such as Vietnam, and when
+- **Euro is what is left when there is no rate**, because the ordinary prices come in it, so nothing is made up. That is so before the first rates have come, for a region whose currency the bank has no rate for, such as Vietnam, and when
   a currency goes away, as when a country gets the euro. What the user chose is kept, and counts again when there is a rate.
 - **The rates** come from the server's `/rates`, each time everything is synced, and are kept with the prices (`Catalog`), so they are there without a connection and for the next user. The last ones are used however old they are:
   the list of currencies says which day they are from. When the server has none (404), the phone keeps those it has. Nothing waits for them, and the amounts change where they are when they come.
@@ -336,7 +370,7 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **The same card or another copy**: the recogniser reports a card again when it has been gone for 5 frames, about 0.4 seconds, which a hand or a reflection can do to a card that is held still. In trade mode it counts
   only after 0.8 seconds without a card (`Trade.away`), or when another card was scanned in between. So two copies need a moment between them, and never lie on top of each other.
   Only time when the scanner looks counts: not the search, another screen or the app in the background (`Trade.scansAgain`).
-- **Both sides have the same prices and rate.** Sums are in whole cents of euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
+- **Both sides have the same prices and rate.** Sums are in euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
   A card that is read in the middle of a sync, and has prices of a newer day, takes the others along (`PriceBook.load(_:with:)`).
 - **Nothing moves under a finger.** Amounts have fixed places, new prices and rates change only the text, and for half a second after the cards have changed places, taps on them do nothing (`ScanModel.pause`).
 - **Whose side is whose is said, not only coloured**: each side has its name, also while it is empty, ours has the user's picture or first letter (`UserBadge`) and theirs a person (`SideBadge`), and the latest card has the same mark.
@@ -608,7 +642,7 @@ A user can say yes to sending what came of their scans to the server, **never th
 
 ## The app
 
-- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `ScanResults` (sending what came of scans), `Portfolio`, `CopyLine`, `CardCopies` and `CopyChoice` (the card's page), `GradingList`, `GradingDraft`, `SlabLabel`, `ChipText` and `LabelCode` (graded copies),
+- `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `ScanResults` (sending what came of scans), `Portfolio`, `CopyPrice` (what a copy is worth, and who the price is from), `CopyLine`, `CardCopies` and `CopyChoice` (the card's page), `GradingList`, `GradingDraft`, `SlabLabel`, `ChipText` and `LabelCode` (graded copies),
   `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets),
   `CardSearch` and `CardFinder` with `SearchText` (the search among all cards, by hand and after "Wrong card"), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
@@ -673,7 +707,7 @@ A user can say yes to sending what came of their scans to the server, **never th
   - The language is changed in iOS. `UIPrefersShowingLanguageSettings` makes iOS show the choice also on a phone with only one language.
   - The sizes are counted each time the screen opens, behind everything else, and the counting stops when it closes.
   - The cards and the newest set are the server's, in all languages, as far as they have come.
-  - The sources are what the server's data comes from today: `kortopia-sync` has them. Change the texts when it gets another. The exchange rates the server
+  - The sources are what the server's data comes from today: `kortopia-sync` has them. Change the texts when it gets another. The one for graded cards isn't among them, as its name belongs only where its prices are shown. The exchange rates the server
     gets by itself, from the European Central Bank.
 - **The portfolio's order** is one saved text, `portfolioSort`: the way of sorting, and "-reversed" when it is turned around. Another way of
   sorting begins in its own start order. Equal cards are always newest first, so they never swap places. By value, cards
@@ -725,7 +759,7 @@ for an iPad, boot them, and delete them afterwards. The scripts take the simulat
   server's database, a PostgreSQL of its own that is removed afterwards:
   `scripts/try_server.py --image ghcr.io/frankbille/kortopia-server:latest`. When it says READY, trust the CA it printed in the simulator, give the app
   the address and sign in as mira: everything up to scanning then works on invented data. Its fingerprints are invented too; with `--scan` they are made
-  from the pictures, so that those can be scanned (not in a simulator, see "Pitfalls"). With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. Mira has a profile picture, which `/picture` changes, and `/picture/log` shows every header that was sent for it. `/scans?person=mira` is what the server has of her scans, `/log` has the whole of what was sent about them, and with `--no-scans` the server takes none. Never use the owner's own server, or write its address anywhere.
+  from the pictures, so that those can be scanned (not in a simulator, see "Pitfalls"). With `--history 365` there are prices for a year, and copies can be added as if long ago. Its exchange rates are invented and can be changed, and it asks nobody for them. `/graded-price?card=...&version=...&company=psa&grade=9&market=4200` gives a price for a grade in dollars, and takes it away without `market`; with `/graded/none` it is a server from before there were any. Mira has a profile picture, which `/picture` changes, and `/picture/log` shows every header that was sent for it. `/scans?person=mira` is what the server has of her scans, `/log` has the whole of what was sent about them, and with `--no-scans` the server takes none. Never use the owner's own server, or write its address anywhere.
 - `scripts/check_strings.sh` makes a Release build and fails on strings without Danish. Run it after changing any text.
 - `swift scripts/make_icon.swift` draws the app icon.
 
@@ -750,6 +784,7 @@ GitHub starts the app.
 - DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
 - `-valuePeriod week|month|year|all` is the saved choice of period, only for that start, and `-currency USD` the choice of currency. The region is `-AppleLocale en_DK`.
+- DEBUG: `-graded none` is the invented cards before there were prices for a grade. Otherwise `moss1-095` in PSA 9 and `moss1-097` in PSA 10 have one.
 - DEBUG: `-rates none` is the sample data before any exchange rates have come. The ones it has otherwise are invented.
 - DEBUG: `-screen trade` is trade mode with `-trade <n>` cards on each side, 4 without it and 0 for none. `trade-list` is the list on an iPhone, `trade-card` a card on our side opened. Without `-preview`
   it is the user's own comparison, and `-card <id,id>` scans those cards. With `-preview` those are first on our side, and the first is also the latest one scanned.

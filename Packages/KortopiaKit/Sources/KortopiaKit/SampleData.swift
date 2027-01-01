@@ -7,7 +7,8 @@ public enum SampleData {
     ///   - history: of so many days, the last one today, it also has what the portfolio was worth.
     ///   - asian: with cards in Japanese and Chinese too, as the oldest.
     ///   - invented: only cards that don't exist, for pictures that anybody may see.
-    public static func database(history: Int = 0, asian: Bool = false, invented: Bool = false) throws -> PortfolioDatabase {
+    ///   - graded: there are prices for two of the grades among those, as made up as they are.
+    public static func database(history: Int = 0, asian: Bool = false, invented: Bool = false, graded: Bool = false) throws -> PortfolioDatabase {
         let samples = invented ? Self.invented : samples + (asian ? Self.asian : [])
         let database = try PortfolioDatabase.inMemory()
         let now = Date()
@@ -20,24 +21,42 @@ public enum SampleData {
         try database.db.write { _ = try PortfolioDatabase.save($0, shares) }
         try database.store(gradingCompanies)
         try database.pretendSent()
-        if history > 0 { try database.store(days(history, worth: worth(samples))) }
+        let graded = graded && invented ? gradedPrices : []
+        if !graded.isEmpty { try database.store(graded) }
+        if history > 0 { try database.store(days(history, worth: worth(samples, without: graded), graded: graded.reduce(0) { $0 + $1.amount })) }
         return database
     }
 
-    /// What the sample's copies are worth today, in cents.
-    static func worth(_ samples: [Sample] = samples) -> Int {
+    /// One copy of each is in `invented`, among others that have no price for their grade. Some days old, as they usually are.
+    static var gradedPrices: [GradedPrice] {
+        let today = Day(Date()).number
+        return [("095", "9", 9_650, 3), ("097", "10", 41_200, 1)].map { number, grade, amount, ago in
+            GradedPrice(key: .init(cardID: "en/moss1-\(number)", version: "holo", company: "psa", grade: grade), source: "pokeinvest", currency: "USD",
+                        day: Day(number: today - ago), amount: amount)
+        }
+    }
+
+    /// What the sample's copies are worth today, in cents, but for those that have one of these prices.
+    static func worth(_ samples: [Sample] = samples, without graded: [GradedPrice] = []) -> Int {
         samples.reduce(0) { sum, sample in
             guard let price = sample.prices.first(where: { $0.version == sample.version }) else { return sum }
             return (0..<sample.quantity).reduce(sum) { sum, copy in
-                sum + (shares.cents(of: price, condition: copy < sample.conditions.count ? sample.conditions[copy] : "",
+                if copy < sample.gradings.count, let grading = sample.gradings[copy], graded.contains(where: {
+                    $0.key == .init(cardID: sample.card.id, version: sample.version, company: grading.company, grade: grading.grade)
+                }) { return sum }
+                return sum + (shares.cents(of: price, condition: copy < sample.conditions.count ? sample.conditions[copy] : "",
                                     graded: copy < sample.gradings.count && sample.gradings[copy] != nil) ?? 0)
             }
         }
     }
 
     /// Made up, but the same each time: backwards from what the portfolio is worth today, so that the last day agrees with it to the cent.
-    static func days(_ count: Int, worth: Int = worth()) -> [PortfolioDay] {
-        var dice = Dice(state: 1)
+    /// - Parameter graded: what the copies with a price for their grade are worth today, in hundredths of a dollar. No such copy came or went.
+    static func days(_ count: Int, worth: Int = worth(), graded: Int = 0) -> [PortfolioDay] {
+        var dice = Dice(state: 1), gradedDice = Dice(state: 2), graded = graded
+        func part(fromPrices: Int?) -> [PortfolioDay.Graded] {
+            graded == 0 ? [] : [.init(source: "pokeinvest", currency: "USD", value: graded, fromPrices: fromPrices, fromCards: fromPrices.map { _ in 0 })]
+        }
         var day = Day(Date()), value = worth
         var days: [PortfolioDay] = []
         for ago in 0..<max(count - 1, 0) {
@@ -56,11 +75,14 @@ public enum SampleData {
             // Up to about 1.2 % a day, a little more often up than down.
             let move = Double.random(in: -0.011...0.012, using: &dice)
             let fromPrices = Int((Double(value - cards) * move / (1 + move)).rounded())
-            days.append(PortfolioDay(day: day, value: value, fromPrices: fromPrices))
+            // These are renewed every few days.
+            let gradedMove = ago % 4 == 1 ? Int(Double(graded) * Double.random(in: -0.02...0.025, using: &gradedDice)) : 0
+            days.append(PortfolioDay(day: day, value: value, fromPrices: fromPrices, graded: part(fromPrices: gradedMove)))
             value -= cards + fromPrices
+            graded -= gradedMove
             day = Day(number: day.number - 1)
         }
-        days.append(PortfolioDay(day: day, value: value, fromPrices: nil))
+        days.append(PortfolioDay(day: day, value: value, fromPrices: nil, graded: part(fromPrices: nil)))
         return days.reversed()
     }
 
@@ -80,11 +102,23 @@ public enum SampleData {
         "ILS": 3.78, "INR": 105, "KRW": 1700, "MXN": 21, "MYR": 4.8, "NZD": 2.02, "PHP": 69, "SGD": 1.51, "THB": 36.9, "ZAR": 19.6,
     ])
 
+    /// What the dollar was worth on each day up to `rates`, as made up.
+    static var rateHistory: [ExchangeRates] {
+        var dice = Dice(state: 3), dollar = rates.rates["USD"]!
+        return (0..<800).map { ago in
+            defer { dollar = min(max(dollar * Double.random(in: 0.997...1.003, using: &dice), 1.05), 1.25) }
+            return ExchangeRates(day: Day(number: rates.day.number - ago), rates: ["USD": dollar])
+        }
+    }
+
     /// The cards of the portfolio with their prices, and `sets` as they are.
     /// - Parameter rates: false as before any exchange rates have come.
     public static func catalog(_ sets: [CatalogSet] = [], rates: Bool = true) throws -> Catalog {
         let catalog = Catalog.inMemory()
-        if rates { try catalog.store(Self.rates) }
+        if rates {
+            try catalog.store(Self.rates)
+            try catalog.store(rateHistory)
+        }
         for set in sets { try catalog.store(set, cardNames: cardNames, withoutPictures: withoutPictures) }
         let today = Day(Date()).text
         for sample in samples + asian + others + invented + inventedOthers { try catalog.store(CardPrices(cardID: sample.card.id, day: today, prices: sample.prices)) }
