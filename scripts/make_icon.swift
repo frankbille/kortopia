@@ -11,89 +11,75 @@ let outDir = URL(fileURLWithPath: CommandLine.arguments.count > 1
     ? CommandLine.arguments[1] : "App/Resources/Assets.xcassets/AppIcon.appiconset")
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
-func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
-    CGColor(colorSpace: space, components: [CGFloat((hex >> 16) & 255) / 255, CGFloat((hex >> 8) & 255) / 255, CGFloat(hex & 255) / 255, alpha])!
+func rgb(_ hex: UInt32) -> CGColor {
+    CGColor(colorSpace: space, components: [CGFloat((hex >> 16) & 255) / 255, CGFloat((hex >> 8) & 255) / 255, CGFloat(hex & 255) / 255, 1])!
 }
 
 struct Palette {
-    var top, bottom, leftCard, rightCard, card, skyTop, skyBottom, sun, farHill, nearHill: UInt32
-    var shadow: CGFloat
+    var background, frame, card: UInt32
+    var stripes: [UInt32]   // from the top
+    var firstLine, secondLine: UInt32
 }
 
-func gradient(_ ctx: CGContext, _ a: UInt32, _ b: UInt32, in rect: CGRect) {
-    let g = CGGradient(colorsSpace: space, colors: [rgb(a), rgb(b)] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(g, start: CGPoint(x: rect.midX, y: rect.maxY), end: CGPoint(x: rect.midX, y: rect.minY),
-                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+func rounded(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ radius: CGFloat) -> CGPath {
+    CGPath(roundedRect: CGRect(x: x, y: y, width: width, height: height), cornerWidth: radius, cornerHeight: radius, transform: nil)
 }
 
-func rounded(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
-    CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+func fill(_ ctx: CGContext, _ path: CGPath, _ color: UInt32) {
+    ctx.addPath(path); ctx.setFillColor(rgb(color)); ctx.fillPath()
 }
 
-func circle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat) -> CGRect {
-    CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-}
-
-/// Three trading cards fanned out. On the front one the sun rises over soft hills: a perfect place for your cards.
+/// The card the camera has found: a card with a shiny picture and two lines of text, slightly turned, inside
+/// the four corners of a camera frame. Drawn with y downwards.
 func render(_ palette: Palette, to name: String) {
     let ctx = CGContext(data: nil, width: Int(size), height: Int(size), bitsPerComponent: 8, bytesPerRow: 0, space: space,
                         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-    let full = CGRect(x: 0, y: 0, width: size, height: size)
-    gradient(ctx, palette.top, palette.bottom, in: full)
+    ctx.translateBy(x: 0, y: size)
+    ctx.scaleBy(x: 1, y: -1)
+    ctx.setFillColor(rgb(palette.background))
+    ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
 
-    // Soft light pool behind the motif.
-    let glow = CGGradient(colorsSpace: space, colors: [rgb(0xFFFFFF, 0.16), rgb(0xFFFFFF, 0)] as CFArray, locations: [0, 1])!
-    ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 512, y: 560), startRadius: 0, endCenter: CGPoint(x: 512, y: 560), endRadius: 560, options: [])
-
-    let card = CGRect(x: 282, y: 186, width: 460, height: 642)
-    ctx.translateBy(x: 0, y: 22)
-
-    /// A card turned around a point near its foot, as when held in a hand.
-    func draw(_ color: UInt32, angle: CGFloat, drop: CGFloat = 0, face: () -> Void = {}) {
+    // The camera frame: one corner, mirrored into the other three.
+    ctx.setStrokeColor(rgb(palette.frame))
+    ctx.setLineWidth(74)
+    ctx.setLineCap(.round)
+    for (x, y, dx, dy) in [(150.0, 146.0, 1.0, 1.0), (874, 146, -1, 1), (150, 878, 1, -1), (874, 878, -1, -1)] {
         ctx.saveGState()
-        ctx.translateBy(x: 512, y: 250 - drop)
-        ctx.rotate(by: angle)
-        ctx.translateBy(x: -512, y: -250)
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -16), blur: 44, color: rgb(0x000000, palette.shadow))
-        ctx.addPath(rounded(card, 46)); ctx.setFillColor(rgb(color)); ctx.fillPath()
-        ctx.restoreGState()
-        face()
+        ctx.translateBy(x: x, y: y)
+        ctx.scaleBy(x: dx, y: dy)
+        ctx.move(to: CGPoint(x: 0, y: 170))
+        ctx.addLine(to: CGPoint(x: 0, y: 96))
+        ctx.addQuadCurve(to: CGPoint(x: 96, y: 0), control: .zero)
+        ctx.addLine(to: CGPoint(x: 170, y: 0))
+        ctx.strokePath()
         ctx.restoreGState()
     }
 
-    draw(palette.leftCard, angle: 0.29, drop: 40)
-    draw(palette.rightCard, angle: -0.29, drop: 40)
-    draw(palette.card, angle: 0) {
-        let art = card.insetBy(dx: 36, dy: 36)
-        ctx.saveGState()
-        ctx.addPath(rounded(art, 22)); ctx.clip()
-        gradient(ctx, palette.skyTop, palette.skyBottom, in: CGRect(x: art.minX, y: 420, width: art.width, height: art.maxY - 420))
+    // The card, turned ten degrees around the middle.
+    ctx.translateBy(x: 512, y: 512)
+    ctx.rotate(by: 10 * .pi / 180)
+    ctx.translateBy(x: -512, y: -512)
+    fill(ctx, rounded(297, 210, 430, 604, 72), palette.card)
 
-        // The sun, with a halo, half way up behind the hills.
-        ctx.setFillColor(rgb(palette.sun, 0.25)); ctx.fillEllipse(in: circle(512, 487, 162))
-        ctx.setFillColor(rgb(palette.sun)); ctx.fillEllipse(in: circle(512, 487, 116))
-
-        let far = CGMutablePath()
-        far.move(to: CGPoint(x: art.minX, y: 455))
-        far.addCurve(to: CGPoint(x: art.maxX, y: 475), control1: CGPoint(x: 450, y: 545), control2: CGPoint(x: 575, y: 330))
-        far.addLine(to: CGPoint(x: art.maxX, y: art.minY))
-        far.addLine(to: CGPoint(x: art.minX, y: art.minY))
-        far.closeSubpath()
-        ctx.addPath(far); ctx.setFillColor(rgb(palette.farHill)); ctx.fillPath()
-
-        let near = CGMutablePath()
-        near.move(to: CGPoint(x: art.minX, y: 315))
-        near.addCurve(to: CGPoint(x: art.maxX, y: 370), control1: CGPoint(x: 420, y: 300), control2: CGPoint(x: 565, y: 480))
-        near.addLine(to: CGPoint(x: art.maxX, y: art.minY))
-        near.addLine(to: CGPoint(x: art.minX, y: art.minY))
-        near.closeSubpath()
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: 8), blur: 24, color: rgb(0x000000, palette.shadow * 0.6))
-        ctx.addPath(near); ctx.setFillColor(rgb(palette.nearHill)); ctx.fillPath()
-        ctx.restoreGState()
-        ctx.restoreGState()
+    // The picture: the first colour all over, and the others as slanted bands on top of it.
+    ctx.saveGState()
+    ctx.addPath(rounded(345, 258, 334, 280, 34))
+    ctx.clip()
+    ctx.setFillColor(rgb(palette.stripes[0]))
+    ctx.fill(CGRect(x: 345, y: 258, width: 334, height: 280))
+    // Each band's height at x = 200, top and bottom; it rises 540 towards x = 824.
+    let bands: [(top: CGFloat, bottom: CGFloat)] = [(555, 636), (635, 713), (712, 791), (790, 1090)]
+    for (band, color) in zip(bands, palette.stripes.dropFirst()) {
+        let path = CGMutablePath()
+        path.addLines(between: [CGPoint(x: 200, y: band.top), CGPoint(x: 824, y: band.top - 540),
+                                CGPoint(x: 824, y: band.bottom - 540), CGPoint(x: 200, y: band.bottom)])
+        path.closeSubpath()
+        fill(ctx, path, color)
     }
+    ctx.restoreGState()
+
+    fill(ctx, rounded(345, 586, 334, 68, 34), palette.firstLine)
+    fill(ctx, rounded(345, 698, 200, 68, 34), palette.secondLine)
 
     let image = ctx.makeImage()!
     let url = outDir.appending(path: name)
@@ -104,12 +90,13 @@ func render(_ palette: Palette, to name: String) {
 }
 
 try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-render(Palette(top: 0x16808A, bottom: 0x2A2466, leftCard: 0x7CCBC2, rightCard: 0x9C90D8, card: 0xFDF5E4,
-               skyTop: 0x6FBFCB, skyBottom: 0xFFE3AE, sun: 0xFFBE2E, farHill: 0x3D9B8B, nearHill: 0x1D5F6E, shadow: 0.34), to: "AppIcon.png")
-render(Palette(top: 0x0E343C, bottom: 0x110D2C, leftCard: 0x3F8C87, rightCard: 0x5D5399, card: 0xEFE5CF,
-               skyTop: 0x2C4F7C, skyBottom: 0xF2AE72, sun: 0xFFC640, farHill: 0x2C7A70, nearHill: 0x143F4E, shadow: 0.55), to: "AppIcon-Dark.png")
-render(Palette(top: 0x3C3C3C, bottom: 0x1C1C1C, leftCard: 0xA8A8A8, rightCard: 0x7E7E7E, card: 0xF4F4F4,
-               skyTop: 0x555555, skyBottom: 0x8C8C8C, sun: 0xFFFFFF, farHill: 0x676767, nearHill: 0x333333, shadow: 0.45), to: "AppIcon-Tinted.png")
+let colorStripes: [UInt32] = [0xFF6B57, 0xFFC53D, 0xFFF0C2, 0x5FD6C0, 0x8F7BFF]
+render(Palette(background: 0x26235F, frame: 0xFFF6E3, card: 0xFFF6E3, stripes: colorStripes,
+               firstLine: 0x26235F, secondLine: 0x8F7BFF), to: "AppIcon.png")
+render(Palette(background: 0x0F0E24, frame: 0xD9D2C3, card: 0xFFF6E3, stripes: colorStripes,
+               firstLine: 0x26235F, secondLine: 0x8F7BFF), to: "AppIcon-Dark.png")
+render(Palette(background: 0x000000, frame: 0xC8C8C8, card: 0xFFFFFF, stripes: [0x6A6A6A, 0xA8A8A8, 0xDADADA, 0x8C8C8C, 0x4A4A4A],
+               firstLine: 0x1E1E1E, secondLine: 0x8A8A8A), to: "AppIcon-Tinted.png")
 
 let contents = """
 {
