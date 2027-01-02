@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// How a price follows from the condition or the grade, behind a question mark. In a header.
-struct PriceHelpButton: View {
-    let text: PriceHelpText
+/// An explanation behind a question mark. In a header.
+struct HelpButton: View {
+    let label: LocalizedStringResource
+    let text: String
     /// Shows the explanation as a sheet, with text too large for a popover. The page presents it: a header can go away under it.
     let showHelp: () -> Void
     @State private var help = false
@@ -21,9 +22,9 @@ struct PriceHelpButton: View {
         .buttonStyle(.borderless)
         // Large enough to hit, without making the header taller.
         .padding(.vertical, -13)
-        .accessibilityLabel(Text("How the price is worked out"))
+        .accessibilityLabel(Text(label))
         .popover(isPresented: $help) {
-            HelpText(text: text.text)
+            HelpText(text: text)
                 .frame(width: 268)
                 .padding(16)
                 .presentationCompactAdaptation(.popover)

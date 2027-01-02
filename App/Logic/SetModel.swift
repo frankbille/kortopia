@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class SetModel: Hashable {
     enum Scope: String, CaseIterable { case owned, all }
+    /// What the set screen counts: one of each card, or all its versions.
+    enum Count: String, CaseIterable { case cards, master }
     enum Sort: String, CaseIterable { case number, name, value }
     typealias Order = SortOrder<Sort>
 
@@ -55,6 +57,17 @@ final class SetModel: Hashable {
     /// Different cards in the set, and never fewer than we have. Nil: the card list doesn't have the set.
     var total: Int? {
         info.map { max(Set($0.cards.map(\.id)).union(entries.map(\.card.id)).count, $0.official) }
+    }
+
+    /// Nil: it can't be counted for this set.
+    var master: MasterSet? { list.master(id) }
+
+    /// How many of the master set's versions we have.
+    func owned(of master: MasterSet) -> Int { master.owned(portfolio.entries(of:)) }
+
+    /// How far we are with one card, as it is now.
+    func progress(of cardID: String) -> MasterSet.Progress? {
+        master?.progress(of: cardID, versions: portfolio.entries(of: cardID).map(\.version))
     }
 
     var totals: Portfolio.Totals { portfolio.totals(of: entries) }

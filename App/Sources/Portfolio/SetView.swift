@@ -9,6 +9,9 @@ struct SetView: View {
     @Environment(SyncModel.self) private var sync
     @AppStorage("setScope") private var scope = SetModel.Scope.all
     @AppStorage("setOrder") private var order = SetModel.Order(.number)
+    @AppStorage("setCount") private var count = SetModel.Count.cards
+    /// What is counted, with text too large for a popover.
+    @State private var masterHelp = false
     @State private var open: SetModel.Item?
     @State private var missing: SetModel.Item?
     @State private var titleHeight: CGFloat = 0
@@ -23,9 +26,10 @@ struct SetView: View {
         let choice = model.listed || model.loading
         let shown = choice ? scope : .owned
         let items = model.items(shown, order)
+        let master = count == .master ? model.master : nil
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                top
+                top(master)
                 if choice {
                     Picker("Cards", selection: $scope) {
                         Text("My cards").tag(SetModel.Scope.owned)
@@ -37,7 +41,7 @@ struct SetView: View {
                     ContentUnavailableView("You have no cards from this set", systemImage: "square.stack")
                 } else {
                     LazyVGrid(columns: CardCell.columns(typeSize), spacing: 20) {
-                        ForEach(items) { cell($0, among: shown) }
+                        ForEach(items) { cell($0, among: shown, of: master) }
                     }
                 }
             }
@@ -52,25 +56,37 @@ struct SetView: View {
         // Only one of the two names at a time, for VoiceOver too.
         .navigationTitle(scrolledPast ? Text.name(model.name, in: model.language) : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { SortMenu(order: $order) }
+        .toolbar {
+            SortMenu(order: $order, chosen: count == .master ? count.title : nil) {
+                Picker("Count", selection: $count) {
+                    ForEach(SetModel.Count.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+            }
+        }
         .onChange(of: scope) { model.settle() }
         .onChange(of: order) { model.settle() }
         .onChange(of: model.listed, initial: true) {
             model.settle()
-            if DebugLaunch.screen == "set-card", missing == nil {
+            if DebugLaunch.screen == "set-card", missing == nil, open == nil {
                 let id = DebugScreens.id(DebugLaunch.card ?? "sv03.5-151")
-                missing = model.items(.all, order).first { $0.id == id && !$0.owned }
+                if let item = model.items(.all, order).first(where: { $0.id == id }) { if item.owned { open = item } else { missing = item } }
             }
         }
-        .onChange(of: returns) { (open, missing) = (nil, nil) }
-        .sheet(item: $open) { CardDetailView(portfolio: portfolio, card: $0.card) }
-        .sheet(item: $missing) { MissingCardPreview(portfolio: portfolio, card: $0.card) }
+        .onChange(of: returns) { (open, missing, masterHelp) = (nil, nil, false) }
+        .sheet(item: $open) { CardDetailView(portfolio: portfolio, card: $0.card, masterOf: master == nil ? nil : model) }
+        .sheet(item: $missing) { MissingCardPreview(portfolio: portfolio, card: $0.card, progress: master?.progress(of: $0.id, versions: [])) }
+        .sheet(isPresented: $masterHelp) { HelpSheet(text: Self.masterHelp) }
         .saveFailedAlert(portfolio, active: open == nil && missing == nil)
     }
 
     // MARK: The top
 
-    private var top: some View {
+    private static var masterHelp: String {
+        String(localized: "Each card counts once, also those above the set's printed number. Its reverse counts as one more, and so does each pattern, such as Poké Ball. A first edition is the same as the ordinary card.\n\nStamped cards and other special versions are shown, but they don't count. Several copies of a version count once.")
+    }
+
+    private func top(_ master: MasterSet?) -> some View {
         let owned = model.ownedCount, totals = model.totals
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -85,11 +101,22 @@ struct SetView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                if let total = model.total {
+                if let master {
+                    let owned = model.owned(of: master)
+                    HStack(spacing: 0) {
+                        Text("\(owned) of \(master.total) versions")
+                        HelpButton(label: "What is counted", text: Self.masterHelp) { masterHelp = true }
+                    }
+                    ProgressView(value: Double(owned), total: Double(max(master.total, 1))).accessibilityHidden(true)
+                } else if let total = model.total {
                     Text("\(owned) of \(total) different cards")
                     ProgressView(value: Double(owned), total: Double(max(total, 1))).accessibilityHidden(true)
                 } else {
                     Text("\(owned) different cards")
+                }
+                if count == .master, master == nil, !model.loading {
+                    Text("Master set not counted: the card list lacks versions.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             if owned > 0 {
@@ -104,12 +131,16 @@ struct SetView: View {
 
     // MARK: The cards
 
-    private func cell(_ item: SetModel.Item, among shown: SetModel.Scope) -> some View {
-        Button { if item.owned { open = item } else { missing = item } } label: { card(item, among: shown) }
+    private func cell(_ item: SetModel.Item, among shown: SetModel.Scope, of master: MasterSet?) -> some View {
+        Button { if item.owned { open = item } else { missing = item } } label: { card(item, among: shown, of: master) }
             .buttonStyle(.plain)
     }
 
-    private func card(_ item: SetModel.Item, among shown: SetModel.Scope) -> CardCell {
+    private func card(_ item: SetModel.Item, among shown: SetModel.Scope, of master: MasterSet?) -> CardCell {
+        // A card that we don't have is missing, whatever is counted.
+        let progress = item.owned ? master?.progress(of: item.id, versions: item.entries.map(\.version)) : nil
+        let part = progress.flatMap { $0.complete || $0.total == 0 ? nil : String(localized: "\($0.owned) of \($0.total)") }
+        let notes = progress.flatMap { $0.complete ? nil : [MasterText.uncounted($0, of: item.card), MasterText.missing($0)].compactMap(\.self) } ?? []
         let versions = item.entries.count > 1 ? CopyText.versions(item.entries) : nil
         let detail = item.entries.count == 1 ? CardCell.detail(item.card, version: item.entries[0].version) : item.card.number
         let worth = model.worth(item), known = model.isPriceKnown(item)
@@ -117,10 +148,10 @@ struct SetView: View {
         let copies = item.entries.count == 1 ? item.entries[0].copies : []
         let all = item.entries.flatMap(\.copies)
         return CardCell(card: item.card, detail: detail, versions: versions, value: CardCell.value(worth, known: known, priceText), quantity: item.quantity,
-                        checked: shown == .all && item.owned, dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
+                        part: part, notes: notes, checked: progress.map(\.complete) ?? (shown == .all && item.owned), dimmed: shown == .all && !item.owned, condition: CardCondition.shortSummary(copies),
                         graded: portfolio.gradings.badge(all), asUngraded: worth?.asUngraded == true,
                         spoken: CardLabel.list(item.card.spokenName, [detail, CardCell.spoken(worth, known: known, priceText)]),
-                        state: item.owned ? CardCell.state([String(localized: "You have \(item.quantity)"), versions].compactMap(\.self).joined(separator: ", "),
+                        state: item.owned ? CardCell.state(([String(localized: "You have \(item.quantity)"), versions, progress.flatMap(MasterText.spoken)].compactMap(\.self) + notes).joined(separator: ", "),
                                                           all.contains { $0.grading != nil } ? all : copies, portfolio.gradings, asUngraded: worth?.asUngraded == true)
                             : Text("Missing"))
     }
@@ -130,16 +161,31 @@ struct SetView: View {
 private struct MissingCardPreview: View {
     let portfolio: Portfolio
     let card: SavedCard
+    /// Where all versions count.
+    let progress: MasterSet.Progress?
     @State private var version: String
 
-    init(portfolio: Portfolio, card: SavedCard) {
-        (self.portfolio, self.card) = (portfolio, card)
+    init(portfolio: Portfolio, card: SavedCard, progress: MasterSet.Progress?) {
+        (self.portfolio, self.card, self.progress) = (portfolio, card, progress)
         _version = State(initialValue: card.versions.first ?? "")
     }
 
     var body: some View {
-        CardPreview(portfolio: portfolio, card: card, version: $version) {}
+        CardPreview(portfolio: portfolio, card: card, version: $version) {
+            if let missing = progress.flatMap({ MasterText.missing($0, all: true) }) {
+                Text(verbatim: missing).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
             .onAppear { portfolio.prices.load([card.id]) }
+    }
+}
+
+extension SetModel.Count {
+    var title: LocalizedStringResource {
+        switch self {
+        case .cards: "Different cards"
+        case .master: "Master set"
+        }
     }
 }
 
