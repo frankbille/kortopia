@@ -301,6 +301,32 @@ struct ChosenInTradeTests {
         #expect(hand.added == [pebblit.id])
     }
 
+    /// The same when the reprint is a little more alike, so the held card is not first among the choices: the
+    /// question came with no number read and nothing reported before it, so it is answered with the card that
+    /// is held, wherever it is in the list, as on main.
+    @Test func aQuestionWithoutANumberReadIsAnsweredWithTheHeldCard() async throws {
+        let hand = try Hand(trading: true)
+        await hand.hold(pebblit)
+        #expect(hand.added == [pebblit.id])
+        await hand.nothing(for: 0.5)
+        let events = await hand.holdUnreadOtherFirst(pebblit, like: reprint)
+        #expect(events.contains { if case .choose = $0 { true } else { false } })
+        #expect(hand.model.offer != .choices)
+        #expect(hand.added == [pebblit.id])
+    }
+
+    /// In a trade too: a card chosen by hand that is still in view is not replaced by a question that leaves it out.
+    @Test func aQuestionThatLeavesOutTheChosenCardDoesNotReplaceItInATrade() async throws {
+        let hand = try Hand(trading: true)
+        hand.search(pebblit)
+        #expect(hand.added == [pebblit.id])
+        let update = ScanUpdate(event: .choose([Card(reprint), Card(fernox)]), present: true,
+                                alike: [Card(reprint), Card(pebblit), Card(fernox)])
+        #expect(hand.model.receive(update))
+        #expect(hand.model.offer != .choices)
+        #expect(hand.added == [pebblit.id])
+    }
+
     @Test func aSecondCopyScannedLaterIsAdded() async throws {
         let hand = try Hand(trading: true)
         hand.search(pebblit)

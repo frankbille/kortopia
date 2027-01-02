@@ -276,7 +276,10 @@ final class ScanModel {
             // that is held: another version held up right after must be asked about, not answered away.
             let byHand = cards.first(where: { trade.isOn ? trade.chosenByHand($0) : phase == .found && chosenInView.contains($0.id) })
             let readHeld = trade.isOn && cards.first.map({ trade.holds($0) }) == true ? cards.first : nil
-            if let same = byHand ?? readHeld {
+            // The question came with no number read and nothing reported before it: it is about the card in view
+            // alone, and in a trade the one that is held may be anywhere among the choices, as on main.
+            let heldHere = trade.isOn && update.questionStandsAlone ? cards.first(where: { trade.holds($0) }) : nil
+            if let same = byHand ?? readHeld ?? heldHere {
                 answered(same)
                 return true
             }
