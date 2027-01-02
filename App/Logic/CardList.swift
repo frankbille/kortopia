@@ -9,6 +9,7 @@ final class CardList {
     private(set) var loading: Bool
     private var revision = 0
     @ObservationIgnored private var sets: [String: CatalogSet?] = [:]
+    @ObservationIgnored private var masters: [String: MasterSet?] = [:]
 
     init(catalog: Catalog) {
         self.catalog = catalog
@@ -24,9 +25,18 @@ final class CardList {
         return set
     }
 
+    /// Worked out once, and again with other cards. Nil: the master set can't be counted.
+    func master(_ id: String) -> MasterSet? {
+        let set = self[id]
+        if let known = masters[id] { return known }
+        let master = set.flatMap(MasterSet.init)
+        masters[id] = .some(master)
+        return master
+    }
+
     /// After a sync.
     func changed() {
-        sets = [:]
+        (sets, masters) = ([:], [:])
         loading = !catalog.isComplete(.cards)
         revision += 1
     }

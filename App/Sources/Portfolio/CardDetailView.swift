@@ -6,6 +6,8 @@ struct CardDetailView: View {
     private let portfolio: Portfolio
     /// To open the set of the card. Nil: the card was opened from its set, which is right behind it.
     private let cardList: CardList?
+    /// The set whose versions are all counted. Nil: they aren't, or the card wasn't opened from its set.
+    private let masterOf: SetModel?
     @State private var copies: CardCopies
     @State private var openSet: SetModel?
     /// The copies that the user is asked about, as they were when it was asked.
@@ -30,8 +32,8 @@ struct CardDetailView: View {
     private static let chipRowBottomSpace = 28.0
 
     /// - Parameter version: the one that was tapped, whose lines come first.
-    init(portfolio: Portfolio, card: SavedCard, version: String? = nil, cardList: CardList? = nil) {
-        (self.portfolio, self.cardList) = (portfolio, cardList)
+    init(portfolio: Portfolio, card: SavedCard, version: String? = nil, cardList: CardList? = nil, masterOf: SetModel? = nil) {
+        (self.portfolio, self.cardList, self.masterOf) = (portfolio, cardList, masterOf)
         _copies = State(initialValue: CardCopies(portfolio: portfolio, card: card, opened: version))
     }
 
@@ -207,6 +209,11 @@ struct CardDetailView: View {
             }
             CopiesSection(copies: copies, lines: lines, names: names, remove: ask, conditionHelp: { conditionHelp = true }, priceHelp: { priceHelp = true },
                           grade: { grading = $0 })
+            if let progress = masterOf?.progress(of: card.id), !progress.complete {
+                Section("Master set") {
+                    ForEach([MasterText.missing(progress, all: true), MasterText.uncounted(progress, of: card)].compactMap(\.self), id: \.self) { Text(verbatim: $0) }
+                }
+            }
             Section {
                 LabeledContent("Language", value: LanguageName.name(card.language))
                 Button(action: showSet) {

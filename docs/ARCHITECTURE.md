@@ -159,6 +159,41 @@ The card's page (`CardDetailView`, `CopiesSection`, `CardCopies`) belongs to the
 - The menu of a line is for all of the line, with "Only one of them" as a menu of its own, and the heading "All 5 cards" is a menu for all lines, so that nothing takes more taps than when the page had one version. The number of taps was counted: one more copy is 1, another version or condition 2.
 - A tile of the set screen says how many we have of each version (`CopyText`), and opens the page at once.
 
+## The master set
+
+The set screen can count every version of every card instead of one of each (`MasterSet`, `SetModel.Count`). It is one choice for the app, in the menu with the sorting: somebody who goes for master sets does so in most of them, and until it is
+chosen nothing looks different. The value of the set is the same with both.
+
+**What counts**, from what collectors' guides agree on ([Cardlines](https://cardlines.com/pokemon-master-set-guide/), [Cardrake](https://www.cardrake.com/guides/master-set), [PokéCottage](https://pokecottage.com/151-master-set-guide),
+[TCG Watchtower](https://tcgwatchtower.com/pokemon/sets/classic/jungle/master-set), looked up on 2 January 2027):
+
+- **One place for each card**, also above the printed number, **one for its reverse, and one for each pattern** (Poké Ball, energy and so on). Copies, conditions and grades don't matter.
+- **First edition, shadowless and unlimited fill the same place.** TCG Watchtower counts Jungle as 64 cards in one edition, and Cardrake has the printings in a "grand master set". So somebody who collects first editions gets a right count too.
+- **Stamped cards, cosmos holos from products, errors and tournament decks don't count**, but are shown. The guides put them in the grand master set. Collectors on [Elite Fourum](https://www.elitefourum.com/t/master-sets-simple-question/24923) disagree
+  about them. Everything in the card list would be wrong: Prismatic Evolutions has 472 versions there, and the guides say 447.
+- **Normal and holo are one place**, and either fills it: the other one is usually from a theme deck. At most 8 in 100 cards of an ordinary set are listed plainly as both.
+- **A kind of reverse that fewer than 5 cards of the set have doesn't count.** It comes from a product, or is a mistake in the list. What decided it: Jungle is listed with 2 reverse cards, from long before there were any, the Trainer Gallery of Brilliant
+  Stars with 2, and Sword & Shield with 2 cards with a Quick Ball and 1 with a Great Ball. The smallest kinds that are real are the reverse in Mega Evolution Energy, on 8 cards, and the Team Rocket pattern in Ascended Heroes, on 10.
+- A card that is only listed as something special, such as gold or a stamped promo, has that as its one place. One that the list has no versions of (two promos) is there with any copy.
+- **A copy in a version that isn't in the list, or a card that isn't, is shown and never counted.** Such a card is never ticked, and it says "Not counted" with the version.
+
+**Where it can't be counted** the screen counts different cards as before and says so in one line, as a wrong count is worse than none. `MasterSet.init` decides it from the list each time, so a set comes back by itself when the list is corrected. With the list
+of 1 January 2027 that is 57 of the 202 English sets:
+
+- **Other languages than English.** Of traditional Chinese, 44 of 83 sets lack the versions. Japanese sets such as Tag All Stars have no reverse cards in the list, and Terastal Festival differs by a few from what a Japanese site says.
+- **No card is holo** (45 sets): then the list has called everything normal. That is nearly all of XY and Sun & Moon, where 120 to 140 reverse cards are missing in each. A few small sets are left out too although their cards may be right: Southern Islands,
+  Best of Game, Poké Card Creator Pack, Pokémon Rumble, Kalos Starter Set, Scarlet & Violet Energy and the XY trainer kits.
+- **More than one card in six is listed both as normal and as holo** (11 sets): then both came in the packs, and one place would be too few. That is McDonald's 2021, which collectors count as 50 and the rule as 25, the POP Series, and the Nintendo
+  promos. The highest among the others is Black & White with one in eight.
+- **Fewer cards than the printed number**: the trainer kit with Lycanroc has 18 of 30. My First Battle also lacks some.
+- **A kind of reverse that we don't know, on 20 cards or more**, is a new pattern: add it to `MasterSet.patterns`. No set has one now.
+
+**How good the count is**: the same total as the guides in Jungle, Neo Genesis, Team Rocket Returns, HeartGold SoulSilver, Evolutions, Evolving Skies, 151, Surging Sparks, Prismatic Evolutions, Destined Rivals and Mega Evolution. It differs in Expedition (330, the
+guide says 325), Diamond & Pearl (249, 251), Black & White (227, 219), Ancient Origins (172, 174), Burning Shadows (285, 299) and Sword & Shield (381, 399, which has the basic energies). Some of those pages contradict themselves, so the rule wasn't
+changed to fit them. Only totals were compared, not each card.
+
+A card that isn't complete says "2 of 4" on its picture and what is missing under it: two versions by name, or how many. Its page and its preview have all the names.
+
 ## The condition of a card
 
 `CardCondition` (`App/Logic`) has the steps, best first. The code is what is saved in the copy's `condition`, on the phone and on the server:
@@ -652,7 +687,7 @@ A user can say yes to sending what came of their scans to the server, **never th
 ## The app
 
 - `App/Logic`: `ScanPipeline` (frames to updates, on its own queue), `ScanModel` (what the scan screen shows), `ScanLog`, `ScanResults` (sending what came of scans), `Portfolio`, `CopyPrice` (what a copy is worth, and who the price is from), `CopyLine`, `CardCopies` and `CopyChoice` (the card's page), `GradingList`, `GradingDraft`, `SlabLabel`, `ChipText` and `LabelCode` (graded copies),
-  `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `CardSorting` (the sorting both use), `CardList` (the server's sets),
+  `ValueHistory` and `ValueGraph` (the value over time), `PortfolioOrder` (searching and the sets), `SetModel` (the set screen), `MasterSet` (every version of its cards), `CardSorting` (the sorting both use), `CardList` (the server's sets),
   `CardSearch` and `CardFinder` with `SearchText` (the search among all cards, by hand and after "Wrong card"), `PriceBook`
   (prices in memory, shared by the screens), `Trade`, `TradePlan`, `TradeLayout` and `ScanLayout`, `SyncModel`, `SignInModel`, `SettingsModel`, `VersionName`, `CardCondition`, `CurrencyModel` and `PriceText`.
 - `App/Sources`: `AppModel` knows who is signed in. `Home` is everything that is theirs, made when they sign in and dropped when they sign
@@ -731,7 +766,7 @@ A user can say yes to sending what came of their scans to the server, **never th
   - **An id is never used without its language**: the same id after it is another card in another language, with another price, or none.
 - **The set of a card** opens from the card's screen, on top of the card. A card that was opened from its set closes instead, so the two
   never pile up.
-- **The set screen** shows our cards of a set, or all its cards, one for each card whatever the number of versions.
+- **The set screen** shows our cards of a set, or all its cards, one for each card whatever the number of versions. It can count all versions: see "The master set".
   - The cards are the server's (`CardList`). Until they have come, and for a set it doesn't have, our own cards show, from the portfolio's copies.
   - The set's total is the number of different cards, ours that aren't in the list included, or the printed set size if that is larger.
     Never fewer than we have.
@@ -789,6 +824,7 @@ GitHub starts the app.
   chosen by hand (`-add YES` adds it too), `trade-picked` the same card in trade mode, and `search-bench` the search measured with 60,000 invented cards.
 - DEBUG: `-invented YES` has only cards that don't exist in the portfolio, for pictures that anybody may see: `-screen card -card moss1-012` has one copy, `moss1-034` five in three versions,
   `moss1-051` 40, `moss1-077` a version that isn't in the card list and has no price, and `-screen set -set moss1` is their set. A trade then has invented cards on both sides.
+- `-setCount master` is the saved choice to count all versions, only for that start. `-screen set -invented YES -set moss1` then shows cards with something missing, and `-set ja/moss1` a set that can't be counted.
 - DEBUG: `-avatar YES` gives the sample user a picture, drawn in code; without it they have their letter.
 - DEBUG: `-screen fetching` is the first download, `-share <0 to 1>` how far it is.
 - DEBUG: `-history <days>` is how many days the sample portfolio has a value for, 500 without it. 1 is only today, and 0 is none.
@@ -805,8 +841,8 @@ GitHub starts the app.
   `-shopcode <digits>` as a shop's code, and `-camera denied` is the camera turned off.
 - DEBUG: on the card screen, `-copy <n>` shows the copy of the n-th line (0 first) in the large picture, and `-no-logos` writes the company's name as text where its logo would be, also when
   logos are built into the app.
-- DEBUG: `-screen set` opens the set `-set <id>` (without it `sv03.5`), `set-card` also the preview of the missing card
-  `-card <id>` (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
+- DEBUG: `-screen set` opens the set `-set <id>` (without it `sv03.5`), `set-card` also the page of the card
+  `-card <id>`, or its preview when it is missing (without it `sv03.5-151`), and `set-unknown` the set as if the card list didn't have it.
 - DEBUG: `-card <id>` picks the sample card that `-screen scan`, `found-preview` and `card` show: `base1-4` has editions. Without it, Eevee.
   With `-screen choose-preview` it is the card whose preview is open, added to the choices if it
   isn't among them; without it, the first choice.

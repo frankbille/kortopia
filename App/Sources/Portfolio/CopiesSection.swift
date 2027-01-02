@@ -84,7 +84,7 @@ struct CopiesSection: View {
                 .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 // Large enough to hit, without making the header taller.
                 .padding(.vertical, -13)
-                if !help.isEmpty { PriceHelpButton(text: help, showHelp: priceHelp) }
+                if !help.isEmpty { HelpButton(label: "How the price is worked out", text: help.text, showHelp: priceHelp) }
             }
             let amount = VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                 Text(verbatim: total.worth.map { priceText.worth($0) } ?? "").foregroundStyle(.primary).monospacedDigit()
@@ -100,7 +100,7 @@ struct CopiesSection: View {
         } else if !help.isEmpty {
             HStack(spacing: 0) {
                 Text(help.byGrade ? "Price by grade" : "Price by condition")
-                PriceHelpButton(text: help, showHelp: priceHelp)
+                HelpButton(label: "How the price is worked out", text: help.text, showHelp: priceHelp)
             }
         }
     }

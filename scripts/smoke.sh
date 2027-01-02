@@ -94,6 +94,8 @@ look card-japanese -preview -screen card -card ja/SV2a-025
 look card-five -preview -screen card -invented YES -card moss1-034
 look card-forty -preview -screen card -invented YES -card moss1-051
 look set-invented -preview -screen set -invented YES -set moss1
+look set-master -preview -screen set -invented YES -set moss1 -setCount master
+look set-master-unknown -preview -screen set -invented YES -set ja/moss1 -setCount master
 look condition-help -preview -screen condition-help
 look card-graded -preview -screen card -invented YES -card moss1-095
 look grading -preview -screen grading -invented YES -card moss1-095

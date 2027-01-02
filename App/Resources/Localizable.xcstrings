@@ -374,12 +374,32 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af %2$lld"
+          }
+        }
+      }
+    },
     "%lld of %lld different cards" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld af %2$lld forskellige kort"
+          }
+        }
+      }
+    },
+    "%lld of %lld versions" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af %2$lld versioner"
           }
         }
       }
@@ -550,6 +570,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle kort"
+          }
+        }
+      }
+    },
+    "All versions" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle versioner"
           }
         }
       }
@@ -884,6 +914,16 @@
         }
       }
     },
+    "Count" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tæl"
+          }
+        }
+      }
+    },
     "Counting" : {
       "localizations" : {
         "da" : {
@@ -994,12 +1034,32 @@
         }
       }
     },
+    "Different cards" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forskellige kort"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Færdig"
+          }
+        }
+      }
+    },
+    "Each card counts once, also those above the set's printed number. Its reverse counts as one more, and so does each pattern, such as Poké Ball. A first edition is the same as the ordinary card.\n\nStamped cards and other special versions are shown, but they don't count. Several copies of a version count once." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvert kort tæller én gang, også dem over sættets trykte nummer. Dets reverse tæller som én mere, og det samme gør hvert mønster, fx Poké Ball. En 1st Edition er det samme som det almindelige kort.\n\nStemplede kort og andre særlige versioner vises, men tæller ikke med. Flere eksemplarer af samme version tæller én gang."
           }
         }
       }
@@ -1310,6 +1370,16 @@
         }
       }
     },
+    "Master set" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master set"
+          }
+        }
+      }
+    },
     "minus %@" : {
       "localizations" : {
         "da" : {
@@ -1326,6 +1396,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mangler"
+          }
+        }
+      }
+    },
+    "Missing: %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangler: %@"
+          }
+        }
+      }
+    },
+    "Missing: %lld versions" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangler: %lld versioner"
           }
         }
       }
@@ -1476,6 +1566,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen"
+          }
+        }
+      }
+    },
+    "Not counted: %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tæller ikke med: %@"
           }
         }
       }
@@ -2320,6 +2420,16 @@
         }
       }
     },
+    "Master set not counted: the card list lacks versions." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master set tælles ikke: Kortlisten mangler versioner."
+          }
+        }
+      }
+    },
     "The price for a grade is what cards with the same grade from the same company sell for. It is renewed every few days, so it can be some days old. When there is none, the price is that of a card that isn't graded." : {
       "localizations" : {
         "da" : {
@@ -2796,6 +2906,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uge"
+          }
+        }
+      }
+    },
+    "What is counted" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvad der tæller med"
           }
         }
       }
