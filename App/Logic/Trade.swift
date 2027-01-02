@@ -141,6 +141,10 @@ final class Trade {
     /// It is the card that was scanned last, or one that was chosen by hand, and hasn't been away since.
     func holds(_ card: Card) -> Bool { card.id == inView || chosenInView.contains(card.id) }
 
+    /// Chosen by hand and not away since: the scanner reporting it says nothing new, and a question that leaves
+    /// it out doesn't replace it.
+    func chosenByHand(_ card: Card) -> Bool { chosenInView.contains(card.id) }
+
     /// Adds the card at the top of the side it is guessed to be on. False, and nothing changed, if it is the one that never
     /// was away, scanned or chosen by hand.
     /// - Parameter version: chosen by the user.

@@ -144,6 +144,41 @@ struct SearchOrder {
     }
 }
 
+struct SimilarityOfOneCard {
+    /// `similarity(of:)` must give the same as `search` for every card, not only the first in a piece.
+    /// Several cards share one piece; reading the wrong offset would give another card's picture.
+    @Test func sameAsSearchForEveryCard() throws {
+        let cards = [card("a"), card("b"), card("c"), card("d")]
+        // Each card has one row: art then full. Distinct vectors so a wrong offset is caught.
+        let values = unit(0) + unit(0) + unit(1) + unit(1) + unit(2) + unit(2) + unit(3) + unit(3)
+        let index = try CardIndex(cards: cards, values: values, dim: dim)
+        let art = unit(0), full = unit(0)
+        let found = index.search(art: art, full: full)[0]
+        for candidate in found {
+            let direct = try #require(index.similarity(of: candidate.card, art: art, full: full))
+            #expect(abs(direct - candidate.similarity) < 0.001, "card \(candidate.card.id): direct \(direct) != search \(candidate.similarity)")
+        }
+    }
+
+    /// Several cards in one piece: the offset must find each card's own row, not another card's.
+    @Test func cardStartingMidPiece() throws {
+        let cards = [card("a"), card("b"), card("c"), card("d")]
+        // Four cards, one row each (art then full), all in one piece.
+        let values = unit(0) + unit(0) + unit(1) + unit(1) + unit(2) + unit(2) + unit(3) + unit(3)
+        let index = try CardIndex(cards: cards, values: values, dim: dim)
+        // Query that matches card c's row exactly.
+        let art = unit(2), full = unit(2)
+        let found = index.search(art: art, full: full)[0]
+        for candidate in found {
+            let direct = try #require(index.similarity(of: candidate.card, art: art, full: full))
+            #expect(abs(direct - candidate.similarity) < 0.001, "card \(candidate.card.id): direct \(direct) != search \(candidate.similarity)")
+        }
+        // Card c must be the best match, and its direct similarity must be 1.
+        #expect(found[0].card == cards[2])
+        #expect(abs(found[0].similarity - 1) < 0.001)
+    }
+}
+
 struct SharedArtwork {
     @Test func cardsWithAlikeArtworkWhateverTheRestLooksLike() throws {
         // a, b: the same artwork on different cards; c: the same card around another artwork.
@@ -209,6 +244,30 @@ struct AmbiguousNumbers {
     }
 }
 
+struct CardsByPrintedNumber {
+    private let tw = card("x", printed: "7/165", language: "zh-tw"), cn = card("x", printed: "7/165", language: "zh-cn")
+    private let other = card("y", printed: "8/165", language: "zh-cn"), en = card("x", printed: "7/165")
+
+    private func index() throws -> CardIndex {
+        try CardIndex(cards: [tw, cn, other, en], values: [tw, cn, other, en].flatMap { _ in unit(0) + unit(0) }, dim: dim)
+    }
+
+    @Test func allCardsWithTheNumber() throws {
+        let index = try index()
+        #expect(Set(index.cardsPrinted("7/165").map(\.id)) == Set([tw.id, cn.id, en.id]))
+        #expect(index.cardsPrinted("9/165").isEmpty)
+    }
+
+    /// The twin is in the other kind of Chinese with the same printed number, and only there.
+    @Test func theTwinIsInTheOtherKindOfChinese() throws {
+        let index = try index()
+        #expect(index.chineseTwins(of: tw) == [cn])
+        #expect(index.chineseTwins(of: cn) == [tw])
+        #expect(index.chineseTwins(of: en).isEmpty)  // not Chinese
+        #expect(index.chineseTwins(of: other).isEmpty)  // no card in the other kind with that number
+    }
+}
+
 struct OlderCards {
     @Test func numberBottomRightBefore2017AndReprintsAreMarked() throws {
         var marked = entry("o-1", refs: ["o-1"])
@@ -229,6 +288,9 @@ struct NumbersOnAsianCards {
         ("001", "SV2a", 165, "2023-06-16", "ja", "1/165"), ("045", "SV-P", 0, "2022-11-29", "zh-tw", "45/SV-P"),
         ("010", "SV9", 0, "2025-01-24", "ja", nil), ("001", "neo1", 96, "2000-02-04", "ja", nil), ("A1", "X", 10, "2020-01-01", "ja", nil),
         ("001", "sv01", 198, "2023-03-31", "en", nil), ("004", "SM7a", 50, "2018-08-03", "ja", "4/60"),
+        // Gem Packs print no set size: a four-digit number is the card's own, a longer one says nothing.
+        ("0101", "CBB1C", 0, "2025-01-17", "zh-cn", "101"), ("2607", "CBB5C", 7, "2026-04-24", "zh-cn", "2607/7"),
+        ("01013", "CBB1C", 0, "2025-01-17", "zh-cn", nil),
     ])
     func whatIsPrinted(number: String, set: String, official: Int, released: String, language: String, printed: String?) {
         #expect(AsianNumber.printed(number: number, setID: set, official: official, releaseDate: released, language: language) == printed)

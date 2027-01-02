@@ -271,9 +271,21 @@ final class ScanModel {
                 foundCount += 1
             }
         case .choose(let cards):
-            // One of them never was away: it is that one still.
-            if let same = cards.first(where: { trade.isOn ? trade.holds($0) : phase == .found && chosenInView.contains($0.id) }) {
+            // One of them never was away: it is that one still. In a trade the question is answered by itself only
+            // for a card chosen by hand, or when the card it is about (the first, whose number was read) is the one
+            // that is held: another version held up right after must be asked about, not answered away.
+            let byHand = cards.first(where: { trade.isOn ? trade.chosenByHand($0) : phase == .found && chosenInView.contains($0.id) })
+            let readHeld = trade.isOn && cards.first.map({ trade.holds($0) }) == true ? cards.first : nil
+            // The question came with no number read and nothing reported before it: it is about the card in view
+            // alone, and in a trade the one that is held may be anywhere among the choices, as on main.
+            let heldHere = trade.isOn && update.questionStandsAlone ? cards.first(where: { trade.holds($0) }) : nil
+            if let same = byHand ?? readHeld ?? heldHere {
                 answered(same)
+                return true
+            }
+            // A card chosen by hand that is still in view is not replaced by a question that leaves it out.
+            if let chosen = update.alike.first(where: { trade.isOn ? trade.chosenByHand($0) : phase == .found && chosenInView.contains($0.id) }) {
+                answered(chosen)
                 return true
             }
             others = 0

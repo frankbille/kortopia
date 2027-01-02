@@ -405,6 +405,8 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **The same card or another copy**: the recogniser reports a card again when it has been gone for 5 frames, about 0.4 seconds, which a hand or a reflection can do to a card that is held still. In trade mode it counts
   only after 0.8 seconds without a card (`Trade.away`), or when another card was scanned in between. So two copies need a moment between them, and never lie on top of each other.
   Only time when the scanner looks counts: not the search, another screen or the app in the background (`Trade.scansAgain`).
+- **A question is answered by the app itself** when it came with no number read and no card reported before it: in a trade it is answered with the card that is held, wherever it is among the choices, so the app does not
+  ask in the middle of a trade about the card that was just added. A card chosen by hand is answered too, and another version held up right after is still asked about, not answered away.
 - **Both sides have the same prices and rate.** Sums are in euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
   A card that is read in the middle of a sync, and has prices of a newer day, takes the others along (`PriceBook.load(_:with:)`).
 - **Nothing moves under a finger.** Amounts have fixed places, new prices and rates change only the text, and for half a second after the cards have changed places, taps on them do nothing (`ScanModel.pause`).
@@ -441,8 +443,10 @@ The approach was settled in a prototype and works; build on it rather than resea
 1. **Crop**: the guide on the screen, and also the card's own outline when one is found that overlaps the guide by more than 60%.
 2. **Fingerprint** the artwork and the whole card (`VNGenerateImageFeaturePrintRequest`, revision 2) and compare with every card, brute force, each language by itself.
 3. **Read the number**: bottom left on cards since 2017, bottom right before. The corner where the best artwork match has it is read
-   first, and the other one only when that didn't confirm a card. The forms are "12/198", "60a/122", "TG1/TG30", "SL1" (also SH, AR, RT)
-   and promo codes such as "SVP 45" and "SWSH 1", and "12/SV-P" on Asian ones.
+   first, and the other one only when that didn't confirm a card. The forms are "12/198", "60a/122", "TG1/TG30", "SL1" (also SH, AR, RT),
+   promo codes such as "SVP 45" and "SWSH 1", "12/SV-P" on Asian ones, the promo numbers "001/30th-P" and "001/SM-P", and the Gem Pack
+   numbers with four digits before the line, as "2607/07" (both "2607/7" and the bare "2607" are kept, because packs 1 to 3 file their
+   cards under the bare number).
 4. **Look for the stamp** (`StampDetector`), only when the cards it could be are both with and without the anniversary stamp: a flat
    yellow mouse head with black-tipped ears and a red digit on each cheek. It looks at the colours of the straightened card and
    takes about 2 ms.
@@ -451,14 +455,39 @@ The approach was settled in a prototype and works; build on it rather than resea
 
 | Outcome | Rule |
 |---|---|
-| Accept by number | The number belongs to one of the 25 best artwork matches, within 0.20 of the best in any language. One frame is enough. |
+| Accept by number | The number belongs to one of the 25 best artwork matches, within 0.20 of the best in any language. One frame is enough. A number with four digits before the line (Gem Packs) is also looked up in the index and compared with the frame, whatever rank the picture search gave the card, as long as the looked-up card is within 0.20 of the best match. A twin or rival (below) can hold the number back. |
 | Accept by artwork | Similarity of at least 0.70, at least 0.05 ahead of the next card, 4 frames in a row, no conflicting number, and no other card with the same artwork. |
 | Accept by number only | The card has no reference image: the same code read 3 times, a code no other card has, no close rival, no clear artwork match. |
 | Accept by stamp | The stamp is seen in 2 frames and only one of the cards it could be has one. With two, the question is only between them. |
-| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). Also when the text can't say which language it is. |
+| Ask | Lookalikes, or cards with the same artwork, stay undecided for 12 frames, or two cards share both artwork and number (and no stamp is seen). Also when the text can't say which language it is, when a twin or rival below holds the number back, and when a number was read twice that confirms nothing (below). |
 | Another language | The text is written with something that none of the cards it looks like is, in 2 frames. The panel says which language, and that the card isn't here. |
 | Known picture | The card isn't here, but surely its picture in another language. The panel says so and shows those cards, which can be opened but not added. See "A card that isn't here" below. |
 | Gone | Similarity below 0.60 for 5 frames. The same card can then be scanned again. |
+
+**Twins and rivals.** The two kinds of Chinese share pictures and numbers in some sets (SI with CS4DaC, SH with CS2DaC). When the text
+can't say which kind it is, a number is only enough when no card in the other kind has the same printed number and a picture within 0.10
+of the read card's own likeness; otherwise the twin is among the choices. Cards with the same picture whose numbers differ in one
+character (rivals, as 7/165 and 8/165) are asked about at the second reading of the number or at frame 12, with the read card first; the
+number decides between them only when the read card is also 0.02 ahead of every rival in the picture and no rival's number was read in
+any frame. When the read number has four digits before the line, any card with the same picture counts as a rival, and the best match too
+whenever its number differs, so that a number misread in two digits neither accepts another pack's card at once nor leaves the best match
+out of the question; otherwise only versions of one card, in the same set, language and name. In English the rivals rule doesn't apply, as
+names in Latin letters give no word to compare. **One question per card in view.** Every question, and the accept by number when no rival
+holds the number back, go through one test, in every language, English and Japanese too: a card that was accepted, chosen or asked about
+stays quiet until another card is really in view, meaning the number read names the best match and that card was not reported, or no
+reported card is among the picture ties. A number read clearly says another card is in view too, when the picture cannot show the change,
+because a reprint has the same picture: the number read in 2 frames, no reported card's number read in between, on a card that shares the
+best match's picture or is within 0.05 of it, and not one character from a reported card's number, nor read with four digits before the
+line (Gem Packs), so that a misread digit never decides between those. A misread digit that names a neighbour is neither, so one misread
+frame neither accepts another card nor asks again while the best match is still the reported card, also after the user picked or dismissed
+a choice; a misread frame whose number names a best match that was not reported can still replace a picked card, as on main. What was read
+is counted meanwhile, so that another version held up right after is accepted, or asked about,
+when its number meets the same rule: read in 2 frames, the read card 0.02 ahead of every rival, and the first one's number not read since.
+When a number was read twice and confirms no card, the app asks after 12 frames with the card the number names first, looked up in the
+index (regular numbers too, in a language that fits the script that was read, and only within 0.20 of the best match), also when the number
+was read early and then lost. Unless no card in the data has that number: then there is no question with only wrong cards, and what the app
+said before stands, meaning the message about a set that isn't here when the number shows it, and otherwise nothing. A number read with
+four digits before the line never shows that message, as its digits after the line say nothing about a set size.
 
 "The same artwork" is decided while scanning (`CardIndex.sharingArtwork`), by comparing the artwork of the card with every other:
 similarity of 0.90, 0.80 for cards with the same name, or 0.65 for two cards marked `reprinted`. The mark is set by the download tool on
@@ -475,7 +504,8 @@ The same artwork is printed in several languages, often with the same number, so
   Too few letters, or a mix, says nothing. It takes 100 to 150 ms, five times as long as anything else, so it is read only when several languages are possible, when the card may be in another language than English, or when there
   is only the artwork to go by. After two equal readings it isn't read again for that card.
 - **In English** the number or the artwork is enough, as before. **For the others the text has to say it too**, and a number counts only for one of the three best matches: sets of the same size are
-  many, and a card may be known in only one of its languages.
+  many, and a card may be known in only one of its languages. A number with four digits before the line (Gem Packs) is the exception: it is looked up in the index and counts whatever rank the
+  picture search gave the card, as long as the looked-up card is within 0.20 of the best match, and every read number is looked up to be shown among the choices when nothing is confirmed, within 0.20 too.
 - When the text can't be read the app asks, also when only one card is left to choose from: the same card may exist in a language that Kortopia doesn't have it in.
 - **The best match of all languages counts, also when the text has ruled its language out.** Otherwise a card that isn't here is taken for one in its own language that only shares its number:
   sets of the same size are many, and only few simplified Chinese cards are known. A card found by number is at most 0.20 behind it. Without a number, a language that is 0.10 or more
@@ -533,6 +563,7 @@ how fingerprints are made, has to reach it too.
 |---|---|---|
 | `scanner` | The cards, fingerprints and pictures for checking the scanner | `scripts/scanner_data.py` makes them again |
 | `scan-photos` | Real camera frames with the right answers | **Gone.** Never delete or change them: they can't be made again, and are the best test there is |
+| `card-photos` | Photos of 16 real cards with the right answers in `answers.json`, for trying the scanner on real cards | **Gone.** Never delete or change them: they can't be made again |
 | `images` | Pictures of English cards from when the repo made the card data. `scripts/smoke.sh` and `-pictures` show them for the sample cards | The sample cards show name and number |
 | `grading-logos` | The grading companies' logos, named by the company's code in lowercase, built into the app when they are there | The company's name is written as text on the label |
 
@@ -564,20 +595,31 @@ loaded, and **0 wrong** is what counts in each:
 
 | Check | Scans | Right | Asked | Undecided | Wrong |
 |---|---|---|---|---|---|
-| `scan 45 --each --language=en` | 856 | 770 | 81, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
-| `scan 300 --language=ja` | 300 | 289 | 11 | 0 | 0 |
-| `scan 300 --language=zh-tw` | 300 | 266 | 26 | 8 | 0 |
-| `scan 300 --language=zh-cn`, all there are | 48 | 27 | 18 | 3 | 0 |
+| `scan 45 --each --language=en` | 856 | 770 | 79, 2 of them without the right card (energies of the trainer kits) | 5 | 0 |
+| `scan 300 --language=ja` | 300 | 288 | 10 | 2 | 0 |
+| `scan 300 --language=zh-tw` | 300 | 264 | 29 | 7 | 0 |
+| `scan 500 --language=zh-cn` | 500 | 362 | 100 | 38 | 0 |
+| `scan 500 SI` (two rounds) | 422 | 329 | 75, 1 without the right card | 17 | 0 |
+| `scan 500 SH` (two rounds) | 59 | 30 | 27 | 2 | 0 |
+| `scan 500 CS4DaC` (two rounds) | 441 | 317 | 85 | 39 | 0 |
+| `scan 500 CS2DaC` (two rounds) | 59 | 28 | 29 | 2 | 0 |
+| `scan 200 CBB` and `scan 150 CBB` (Gem Packs) | 200 + 150 | 71 + 57 | 117 + 85 | 12 + 8 | 0 |
 
 Many simplified Chinese ones are asked about because the set is mostly trainers and energies with little text on them, so the language can't be read. The right card is then the
-only choice. There are no saved scans of Asian cards yet, only photos of 16 cards that aren't here, which were tried once. `scan 400 --unknown`: 2 to 3%
-accepted as another card, nearly all on a number shared with a card that looks faintly alike. Simulated scans are easier than real ones and
-only good for catching regressions, and there are no real photos of cards from before 2023.
+only choice. The two kinds of Chinese share pictures and numbers in some sets (SI with CS4DaC, SH with CS2DaC): when the text can't say which kind it is, the app asks instead of
+guessing. Gem Pack numbers (four digits before the line, as "2607/07") and the promo numbers "001/30th-P" and "001/SM-P" are read now; the Gem Pack
+numbers were measured on small 300 px pictures, not with a real camera. `scan 400 --unknown` (cards left out of the data, so any accept is wrong):
+13 of 400 accepted as another card, the same 13 cards as on main. A looked-up card is only used within 0.20 of the best match; without that limit two more were accepted,
+Gem Pack cards whose four-digit number names a card of another pack (packs 4 to 7 all print the same numbers, "n/7", so one number names up to four packs, and the bare form
+names packs 1 to 3 as well). It only happens when the card itself isn't in the data: in the scans of the packs themselves the card is present and
+catches it (0 wrong in 350 scans). Nearly all the rest are a number shared with a card that looks faintly alike. Questions: 125 of the 400, against 23 on main
+(per language en 24, ja 33, zh-cn 47, zh-tw 21, against 3, 8, 7, 5), because a number read twice that confirms nothing is asked about now. Simulated scans are easier than
+real ones and only good for catching regressions, and there are no real photos of cards from before 2023.
 
 A misread digit can still give a wrong card in a simulated scan, when another card with the same name has that number: COL 62 Magmar is taken for HGSS 2-52 in 5
 of 200 scans. The same energy in one trainer kit has several numbers, so there it can be the wrong one of them.
 
-On a Mac: the 42,600 cards load in about 60 ms, and a search takes about 2 ms. A frame takes about 62 ms for an English card, and 130 ms for a Japanese or Chinese one, whose text is
+On a Mac: the 56,274 cards load in about 86 ms, and a search takes about 2.5 ms. A frame takes about 62 ms for an English card, and 130 ms for a Japanese or Chinese one, whose text is
 read (`scan 200 --alone`, which looks at one frame at a time). The cards take 12 MB of memory, and what Vision loads to read the text 50 MB.
 
 `photos` counts only scans whose right answer is known: confirmed or corrected ones, see "Which scans were right". It shows the unknown ones by themselves, compared

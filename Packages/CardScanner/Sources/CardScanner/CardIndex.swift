@@ -46,6 +46,10 @@ public final class CardIndex: Sendable {
     /// Made when it is first needed, which is not while the app opens.
     private let places = Mutex<[String: Int]?>(nil)
     private let shared = Mutex<[Int: [Card]]>([:])
+    /// Cards by printed number, made the first time it is needed, not while the index loads.
+    private let byPrinted = Mutex<[String: [Card]]?>(nil)
+    /// The rows of each card, as ranges in `rowCard`, for computing one card's similarity without comparing all rows. Made on first use.
+    private let cardRows = Mutex<[Range<Int>]?>(nil)
 
     /// Artwork this alike may be the same artwork, so that only the number says which card it is. Less is needed of two
     /// cards with the same name, which are the likely reprints, and less still of two that are known to be printed again.
@@ -84,9 +88,7 @@ public final class CardIndex: Sendable {
             guard let printed = card.printed else { continue }
             if let slash = printed.utf8.firstIndex(of: 47) {
                 if let size = Int(printed[printed.utf8.index(after: slash)...]) { sizes.insert(size) }
-            } else if !card.pictured, CardScript(language: card.language) == .latin {
-                codes[printed] = card
-            }
+            } else if !card.pictured, CardScript(language: card.language) == .latin { codes[printed] = card }
         }
         setSizes = sizes
         if !codes.isEmpty {
@@ -193,6 +195,63 @@ public final class CardIndex: Sendable {
         let result = found.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { cards[$0.key] }
         shared.withLock { $0[index] = result }
         return result
+    }
+
+    /// All cards with this printed number. There can be several, from unrelated sets with the same size.
+    /// Made the first time it is needed, so that finding a card by its number doesn't go through all cards in every frame.
+    package func cardsPrinted(_ printed: String) -> [Card] {
+        byPrinted.withLock { lookup in
+            if lookup == nil {
+                var made: [String: [Card]] = [:]
+                for card in cards { if let printed = card.printed { made[printed, default: []].append(card) } }
+                lookup = made
+            }
+            return lookup![printed] ?? []
+        }
+    }
+
+    /// All cards in the other kind of Chinese with the same printed number. Empty when the card isn't Chinese or prints no number.
+    /// There can be several, from unrelated sets with the same size: the most alike one to the frame decides.
+    package func chineseTwins(of card: Card) -> [Card] {
+        let kind = CardScript(language: card.language)
+        guard kind == .traditional || kind == .simplified, let printed = card.printed else { return [] }
+        let otherKind: CardScript = kind == .traditional ? .simplified : .traditional
+        return cardsPrinted(printed).filter { CardScript(language: $0.language) == otherKind }
+    }
+
+    /// The similarity of one card to the given fingerprints, as `search` computes it: the mean of artwork and whole-card cosine
+    /// similarity, the best over the card's reference images. Nil when the card has no picture. Only the card's own rows are compared.
+    package func similarity(of card: Card, art: [Float], full: [Float]) -> Float? {
+        guard let index = place(card.id) else { return nil }
+        let rows = cardRows.withLock { rows in
+            if rows == nil {
+                var made = Array(repeating: 0..<0, count: cards.count)
+                for (r, owner) in rowCard.enumerated() where owner >= 0 {
+                    let card = Int(owner)
+                    if made[card].isEmpty { made[card] = r..<(r + 1) } else { made[card] = made[card].lowerBound..<(r + 1) }
+                }
+                rows = made
+            }
+            return rows![index]
+        }
+        guard !rows.isEmpty else { return nil }
+        let query = art + full, width = dim * 2
+        var best: Float = -1
+        // Only the pieces that overlap the card's rows, and only those rows.
+        for p in pieces where p.row < rows.upperBound && rows.lowerBound < p.row + p.rows {
+            let first = max(rows.lowerBound, p.row), last = min(rows.upperBound, p.row + p.rows)
+            let count = (last - first) * width
+            var floats = [Float](repeating: 0, count: count)
+            floats.withUnsafeMutableBufferPointer { buffer in
+                Prints.floats(p.data, at: p.offset + (first - p.row) * dim * 4, count: count, into: buffer.baseAddress!)
+            }
+            for r in 0..<(last - first) {
+                var score: Float = 0
+                for k in 0..<width { score += floats[r * width + k] * query[k] }
+                best = max(best, score / 2)
+            }
+        }
+        return best >= 0 ? best : nil
     }
 
     /// A name without punctuation and case, to compare.

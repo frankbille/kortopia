@@ -9,7 +9,7 @@ extension CardRecognizer {
         let result = try recognize(frame: frame)
         var tracker = ScanTracker()
         for _ in 0..<15 {
-            switch tracker.feed(result, numberOnly: index?.numberOnly ?? [:], now: 0) {
+            switch tracker.feed(result, numberOnly: index?.numberOnly ?? [:], setSizes: index?.setSizes ?? [], now: 0) {
             case .none, .abandoned: continue
             case let event: return (event, result)
             }

@@ -69,8 +69,45 @@ private let featurePrintAvailable = (try? CardRecognizer().fingerprints(drawCard
 
         var tracker = ScanTracker(), accepted: Card?
         for _ in 0..<ScanTracker.artFrames {
-            if case .accept(let c, _) = tracker.feed(result, numberOnly: index.numberOnly, now: 0) { accepted = c }
+            if case .accept(let c, _) = tracker.feed(result, numberOnly: index.numberOnly, setSizes: index.setSizes, now: 0) { accepted = c }
         }
         #expect(accepted == cards[2])
+    }
+
+    /// A Gem Pack number (four digits before the line) names one card per set: the lookup by number finds the card
+    /// though the picture search ranks it below the three best, and the app asks about it instead of saying nothing.
+    @Test(.enabled(if: featurePrintAvailable, "Vision's feature print is unavailable on this machine"))
+    func aCardFoundByItsNumberIsAskedAboutThoughRankedBelowTheBestThree() throws {
+        let maker = CardRecognizer()
+        // The frame shows one drawing; three cards have that very picture, the scanned card a nearly identical one,
+        // so the picture search ranks it fourth. Only its number, read with four digits before the line, names it.
+        let shown = drawCard(7, number: "0104/09")
+        let size = CGRect(x: 0, y: 0, width: 1080, height: 1920), guide = CardGeometry.guide(in: size.size)
+        let frame = CIImage(cgImage: shown)
+            .transformed(by: CGAffineTransform(scaleX: guide.width / CGFloat(shown.width), y: guide.height / CGFloat(shown.height)))
+            .transformed(by: CGAffineTransform(translationX: guide.minX, y: guide.minY))
+            .composited(over: CIImage(color: .gray)).cropped(to: size)
+        // The fingerprints of the crop the recogniser looks at, for the three cards with the very picture.
+        let crop = maker.render(frame.cropped(to: guide))
+        let p = try maker.fingerprints(crop)
+        func perturbed(_ v: [Float]) -> [Float] {
+            var w = v
+            w[0] += 0.05
+            let norm = sqrt(w.reduce(0) { $0 + $1 * $1 })
+            return w.map { $0 / norm }
+        }
+        let cards = (1...4).map { i in
+            Card(id: "zh-cn/\(i)", name: "宝可梦", number: "\(i)", setID: "s", setName: "Set", official: 0, printed: "10\(i)")
+        }
+        var values = cards.prefix(3).flatMap { _ in p.art + p.full }
+        values += perturbed(p.art) + perturbed(p.full)  // the scanned card: nearly the same picture, ranked fourth
+        let index = try CardIndex(cards: cards, values: values, dim: p.art.count)
+
+        let recognizer = CardRecognizer(index: index)
+        recognizer.warmUp()
+        let (event, result) = try recognizer.replay(frame)
+        #expect(result.printed.contains("104"))
+        guard case .choose(let choices) = event else { Issue.record("expected a question, got \(event)"); return }
+        #expect(choices.contains { $0.id == "zh-cn/4" })
     }
 }

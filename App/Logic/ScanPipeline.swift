@@ -18,8 +18,11 @@ nonisolated struct ScanUpdate: Sendable, Equatable {
     var samePicture: [Card] = []
     /// Names the saved frame, for `accept` and `choose`.
     var stamp: String?
-    /// For `accept` and `choose`: cards the scanner considered, the best first, without the one it accepted.
+    // For `accept` and `choose`: cards the scanner considered, the best first, without the one it accepted.
     var alike: [Card] = []
+    /// The question came with no number read and no card reported before it: it is about the card in view
+    /// alone, and the app may answer it itself, e.g. in a trade with the card that is held.
+    var questionStandsAlone = false
     /// The scanner doesn't work, and why.
     var failure: String?
 }
@@ -124,7 +127,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
     /// What a recognised frame adds to those before it. Call on `queue`.
     func decide(_ result: FrameResult, frame: CIImage, numberOnly: [String: Card], setSizes: Set<Int>) {
         let before = tracker
-        let event = tracker.feed(result, numberOnly: numberOnly, now: CardRecognizer.now())
+        let event = tracker.feed(result, numberOnly: numberOnly, setSizes: setSizes, now: CardRecognizer.now())
         let unknown = tracker.unknownNumber(setSizes: setSizes)
         var update = ScanUpdate(event: event, present: tracker.present, unknownNumber: unknown, foreign: tracker.foreign,
                                 samePicture: tracker.samePicture)
@@ -145,6 +148,7 @@ nonisolated final class ScanPipeline: @unchecked Sendable {
             asking = true
             update.stamp = ScanLog.stamp()
             update.alike = Self.alike(result, first: cards)
+            update.questionStandsAlone = tracker.questionStandsAlone
             log?.choose(cards, frames: tracker.lastAttempt.frames, result: result, cards: count, stamp: update.stamp!, frame: frame)
         case .abandoned:
             if let lastSeen {
