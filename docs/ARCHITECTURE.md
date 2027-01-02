@@ -405,6 +405,8 @@ recogniser, but a scanned card goes into the comparison instead of becoming a re
 - **The same card or another copy**: the recogniser reports a card again when it has been gone for 5 frames, about 0.4 seconds, which a hand or a reflection can do to a card that is held still. In trade mode it counts
   only after 0.8 seconds without a card (`Trade.away`), or when another card was scanned in between. So two copies need a moment between them, and never lie on top of each other.
   Only time when the scanner looks counts: not the search, another screen or the app in the background (`Trade.scansAgain`).
+- **A question is answered by the app itself** when it came with no number read and no card reported before it: in a trade it is answered with the card that is held, wherever it is among the choices, so the app does not
+  ask in the middle of a trade about the card that was just added. A card chosen by hand is answered too, and another version held up right after is still asked about, not answered away.
 - **Both sides have the same prices and rate.** Sums are in euro and are converted once. The difference is between the two sums as they are shown (`PriceText.difference`), so that the numbers on the screen add up.
   A card that is read in the middle of a sync, and has prices of a newer day, takes the others along (`PriceBook.load(_:with:)`).
 - **Nothing moves under a finger.** Amounts have fixed places, new prices and rates change only the text, and for half a second after the cards have changed places, taps on them do nothing (`ScanModel.pause`).
@@ -471,10 +473,15 @@ any frame. When the read number has four digits before the line, any card with t
 whenever its number differs, so that a number misread in two digits neither accepts another pack's card at once nor leaves the best match
 out of the question; otherwise only versions of one card, in the same set, language and name. In English the rivals rule doesn't apply, as
 names in Latin letters give no word to compare. **One question per card in view.** Every question, and the accept by number when no rival
-holds the number back, go through one test: a card that was accepted, chosen or asked about stays quiet until another card is really in
-view, meaning the number read names the best match and that card was not reported, or no reported card is among the picture ties. A
-misread digit that names a neighbour is neither, so one misread frame neither accepts another card nor asks again, also after the user
-picked or dismissed a choice. What was read is counted meanwhile, so that another version held up right after is accepted, or asked about,
+holds the number back, go through one test, in every language, English and Japanese too: a card that was accepted, chosen or asked about
+stays quiet until another card is really in view, meaning the number read names the best match and that card was not reported, or no
+reported card is among the picture ties. A number read clearly says another card is in view too, when the picture cannot show the change,
+because a reprint has the same picture: the number read in 2 frames, no reported card's number read in between, on a card that shares the
+best match's picture or is within 0.05 of it, and not one character from a reported card's number, nor read with four digits before the
+line (Gem Packs), so that a misread digit never decides between those. A misread digit that names a neighbour is neither, so one misread
+frame neither accepts another card nor asks again while the best match is still the reported card, also after the user picked or dismissed
+a choice; a misread frame whose number names a best match that was not reported can still replace a picked card, as on main. What was read
+is counted meanwhile, so that another version held up right after is accepted, or asked about,
 when its number meets the same rule: read in 2 frames, the read card 0.02 ahead of every rival, and the first one's number not read since.
 When a number was read twice and confirms no card, the app asks after 12 frames with the card the number names first, looked up in the
 index (regular numbers too, in a language that fits the script that was read, and only within 0.20 of the best match), also when the number
