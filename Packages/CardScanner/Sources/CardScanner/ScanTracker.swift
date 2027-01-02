@@ -215,6 +215,9 @@ public struct ScanTracker: Sendable {
                 }
                 return .none
             }
+            // The plain accept, when no rival holds the number back: the same test as the asking, so that one
+            // misread frame does not replace a card that was accepted, chosen or asked about.
+            guard anotherCardInView(top.card, card, ties) else { return .none }
             return accept(card, .number, alike, now)
         }
         // The same card in another language, held up right after: the text says so, although the artwork and perhaps the number are the same.
@@ -388,16 +391,26 @@ public struct ScanTracker: Sendable {
         return .accept(card, how: how)
     }
 
+    /// Whether another card is really in view, so that a card already accepted, chosen or asked about may be
+    /// replaced or asked about again. With a number read: the number names the best match and that is a card
+    /// nobody was given or asked about, or the best match has clearly changed, meaning no reported card is among
+    /// the ties. A misread digit that names a neighbour is neither. Without a number the frames that already
+    /// reported stay quiet on their own (the reported cards count as settled), so a card not reported is enough.
+    /// One test for both the asking and the accepting, so that the state is set and cleared the same way everywhere.
+    private func anotherCardInView(_ inView: Card, _ confirmed: Card?, _ ties: [Card]) -> Bool {
+        let reported = [accepted?.id, asked?.inView].compactMap { $0 }
+        guard !reported.isEmpty else { return true }
+        guard let confirmed else { return !reported.contains(inView.id) }
+        if confirmed.id == inView.id, !reported.contains(confirmed.id) { return true }
+        return !reported.contains(inView.id) && reported.allSatisfy { id in !ties.contains { $0.id == id } }
+    }
+
     /// Asks which card it is. One function for every question, so that the state is set and cleared the same way
     /// everywhere: the card in view is remembered as asked about, the accepted card is cleared, and the cards offered
-    /// count as reported. While the card in view is still the one that was asked about or accepted, the question does
-    /// not come back: one misread frame neither accepts another card nor asks again. Unless the number read names
-    /// another card that the picture also considers: another version held up right after must be asked about, not
-    /// stayed silent about. The number must have been read often enough for the callers to ask at all.
+    /// count as reported. While nothing says another card is in view, the question does not come back, also after
+    /// the user picked or dismissed a choice: one misread frame neither accepts another card nor asks again.
     private mutating func ask(_ choices: [Card], _ alike: [String], _ inView: Card, _ confirmed: Card?, _ ties: [Card], _ now: Double) -> Event {
-        let numberSaysOther = confirmed.map { $0.id != inView.id && ties.contains($0) } ?? false
-        if !numberSaysOther && (inView.id == asked?.inView || inView.id == accepted?.id) { return .none }
-        if inView.id == asked?.inView && confirmed?.id == asked?.confirmed { return .none }
+        guard anotherCardInView(inView, confirmed, ties) else { return .none }
         asked = (inView.id, confirmed?.id)
         accepted = nil
         settled = Set(alike + choices.map(\.id))

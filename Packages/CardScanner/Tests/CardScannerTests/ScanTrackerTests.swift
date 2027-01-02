@@ -1126,6 +1126,46 @@ struct AfterTheFirstCard {
         // Dismissed, the same card in view is not asked about again.
         #expect(run.events(frame(like, read: ["4/165"], script: .simplified, lookedUp: [(cards[3], 0.92)]), times: 60) == [])
     }
+
+    /// A misread digit after a pick neither asks again nor accepts, also when the misread number names a card
+    /// among the picture ties, and also when the best match fluctuates between cards with the same artwork.
+    /// A version really held up right after is still accepted.
+    @Test func aMisreadDigitAfterAPickDoesNotAskAgain() {
+        let t = v("t", "2805/7", set: "CBB4C", official: 7), f = v("f", "2804/7", set: "CBB4C", official: 7)
+        let n = v("n", "2803/7", set: "CBB4C", official: 7)
+        func gem(_ like: [(Card, Float)], _ read: String, _ found: Card) -> FrameResult {
+            let bare = String(read.split(separator: "/").first!)
+            return frame(like, read: [read, bare], script: .simplified, byNumber: [(found, 0.90)], gemPack: [read, bare])
+        }
+        var run = Run(setSizes: [7])
+        // The first card is asked about, because the number and the picture don't agree well enough to accept,
+        // and then picked.
+        #expect(run.feed(gem([(t, 0.95), (f, 0.94)], "2805/7", t), times: 5).map(\.1) == [.choose([t, f])])
+        run.tracker.picked(t)
+        // A misread digit naming a neighbour among the ties: no new question, no accept.
+        #expect(run.events(gem([(t, 0.95), (f, 0.94), (n, 0.93)], "2803/7", n), times: 3) == [])
+        // The best match fluctuating to another card with the same artwork says nothing either.
+        #expect(run.events(gem([(f, 0.95), (t, 0.94), (n, 0.93)], "2803/7", n), times: 3) == [])
+        // A version really held up right after, its number naming the best match, is still accepted.
+        #expect(run.feed(gem([(f, 0.95), (t, 0.90)], "2804/7", f), times: 5).map(\.1) == [.accept(f, how: .number)])
+    }
+
+    /// A misread number after a card was chosen by hand does not replace it, not even when the misread names a
+    /// card with no shared artwork, which no rival holds back. Another card really in view still replaces it.
+    @Test func aMisreadNumberAfterAPickDoesNotReplaceIt() {
+        let t = v("t", "2805/7", set: "CBB4C", official: 7), x = v("x", "9/165", official: 165)
+        var run = Run(setSizes: [7, 165])
+        let bare = "2805"
+        let first = frame([(t, 0.95)], read: ["2805/7", bare], script: .simplified, byNumber: [(t, 0.93)], gemPack: ["2805/7", bare])
+        #expect(run.events(first) == [.accept(t, how: .number)])
+        run.tracker.picked(t)
+        // One misread frame naming an unrelated card: no accept, no question.
+        let misread = frame([(t, 0.95), (x, 0.80)], read: ["9/165"], script: .simplified)
+        #expect(run.events(misread, times: 3) == [])
+        // Another card really in view, the number naming the best match, is accepted.
+        let heldUp = frame([(x, 0.95), (t, 0.60)], read: ["9/165"], script: .simplified)
+        #expect(run.feed(heldUp, times: 3).map(\.1) == [.accept(x, how: .number)])
+    }
 }
 
 /// Rules from the reviews of pull request 77 that no test failed when turned off. Each test here fails
