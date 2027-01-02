@@ -67,10 +67,14 @@ public struct ScanTracker: Sendable {
     private var stampedIDs: Set<String> = []
     // The card accepted or picked by the user. Nil after a question.
     private var accepted: Card?
-    /// The card in view, and the card whose number was read, that the latest question was about. A question does
-    /// not come back while the same card is in view with the same number read.
-    private var asked: (inView: String, confirmed: String?)?
+    /// The latest question: the card in view it was about and the cards it offered. A question does not come
+    /// back while the same card is in view with the same number read.
+    private var asked: (inView: Card, choices: [Card])?
     private var settled: Set<String> = []
+    /// Whether the latest question came with no number read and no card accepted, chosen or asked about before
+    /// it: it is about the card in view alone, and the app may answer it itself, e.g. in a trade with the card
+    /// that is held, wherever it is among the choices.
+    public private(set) var questionStandsAlone = false
     private var absent = 0
 
     public init() {}
@@ -152,7 +156,10 @@ public struct ScanTracker: Sendable {
         for n in r.gemPackPrinted { gemPackSeen.insert(n) }
 
         if let card = r.confirmed {
-            if card.id == accepted?.id { settled.formUnion(alike); return .none }
+            // A number read on a card already reported, other than the one read now, says that the earlier card
+            // may still be in view: what was counted before it starts again from zero.
+            if r.printed.contains(where: { n in reported.contains { $0.id != card.id && $0.printed == n } }) { numbersSeen = [:] }
+            if card.id == accepted?.id { settled.formUnion(alike); numbersSeen = [:]; return .none }
             var card = card
             let samePicture = ties + r.sharing
             // A reprint has the same artwork and the same number as the original: only its stamp or the user can tell.
@@ -174,7 +181,7 @@ public struct ScanTracker: Sendable {
                     // picked, the frames that still read it say nothing new.
                     let choices = unique(twins + rivals(of: card, in: samePicture, sharing: r.sharing, read: r.printed, gemPack: r.gemPackPrinted))
                     if choices.allSatisfy({ settled.contains($0.id) }) { return .none }
-                    return ask(choices, alike, top.card, r.confirmed, ties, now)
+                    return ask(choices, alike, top.card, r.confirmed, ties, r, numberRead: true, now)
                 }
                 card = twins[0]  // the stamp decided
             }
@@ -211,13 +218,16 @@ public struct ScanTracker: Sendable {
                 attemptFrames += 1
                 for n in r.printed { numbersSeen[n, default: 0] += 1 }
                 if mine >= Self.versionFrames || attemptFrames >= Self.chooseFrames {
-                    return ask(choices, alike, top.card, r.confirmed, ties, now)
+                    return ask(choices, alike, top.card, r.confirmed, ties, r, numberRead: true, now)
                 }
                 return .none
             }
             // The plain accept, when no rival holds the number back: the same test as the asking, so that one
-            // misread frame does not replace a card that was accepted, chosen or asked about.
-            guard anotherCardInView(top.card, card, ties) else { return .none }
+            // misread frame does not replace a card that was accepted, chosen or asked about. What this frame
+            // read is counted first, so that a number read clearly, frame after frame, can say that another
+            // card is in view.
+            for n in r.printed { numbersSeen[n, default: 0] += 1 }
+            guard anotherCardInView(top.card, card, ties, r) else { return .none }
             return accept(card, .number, alike, now)
         }
         // The same card in another language, held up right after: the text says so, although the artwork and perhaps the number are the same.
@@ -267,7 +277,7 @@ public struct ScanTracker: Sendable {
             guard !read.isEmpty, attemptFrames >= Self.chooseFrames, foreign == nil, samePicture.isEmpty,
                   unknownNumber(setSizes: setSizes) == nil else { return .none }
             let choices = unique(read + ties + r.sharing)
-            return ask(Array(choices.prefix(Self.choices)), alike, top.card, nil, ties, now)
+            return ask(Array(choices.prefix(Self.choices)), alike, top.card, nil, ties, r, numberRead: true, now)
         }
         if streak >= Self.artFrames && onlyOne { return accept(top.card, .artwork, alike, now) }
         var offered = unique((numbered ? r.candidates.map(\.card) : ties) + r.sharing)
@@ -280,7 +290,7 @@ public struct ScanTracker: Sendable {
             if stamped.count > 1 { offered = stamped }
         }
         if tieStreak >= Self.chooseFrames {
-            return ask(Array(offered.prefix(Self.choices)), alike, top.card, nil, ties, now)
+            return ask(Array(offered.prefix(Self.choices)), alike, top.card, nil, ties, r, numberRead: numbered, now)
         }
         return .none
     }
@@ -391,27 +401,45 @@ public struct ScanTracker: Sendable {
         return .accept(card, how: how)
     }
 
+    /// The cards already reported: the one accepted or picked, and the card in view the latest question was about
+    /// with the cards it offered. Their numbers are remembered, so that a number read clearly since says that
+    /// another card is in view.
+    private var reported: [Card] { [accepted, asked?.inView].compactMap { $0 } + (asked?.choices ?? []) }
+
     /// Whether another card is really in view, so that a card already accepted, chosen or asked about may be
     /// replaced or asked about again. With a number read: the number names the best match and that is a card
     /// nobody was given or asked about, or the best match has clearly changed, meaning no reported card is among
     /// the ties. A misread digit that names a neighbour is neither. Without a number the frames that already
     /// reported stay quiet on their own (the reported cards count as settled), so a card not reported is enough.
-    /// One test for both the asking and the accepting, so that the state is set and cleared the same way everywhere.
-    private func anotherCardInView(_ inView: Card, _ confirmed: Card?, _ ties: [Card]) -> Bool {
-        let reported = [accepted?.id, asked?.inView].compactMap { $0 }
-        guard !reported.isEmpty else { return true }
-        guard let confirmed else { return !reported.contains(inView.id) }
-        if confirmed.id == inView.id, !reported.contains(confirmed.id) { return true }
-        return !reported.contains(inView.id) && reported.allSatisfy { id in !ties.contains { $0.id == id } }
+    /// A number read clearly, frame after frame, says another card is in view too: a reprint has the same
+    /// picture, so the picture alone cannot show that the card changed. That holds not for a number one
+    /// character from a reported card's, nor for one read with four digits before the line (Gem Packs): a
+    /// misread digit must never decide between those. One test for both the asking and the accepting, so that
+    /// the state is set and cleared the same way everywhere.
+    private func anotherCardInView(_ inView: Card, _ confirmed: Card?, _ ties: [Card], _ r: FrameResult) -> Bool {
+        let reportedIDs = [accepted?.id, asked?.inView.id].compactMap { $0 }
+        guard !reportedIDs.isEmpty else { return true }
+        guard let confirmed else { return !reportedIDs.contains(inView.id) }
+        if confirmed.id == inView.id, !reportedIDs.contains(confirmed.id) { return true }
+        if !reportedIDs.contains(inView.id) && reportedIDs.allSatisfy({ id in !ties.contains { $0.id == id } }) { return true }
+        // A number read clearly says another card is in view, also when the picture is the same (a reprint).
+        guard let printed = confirmed.printed, numbersSeen[printed, default: 0] >= Self.versionFrames,
+              !r.gemPackPrinted.contains(printed),
+              reported.allSatisfy({ $0.printed.map { !Self.easilyMixedUp($0, printed) } ?? true }),
+              confirmed.id == inView.id || ties.contains(where: { $0.id == confirmed.id }) || r.sharing.contains(where: { $0.id == inView.id })
+        else { return false }
+        return true
     }
 
     /// Asks which card it is. One function for every question, so that the state is set and cleared the same way
-    /// everywhere: the card in view is remembered as asked about, the accepted card is cleared, and the cards offered
-    /// count as reported. While nothing says another card is in view, the question does not come back, also after
-    /// the user picked or dismissed a choice: one misread frame neither accepts another card nor asks again.
-    private mutating func ask(_ choices: [Card], _ alike: [String], _ inView: Card, _ confirmed: Card?, _ ties: [Card], _ now: Double) -> Event {
-        guard anotherCardInView(inView, confirmed, ties) else { return .none }
-        asked = (inView.id, confirmed?.id)
+    /// everywhere: the card in view and the cards offered are remembered as asked about, the accepted card is
+    /// cleared, and the cards offered count as reported. While nothing says another card is in view, the question
+    /// does not come back, also after the user picked or dismissed a choice: one misread frame neither accepts
+    /// another card nor asks again.
+    private mutating func ask(_ choices: [Card], _ alike: [String], _ inView: Card, _ confirmed: Card?, _ ties: [Card], _ r: FrameResult, numberRead: Bool, _ now: Double) -> Event {
+        guard anotherCardInView(inView, confirmed, ties, r) else { return .none }
+        questionStandsAlone = !numberRead && accepted == nil && asked == nil
+        asked = (inView, choices)
         accepted = nil
         settled = Set(alike + choices.map(\.id))
         endAttempt(now)

@@ -1168,6 +1168,140 @@ struct AfterTheFirstCard {
     }
 }
 
+/// The third review of pull request 77: a number read clearly, frame after frame, says that another card is
+/// in view, also when the picture is the same (a reprint), in English and Japanese too. The quiet rule keeps
+/// holding for a number one character from a reported card's and for four-digit Gem Pack numbers.
+struct ANumberReadClearly {
+    /// Two reprints of one card: the same picture in another set, numbers that differ in more than one character.
+    private func v(_ id: String, _ printed: String, _ lang: String = "en", set: String) -> Card {
+        Card(id: "\(lang)/\(id)", name: "Pebblit", number: id, setID: set, setName: "Set", official: 165, printed: printed)
+    }
+
+    /// Case a: the first frame misreads the number as the reprint's and the reprint is a little more alike, so
+    /// the wrong card is accepted, as on main. The right number is then read frame after frame, and the app
+    /// corrects itself instead of keeping the wrong card and its price.
+    @Test func aWrongCardFromTheFirstFrameIsCorrectedByTheRightNumber() {
+        let right = v("r", "4/102", set: "s1"), reprint = v("p", "63/110", set: "s2")
+        let misread = frame([(reprint, 0.94), (right, 0.93)], read: ["63/110"], sharing: [right, reprint], script: .latin)
+        var run = Run()
+        #expect(run.events(misread) == [.accept(reprint, how: .number)])
+        let rightFrames = frame([(reprint, 0.94), (right, 0.93)], read: ["4/102"], sharing: [right, reprint], script: .latin)
+        let events = run.feed(rightFrames, times: 40)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.accept(right, how: .number)])
+    }
+
+    /// Case b: the number can't be read, the app asks, the user closes the question and holds the card better.
+    /// The number is then read clearly, and the card is recognised instead of the app staying silent.
+    @Test func aQuestionPutAsideIsAnsweredWhenTheNumberBecomesReadable() {
+        let card = v("r", "4/102", set: "s1"), reprint = v("p", "63/110", set: "s2")
+        let hidden = frame([(card, 0.94), (reprint, 0.93)], sharing: [card, reprint], script: .latin)
+        var run = Run()
+        #expect(run.events(hidden, times: 13) == [.choose([card, reprint])])
+        #expect(run.events(hidden, times: 20) == [])
+        let readable = frame([(card, 0.94), (reprint, 0.93)], read: ["4/102"], sharing: [card, reprint], script: .latin)
+        let events = run.feed(readable, times: 40)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.accept(card, how: .number)])
+    }
+
+    /// Case c: the next card is a reprint of the one before, held up right after with no gap, and the first is
+    /// still a little more alike. Its number, read clearly, is accepted.
+    @Test func aReprintHeldUpRightAfterIsAcceptedByItsNumber() {
+        let first = v("r", "4/102", set: "s1"), reprint = v("p", "63/110", set: "s2")
+        var run = Run()
+        let one = frame([(first, 0.94), (reprint, 0.93)], read: ["4/102"], sharing: [first, reprint], script: .latin)
+        #expect(run.events(one, times: 3) == [.accept(first, how: .number)])
+        let two = frame([(first, 0.94), (reprint, 0.93)], read: ["63/110"], sharing: [first, reprint], script: .latin)
+        let events = run.feed(two, times: 40)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.accept(reprint, how: .number)])
+    }
+
+    /// Case d: a question with the number hidden, one card picked, then the other one held up with its number
+    /// read. Also when the pick was wrong, the card now in view is recognised.
+    @Test func aCardPickedInAQuestionDoesNotHideTheOtherOne() {
+        let picked = v("r", "4/102", set: "s1"), other = v("p", "63/110", set: "s2")
+        let hidden = frame([(picked, 0.94), (other, 0.93)], sharing: [picked, other], script: .latin)
+        var run = Run()
+        #expect(run.events(hidden, times: 13) == [.choose([picked, other])])
+        run.tracker.picked(picked)
+        let two = frame([(picked, 0.94), (other, 0.93)], read: ["63/110"], sharing: [picked, other], script: .latin)
+        let events = run.feed(two, times: 40)
+        #expect(events.map(\.0) == [2])
+        #expect(events.map(\.1) == [.accept(other, how: .number)])
+        // The pick was wrong: the other one is still recognised when it is held up.
+        var wrong = Run()
+        _ = wrong.events(hidden, times: 13)
+        wrong.tracker.picked(other)
+        let back = frame([(picked, 0.94), (other, 0.93)], read: ["4/102"], sharing: [picked, other], script: .latin)
+        #expect(wrong.feed(back, times: 40).map(\.1) == [.accept(picked, how: .number)])
+    }
+
+    /// One misread frame still changes nothing: it neither accepts the other card nor asks again, and the
+    /// reported card's own number read again says nothing new either.
+    @Test func oneMisreadFrameStillChangesNothing() {
+        let first = v("r", "4/102", set: "s1"), reprint = v("p", "63/110", set: "s2")
+        var run = Run()
+        let one = frame([(first, 0.94), (reprint, 0.93)], read: ["4/102"], sharing: [first, reprint], script: .latin)
+        #expect(run.events(one, times: 3) == [.accept(first, how: .number)])
+        let misread = frame([(first, 0.94), (reprint, 0.93)], read: ["63/110"], sharing: [first, reprint], script: .latin)
+        #expect(run.events(misread) == [])
+        #expect(run.events(one, times: 10) == [])
+    }
+
+    /// The quiet rule keeps holding for a number one character from the reported card's, also when it is read
+    /// clearly frame after frame: a misread digit must never decide between cards with the same picture.
+    @Test func aNumberOneCharacterFromTheReportedCardStaysQuiet() {
+        let first = v("r", "7/165", set: "s1"), neighbour = v("n", "8/165", set: "s2")
+        var run = Run()
+        let one = frame([(first, 0.94), (neighbour, 0.93)], read: ["7/165"], sharing: [first, neighbour], script: .latin)
+        #expect(run.events(one, times: 3) == [.accept(first, how: .number)])
+        let two = frame([(first, 0.94), (neighbour, 0.93)], read: ["8/165"], sharing: [first, neighbour], script: .latin)
+        #expect(run.events(two, times: 40) == [])
+    }
+
+    /// The same for a number read with four digits before the line (Gem Packs): read clearly frame after
+    /// frame, two digits off the picked card's, it still neither accepts another pack's card nor asks again.
+    @Test func aFourDigitNumberReadClearlyAfterAPickStaysQuiet() {
+        let picked = v("t", "2805/7", "zh-cn", set: "CBB4C"), other = v("o", "2101/7", "zh-cn", set: "CBB6C")
+        func gem(_ read: String, _ found: Card) -> FrameResult {
+            let bare = String(read.split(separator: "/").first!)
+            return frame([(picked, 0.95), (other, 0.94)], read: [read, bare], sharing: [picked, other], script: .simplified,
+                         byNumber: [(found, 0.90)], gemPack: [read, bare])
+        }
+        var run = Run(setSizes: [7])
+        #expect(run.events(gem("2805/7", picked), times: 3) == [.accept(picked, how: .number)])
+        run.tracker.picked(picked)
+        #expect(run.events(gem("2101/7", other), times: 40) == [])
+    }
+
+    /// A question is forgotten when the card has been away: back after five frames without a card, it may be
+    /// asked about again.
+    @Test func aQuestionIsForgottenWhenTheCardHasBeenAway() {
+        let card = v("r", "4/102", set: "s1"), reprint = v("p", "63/110", set: "s2")
+        let hidden = frame([(card, 0.94), (reprint, 0.93)], sharing: [card, reprint], script: .latin)
+        var run = Run()
+        #expect(run.events(hidden, times: 13) == [.choose([card, reprint])])
+        #expect(run.events(hidden, times: 20) == [])
+        _ = run.events(empty, times: 5)
+        #expect(run.events(hidden, times: 13) == [.choose([card, reprint])])
+    }
+
+    /// Another card is accepted when the best match has clearly changed: no reported card is among the ties,
+    /// so the number read names a card nobody was given, at once, not only after two frames.
+    @Test func anotherCardIsAcceptedWhenTheBestMatchHasClearlyChanged() {
+        let first = v("r", "4/102", set: "s1"), held = v("h", "9/98", set: "s2"), reprint = v("p", "10/98", set: "s3")
+        var run = Run()
+        let one = frame([(first, 0.94)], read: ["4/102"], script: .latin)
+        #expect(run.events(one, times: 3) == [.accept(first, how: .number)])
+        let two = frame([(reprint, 0.94), (held, 0.93), (first, 0.60)], read: ["9/98"], sharing: [held, reprint], script: .latin)
+        let events = run.feed(two, times: 3)
+        #expect(events.map(\.0) == [1])
+        #expect(events.map(\.1) == [.accept(held, how: .number)])
+    }
+}
+
 /// Rules from the reviews of pull request 77 that no test failed when turned off. Each test here fails
 /// while its rule is off, so the rule is guarded now.
 struct PreviouslyUnguardedRules {
